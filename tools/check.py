@@ -71,6 +71,10 @@ def analyse(pio):
     return run(str(tool.with_suffix(".exe") if os.name == "nt" else tool), "--quiet", "--error-exitcode=1",
                "--enable=warning,performance,portability", "--language=c++", "--std=c++17", "--inline-suppr",
                "--suppress=missingInclude", "--suppress=missingIncludeSystem", "--suppress=unknownMacro",
+               # Style checks that cppcheck 2.2x added: the 2.11 we developed against has no such check, and
+               # they fire on plain structs, hardware casts and the generated font files.
+               "--suppress=uninitMemberVarNoCtor", "--suppress=dangerousTypeCast",
+               "--suppress=noCopyConstructor", "--suppress=noOperatorEq", "--suppress=syntaxError:*/fonts/*",
                "-Ifirmware/src", "firmware/src")
 
 

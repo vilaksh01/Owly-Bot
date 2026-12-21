@@ -39,10 +39,11 @@ assert (a["h5"], a["d7"]) == (42, 100) and a["h5in"] > 0 and "d7in" not in a, a
 assert b == {"cmd": "usage", "agent": "codex", "acct": "default", "h5": 5, "h5in": 0}, b
 for bad in ("", "nope", "[]", '{"error":"x"}', '[1,2]', '{"usage":null}', '{"usage":{"primary":3}}'):
     assert owly.codexbar_message(bad, "claude", "me") is None, bad
-fake = os.path.join(tempfile.mkdtemp(), "fake-codexbar")
-open(fake, "w").write("#!/bin/sh\ncat <<'X'\n" + mac + "\nX\nexit 1\n")
-os.chmod(fake, 0o755)
-assert owly.codexbar_read(fake, "claude")["h5"] == 42
+if os.name != "nt":  # the stand-in program is a shell script
+    fake = os.path.join(tempfile.mkdtemp(), "fake-codexbar")
+    open(fake, "w").write("#!/bin/sh\ncat <<'X'\n" + mac + "\nX\nexit 1\n")
+    os.chmod(fake, 0o755)
+    assert owly.codexbar_read(fake, "claude")["h5"] == 42
 print("bridge checks passed")
 
 # ---- accounts
