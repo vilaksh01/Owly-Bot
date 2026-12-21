@@ -27,9 +27,9 @@ looks against the layout audit, the Expenses flow, and a random-tap run.
 ## Not yet tested
 
 - Android, Windows, Linux (including both installers)
-- The install commands against a real release: the Mac and Linux installer is tested against a
-  copy on this machine (`test/test_installer.py`), and the Windows one has not been run at all.
-  After the first release, run both once from the published address.
+- The Windows installer from the release address. The Mac and Linux one was run against the published
+  v1.1.0 (download, checksum, install steps with a stand-in Python), and the Owly-hosted installers were
+  used on a real computer. The Windows one has not been run from the release.
 - A real incoming and outgoing call
 - The power button, and battery percentage off the cable
 - One unexplained freeze was seen during development; `/owly/crashes.txt` records any repeat
