@@ -9,6 +9,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge"))
 import owly
 
+# Files exactly as written, whatever the system's own idea of a line ending or an encoding is.
+def _write(self, text, encoding="utf-8"):
+    self.write_bytes(text.encode(encoding))
+
+
+Path.write_text = _write
+Path.read_text = lambda self, encoding="utf-8": self.read_bytes().decode(encoding)
+
 results = []
 
 
