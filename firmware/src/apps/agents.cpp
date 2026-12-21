@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: Apache-2.0
+// What every AI agent is doing (Now), how much of each plan is left (Limits), and keys that
+// drive the computer (Keys).
+#include "apps/agent_detail.h"
+#include "apps/apps.h"
+#include "net/ble.h"
+#include "ui/fonts.h"
+#include "core/settings.h"
+#include "core/state.h"
+#include "ui/ui_kit.h"
+
+enum Tab : uint8_t { NOW, LIMITS, KEYS };
+static int tab = NOW;
+
+// Running times on screen, moved along every second without a redraw.
+static struct {
+  lv_obj_t* label;
+  int session;
+} clocks[MAX_SESSIONS];
+static int clockCount = 0;
+
+static void runningTime(lv_obj_t* label_, const Session& s) {
+  if (clockCount < MAX_SESSIONS) clocks[clockCount++] = {label_, (int)(&s - st.sessions)};
+}
+
+static void nothing(lv_obj_t* scr, const char* title, const String& detail) {
+  iconTile(scr, 128, 52, 64, pal->raised, Icon::Agents);
+  lv_obj_align(label(scr, title, &owlyFont20, pal->text, 0, 0), LV_ALIGN_TOP_MID, 0, 128);
+  lv_obj_align(label(scr, detail, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_MID, 0, 156);
+}
+
+// ---------------------------------------------------------------- now
+static void onSession(lv_event_t* e) {
+  const Session& open = st.sessions[(int)(intptr_t)lv_event_get_user_data(e)];
+  detailOpen(open.conn, open.sid);
+  rebuildPage();
+}
+
+static void setOpa(void* o, int32_t v) { lv_obj_set_style_opa((lv_obj_t*)o, v, 0); }
+
+// The dot beside a state. It breathes while the agent works.
+static void stateDot(lv_obj_t* parent, int x, int y, const Session& s) {
+  bool lit = s.state == "running" || sessionCalls(s);
+  lv_obj_t* dot = box(parent, x, y, 10, 10, lit ? pal->accent : pal->dim, LV_RADIUS_CIRCLE);
+  if (s.state != "running" || saving()) return;
+  lv_anim_t a;
+  lv_anim_init(&a);
+  lv_anim_set_var(&a, dot);
+  lv_anim_set_exec_cb(&a, setOpa);
+  lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_20);
+  lv_anim_set_duration(&a, 700);
+  lv_anim_set_reverse_duration(&a, 700);
+  lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+  lv_anim_start(&a);
+}
+
+// The one line that says where a session has got to.
+static String story(const Session& s) {
+  if (s.sent.length()) return "Sent: " + s.sent;
+  if (s.state == "waiting") return s.msg;
+  if (s.state == "running") return s.doing.length() ? s.doing : s.task.length() && !cfg.hide ? s.task : "Thinking";
+  if (s.reply.length()) return cfg.hide ? String("Open it to read the reply") : s.reply;
+  return s.task.length() && !cfg.hide ? s.task : String("Tap for its keys");
+}
+
+// The session that matters most, in full.
+static void hero(lv_obj_t* list, const Session& s) {
+  lv_obj_t* c = card(list, 122);
+  lv_obj_set_style_radius(c, 20, 0);
+  if (sessionCalls(s)) {  // an accent rim: it is your turn
+    lv_obj_set_style_border_width(c, 2, 0);
+    lv_obj_set_style_border_color(c, hex(pal->accent), 0);
+  }
+  lv_obj_set_style_bg_color(c, hex(pal->raised), LV_STATE_PRESSED);
+  pressable(c, onSession, (int)(&s - st.sessions));
+  // Children sit inside the rim, so take its width off the positions.
+  int in = sessionCalls(s) ? 2 : 0;
+  stateDot(c, 14 - in, 14 - in, s);
+  label(c, sessionWord(s), &owlyFont12, s.state == "running" || sessionCalls(s) ? pal->accent : pal->dim, 30 - in,
+        11 - in);
+  lv_obj_t* time = label(c, sessionElapsed(s), &owlyFont20, pal->text, 0, 0);
+  lv_obj_align(time, LV_ALIGN_TOP_RIGHT, -(14 - in), 8 - in);
+  runningTime(time, s);
+  label(c, sessionName(s), &owlyFont20, pal->text, 14 - in, 34 - in, 276);
+  marquee(label(c, story(s), &owlyFont14, pal->text, 14 - in, 64 - in, 276));
+
+  if (s.todoTotal > 0) {  // its own to-do list, or else how full its memory is
+    box(c, 14 - in, 90 - in, 230, 6, pal->raised, 3);
+    if (s.todoDone > 0)
+      box(c, 14 - in, 90 - in, max(6, min(s.todoDone, s.todoTotal) * 230 / s.todoTotal), 6, pal->accent, 3);
+    lv_obj_t* n = label(c, String(s.todoDone) + "/" + s.todoTotal, &owlyFont12, pal->dim, 0, 0);
+    lv_obj_align(n, LV_ALIGN_TOP_RIGHT, -(14 - in), 85 - in);
+  }
+  String about = s.agent;
+  if (s.account.length()) about += " · " + s.account;
+  if (s.model.length()) about += " · " + s.model;
+  if (s.context >= 0) about += " · " + String(s.context) + "% full";
+  if (s.host.length()) about += " · " + s.host;
+  label(c, about, &owlyFont12, pal->dim, 14 - in, (s.todoTotal > 0 ? 102 : 94) - in, 276);
+}
+
+static void row(lv_obj_t* list, const Session& s) {
+  lv_obj_t* c = card(list, 48);
+  lv_obj_set_style_bg_color(c, hex(pal->raised), LV_STATE_PRESSED);
+  pressable(c, onSession, (int)(&s - st.sessions));
+  stateDot(c, 14, 19, s);
+  label(c, sessionName(s), &owlyFont14, pal->text, 32, 7, 164);
+  String about = s.account.length() ? s.account : s.agent;
+  if (s.host.length()) about += " · " + s.host;
+  label(c, about, &owlyFont12, pal->dim, 32, 27, 164);
+  String state = sessionWord(s);
+  lv_obj_t* w = label(c, state, &owlyFont12, sessionCalls(s) ? pal->accent : pal->dim, 0, 0);
+  lv_obj_align(w, LV_ALIGN_TOP_RIGHT, -14, 8);
+  lv_obj_t* time = label(c, sessionElapsed(s), &owlyFont12, pal->dim, 0, 0);
+  lv_obj_align(time, LV_ALIGN_TOP_RIGHT, -14, 27);
+  runningTime(time, s);
+}
+
+static void now(lv_obj_t* scr) {
+  static const char* const URGENT[] = {"waiting", "limit", "failed", "running", "done", "idle"};
+  int total = 0;
+  for (auto& s : st.sessions) total += s.used;
+  if (!total) {
+    bool bridge = false, computer = false;
+    for (auto& d : st.devices)
+      if (d.used && !d.phone) computer = true, bridge |= d.bridge;
+    if (computer && !bridge) return nothing(scr, "One step left", "Run the Owly bridge on your computer");
+    return nothing(scr, "No active agents", computer ? "Agent sessions appear here" : "Connect a computer to see agents");
+  }
+  lv_obj_t* list = makeList(scr, 32, 166);
+  bool first = true;
+  for (const char* state : URGENT)
+    for (auto& s : st.sessions) {
+      if (!s.used || s.state != state) continue;
+      if (first) hero(list, s);
+      else row(list, s);
+      first = false;
+    }
+}
+
+// ---------------------------------------------------------------- limits
+static String timeLeft(uint32_t deadline) {
+  if (!deadline) return "";
+  int32_t s = (int32_t)(deadline - millis()) / 1000;
+  if (s <= 0) return "";
+  if (s >= 86400) return String(s / 86400) + "d " + String(s % 86400 / 3600) + "h";
+  if (s >= 3600) return String(s / 3600) + "h " + String(s % 3600 / 60) + "m";
+  return String(s / 60) + "m";
+}
+
+// One allowance: its name, when it starts again, the figure, and a bar under them.
+static void meter(lv_obj_t* c, int y, const char* name, int pct, const String& left) {
+  label(c, name, &owlyFont12, pal->dim, 14, y + 9);
+  if (left.length()) label(c, "resets in " + left, &owlyFont12, pal->dim, 74, y + 9, 140);
+  lv_obj_t* figure = label(c, pct < 0 ? String("--") : String(pct) + "%", &owlyFont20, pal->text, 0, 0);
+  lv_obj_align(figure, LV_ALIGN_TOP_RIGHT, -14, y + 2);
+  box(c, 14, y + 29, 276, 7, pal->raised, 3);
+  if (pct > 0) box(c, 14, y + 29, max(7, min(pct, 100) * 276 / 100), 7, pct >= 80 ? pal->accent : pal->text, 3);
+}
+
+static void limits(lv_obj_t* scr) {
+  bool any = false;
+  for (auto& u : st.usage) any |= u.used;
+  if (!any) return nothing(scr, "No limits yet", "They arrive from the Owly bridge");
+  lv_obj_t* list = makeList(scr, 32, 166);
+  for (int pass = 0; pass < 2; pass++)  // the accounts in use come first
+  for (auto& u : st.usage) {
+    if (!u.used) continue;
+    bool working = false, open = false;
+    String where = u.host;
+    for (auto& s : st.sessions) {
+      if (!s.used || s.agent != u.agent || s.account != u.account) continue;
+      open = true;
+      if (s.state == "running" || s.state == "waiting") working = true;
+      if (s.host.length()) where = s.host;
+    }
+    if ((pass == 0) != working) continue;
+    String status = working ? "Working now" : open ? "Open" : u.host.length() ? "Signed in" : "";
+    if (status.length() && where.length()) status += " on " + where;
+    bool known = u.h5 >= 0 || u.d7 >= 0;  // without limits there are no bars to draw
+    int body = known ? 122 : 88;
+    bool footed = status.length() || (known && (!u.limitsMs || millis() - u.limitsMs > 10 * 60000));
+    lv_obj_t* c = card(list, footed ? body + 22 : body);
+    lv_obj_set_style_radius(c, 20, 0);
+
+    label(c, u.account.length() ? u.account : u.agent, &owlyFont16, pal->text, 14, 10, 200);
+    String agent = u.agent;
+    agent.toUpperCase();
+    lv_obj_align(label(c, agent, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -14, 13);
+    if (known) {
+      bool over = u.h5Reset && (int32_t)(millis() - u.h5Reset) >= 0;
+      meter(c, 34, "5 HOURS", over ? 0 : u.h5, over ? String("") : timeLeft(u.h5Reset));
+      meter(c, 78, "WEEK", u.d7, timeLeft(u.d7Reset));
+    } else if (u.tokens >= 0) {  // no limits to hand: what it has used is still worth a look
+      String used = u.tokens >= 1000000 ? String(u.tokens / 1e6f, 1) + "M" : String(u.tokens / 1000) + "k";
+      label(c, used, &lv_font_montserrat_32, pal->text, 14, 34);
+      label(c, "tokens in the last 5 hours", &owlyFont12, pal->dim, 14, 72);
+    } else {
+      label(c, "Limits show after a reply in a terminal", &owlyFont12, pal->dim, 14, 46, 276);
+    }
+    // Limits are only as fresh as the last time the computer sent them.
+    String age;
+    if (known && !u.limitsMs) age = "Out of date";
+    else if (known && millis() - u.limitsMs > 10 * 60000) {
+      uint32_t minutes = (millis() - u.limitsMs) / 60000;
+      age = "Read " + (minutes < 60 ? String(minutes) + " min" : String(minutes / 60) + " h") + " ago";
+    }
+    if (age.length()) status = status.length() ? age + "  -  " + status : age;
+    if (status.length()) {
+      box(c, 14, body + 6, 8, 8, working ? pal->accent : pal->dim, LV_RADIUS_CIRCLE);
+      label(c, status, &owlyFont12, working ? pal->text : pal->dim, 28, body + 2, 262);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- keys
+// What your computer can be told to do: six large keys to a page.
+static int deck = 0;  // page
+
+static void onRunAction(lv_event_t* e) {
+  int i = (int)(intptr_t)lv_event_get_user_data(e);
+  st.target = st.actions.conn;
+  bleAction(("x" + String(i)).c_str());  // the tap itself clicks and buzzes; no banner over the keys
+}
+
+static const char* symbolFor(const String& icon) {
+  static const struct {
+    const char *name, *symbol;
+  } known[] = {{"ok", LV_SYMBOL_OK},         {"stop", LV_SYMBOL_STOP},   {"mode", LV_SYMBOL_LOOP},
+               {"play", LV_SYMBOL_PLAY},     {"paste", LV_SYMBOL_PASTE}, {"new", LV_SYMBOL_PLUS},
+               {"copy", LV_SYMBOL_COPY},     {"undo", LV_SYMBOL_REFRESH}, {"save", LV_SYMBOL_SAVE},
+               {"image", LV_SYMBOL_IMAGE},   {"list", LV_SYMBOL_LIST},   {"edit", LV_SYMBOL_EDIT},
+               {"lock", LV_SYMBOL_POWER},    {"eye", LV_SYMBOL_EYE_OPEN}, {"home", LV_SYMBOL_HOME},
+               {"keyboard", LV_SYMBOL_KEYBOARD}, {"mail", LV_SYMBOL_ENVELOPE}, {"chat", LV_SYMBOL_CALL},
+               {"folder", LV_SYMBOL_DIRECTORY}, {"web", LV_SYMBOL_WIFI},   {"calc", "="},
+               {"code", "</>"}};
+  for (auto& k : known)
+    if (icon == k.name) return k.symbol;
+  return LV_SYMBOL_RIGHT;
+}
+
+static int deckPages() { return max(1, (st.actions.count + 5) / 6); }
+
+static void keys(lv_obj_t* scr) {
+  if (!st.actions.count) return nothing(scr, "No shortcuts", "Run the Owly bridge on your computer");
+  if (deck >= deckPages()) deck = 0;
+  bool paged = deckPages() > 1;
+  int h = paged ? 78 : 81;
+  for (int slot = 0; slot < 6; slot++) {
+    int i = deck * 6 + slot;
+    if (i >= st.actions.count) break;
+    lv_obj_t* c = box(scr, 8 + (slot % 3) * 103, 32 + (slot / 3) * (h + 4), 98, h, pal->card, 18);
+    lv_obj_set_style_bg_color(c, hex(pal->raised), LV_STATE_PRESSED);
+    const String& icon = st.actions.icon[i];
+    uint32_t ink = icon == "stop" ? SIGNAL : pal->text;
+    lv_obj_align(label(c, symbolFor(icon), &owlyFont20, ink, 0, 0), LV_ALIGN_CENTER, 0, -12);
+    lv_obj_t* name = label(c, st.actions.label[i], &owlyFont12, pal->dim, 0, 0, 92);
+    lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -10);
+    pressable(c, onRunAction, i);
+  }
+  if (paged)
+    for (int p = 0; p < deckPages(); p++)
+      box(scr, 160 - deckPages() * 8 + p * 16 + (p == deck ? -3 : 0), 196, p == deck ? 14 : 6, 4,
+          p == deck ? SIGNAL : pal->raised, 2);
+}
+
+// A swipe turns the pages of keys; past the ends it goes back, as everywhere.
+static bool turnDeck(int direction) {
+  if (tab != KEYS) return false;
+  int next = deck + direction;
+  if (next < 0 || next >= deckPages()) return false;
+  deck = next;
+  return true;
+}
+
+// ---------------------------------------------------------------- the screen
+static void onTab(lv_event_t* e) {
+  tab = (int)(intptr_t)lv_event_get_user_data(e);
+  rebuildPage();
+}
+
+
+static void build(lv_obj_t* scr) {
+  detailForget();
+  clockCount = 0;
+  if (tab == NOW && detailShowing()) return detailBuild(scr);  // one session takes the screen
+  if (tab == KEYS) keys(scr);
+  else if (tab == LIMITS) limits(scr);
+  else now(scr);
+  static const char* const names[] = {"Now", "Limits", "Keys"};
+  bottomTabs(scr, names, 3, tab, onTab);
+}
+
+static void action() {  // forget finished and idle sessions
+  for (auto& s : st.sessions)
+    if (s.used && (s.state == "done" || s.state == "idle")) s.used = false;
+  rebuildPage();
+}
+
+static bool backAgents() { return tab == NOW && detailBack(); }
+
+static void tickAgents(uint32_t now) {
+  detailTick();
+  static uint32_t last = 0;
+  if (now - last < 1000) return;
+  last = now;
+  for (int i = 0; i < clockCount; i++) {
+    const Session& s = st.sessions[clocks[i].session];
+    if (s.used) lv_label_set_text(clocks[i].label, sessionElapsed(s).c_str());
+  }
+}
+
+static bool wantKeys = false;
+static void enter() {
+  detailOpen(0, "");
+  tab = wantKeys ? KEYS : NOW;
+  wantKeys = false;
+}
+void agentsOpenDeck() {
+  if (currentPage() == AGENTS) {  // already here: only the tab changes
+    tab = KEYS;
+    return rebuildPage();
+  }
+  wantKeys = true;
+  openPage(AGENTS);
+}
+
+const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck};

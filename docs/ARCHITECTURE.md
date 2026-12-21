@@ -1,0 +1,43 @@
+# How the firmware is laid out
+
+The code in `firmware/src` is arranged in layers, listed here from the bottom up. Include paths
+start at `src`, for example `#include "core/state.h"`.
+
+| Folder | Holds | May use |
+| --- | --- | --- |
+| `core/` | State, settings, storage (`storeRead`, `storeWrite`), lists, notes, text rules, calculator: no screen, no radio | `core` |
+| `hal/` | The board: power, speaker, lights, vibration, microphone, updates | `core` |
+| `net/` | Bluetooth, Wi-Fi, the web page | `core`, `hal` |
+| `services/` | Message handling, alarms and reminders, folder sync, apps sent from a computer: turns events into changes | `core`, `hal`, `net`, `ui`, `script` |
+| `ui/` | Screens' shared parts: widgets, fonts, header, popups, finger paging, screensaver, wallpaper | `core`, `hal`, `net`, `services` |
+| `apps/` | One file per app, named after it | everything above |
+| `script/` | Lua and what scripts may reach | `core`, `hal`, `net` |
+
+`main.cpp` only starts things and runs the loop (plus the USB test console).
+
+## Adding an app
+
+1. Write `apps/name.cpp` and define an `App` (title, build, tick, action, back, enter).
+2. Declare it in `apps/apps.h`, add it to `Page`, and to `APPS_BY_PAGE` in `ui/ui.cpp`.
+3. Add its launcher in `apps/home.cpp`.
+
+Colours come from the theme (`pal`, `SIGNAL`): no literal colours in apps, so every theme works.
+Check a new screen with the `audit` serial command; it names text that is cut off or overlaps.
+
+`tools/check.py` enforces the table above. It keeps a list of the places that do not follow it yet,
+and that list may only get shorter.
+
+## Where the code does not follow this yet
+
+- `hal/fx.cpp`, `net/ble.cpp` and `net/net.cpp` include `ui/` and `apps/` headers. They should
+  report events and let `services/` decide what to show.
+- `core/settings.cpp` includes `hal/power.h`.
+- `ui/ui.cpp` is far too large: header, popups, sleep, the circles, screenshot and layout check
+  should each be their own file.
+- `script/script.cpp` mixes the Lua bindings with the bundled example scripts.
+- The computer bridge is one file, `bridge/owly.py`, because the device hands it out as a single
+  download. Splitting it needs a build step that joins it back up.
+
+## Tests
+
+`test/run.sh` tests the parts that do not need the hardware, on your computer.

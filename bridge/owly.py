@@ -1,0 +1,2506 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Owly bridge: connects the AI agents on this computer (macOS, Windows, Linux) to Owly.
+
+  owly.py run                      keep the Bluetooth link open (leave it running)
+  owly.py autostart                start "run" automatically when you log in
+  owly.py notify --app CI --title "Build" --body "passed"   put a message in the inbox
+  owly.py install claude|codex     add hooks to that agent's settings
+  owly.py send --agent x --state waiting --msg "..."     anything can report
+  owly.py wrap --agent aider -- aider                    wrap any command-line agent
+
+Only "run" needs the bleak package. The hook commands use the standard library.
+"""
+import argparse
+import asyncio
+import calendar
+import ctypes
+import getpass
+import hashlib
+import json
+import re
+import os
+import platform
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+
+PORT = int(os.environ.get("OWLY_PORT", "47800"))
+NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+HOST = os.environ.get("OWLY_HOST", socket.gethostname().split(".")[0])[:32]
+OS_NAME = {"Darwin": "mac", "Windows": "windows"}.get(platform.system(), "linux")
+
+# The only things the device may ask this computer to do.
+ACTIONS = {
+    "lock": {"mac": ["pmset", "displaysleepnow"],
+             "windows": ["rundll32.exe", "user32.dll,LockWorkStation"],
+             "linux": ["loginctl", "lock-session"]},
+}
+
+
+def to_clipboard(text):
+    tools = {"mac": [["pbcopy"]], "windows": [["clip"]],
+             "linux": [["wl-copy"], ["xclip", "-selection", "clipboard"]]}[OS_NAME]
+    for command in tools:
+        if shutil.which(command[0]):
+            # Windows' clip reads UTF-16; the others take UTF-8 whatever the locale says.
+            data = text.encode("utf-16" if OS_NAME == "windows" else "utf-8", "replace")
+            return subprocess.run(command, input=data).returncode == 0
+    print("no clipboard tool found (install wl-clipboard or xclip)")
+    return False
+
+
+# ---------------------------------------------------------------- a session's project
+# The folder always comes from the agent's own hooks, never from the device: it only says
+# which session it means.
+def git_changes(folder):
+    """What is different from the last commit: counts, and the files that changed most."""
+    # Nothing a repository configures may run just because its changes are being looked at.
+    git = ["git", "-C", folder, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off"]
+
+    def ask(*command):
+        try:
+            done = subprocess.run(git + list(command), capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+
+    status = ask("status", "--porcelain", "-z", "--untracked-files=all")  # file by file
+    if status is None:
+        return {"error": "Not a git project"}
+    files, entries = {}, status.split("\0")
+    while entries:
+        entry = entries.pop(0)
+        if len(entry) < 4:
+            continue
+        code, path = entry[:2], entry[3:]
+        if "R" in code or "C" in code:
+            entries.pop(0)  # the old name follows the new one
+        kind = "new" if "?" in code or "A" in code else "gone" if "D" in code else "edit"
+        files[path] = [kind, 0, 0]
+    added = removed = 0
+    # Without a first commit there is nothing to compare with, and the counts stay unknown.
+    for row in (ask("diff", "--no-ext-diff", "--no-textconv", "--numstat", "-z", "HEAD") or "").split("\0"):
+        parts = row.split("\t")
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            plus, minus = int(parts[0]), int(parts[1])
+            added, removed = added + plus, removed + minus
+            if parts[2] in files:
+                files[parts[2]][1:] = [plus, minus]
+
+    def short(path):
+        parts = path.rstrip("/").split("/")
+        name = "/".join(parts[-2:]) + ("/" if path.endswith("/") else "")
+        return name if len(name) <= 30 else "..." + name[-27:]
+
+    most = sorted(files.items(), key=lambda item: -(item[1][1] + item[1][2]))[:8]
+    return {"all": {path: (about[1], about[2]) for path, about in files.items()},
+            "files": len(files), "add": added, "del": removed,
+            "branch": (ask("branch", "--show-current") or "").strip()[:24],
+            "list": [[short(path), *about] for path, about in most]}
+
+
+# ---------------------------------------------------------------- which computer is in use
+# Only how long since the last key or mouse movement; nothing about what was typed or clicked.
+def idle_seconds():
+    """Seconds since this computer was last touched, or None if the system will not say."""
+    try:
+        if OS_NAME == "mac":
+            graphics = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+            since = graphics.CGEventSourceSecondsSinceLastEventType
+            since.restype, since.argtypes = ctypes.c_double, [ctypes.c_int32, ctypes.c_uint32]
+            return max(0.0, since(0, 0xFFFFFFFF))  # this session, any input
+        if OS_NAME == "windows":
+            class LastInput(ctypes.Structure):
+                _fields_ = [("size", ctypes.c_uint), ("tick", ctypes.c_uint)]
+            last = LastInput(ctypes.sizeof(LastInput), 0)
+            if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(last)):
+                return None
+            return ((ctypes.windll.kernel32.GetTickCount() - last.tick) & 0xFFFFFFFF) / 1000
+        if shutil.which("xprintidle"):
+            said = output(["xprintidle"])
+            return int(said) / 1000 if said.isdigit() else None
+        said = output(["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor", "--object-path",
+                       "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime"])
+        found = re.search(r"uint64 (\d+)", said)
+        return int(found[1]) / 1000 if found else None
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------- the flow: what a session did
+def flow_step(tool, tool_input):
+    """[kind, name] for one step of the chain the device draws, or None for one not worth showing."""
+    name = os.path.basename(str(tool_input.get("file_path") or tool_input.get("notebook_path") or ""))
+    if tool == "Read":
+        return ["read", name]
+    if tool in ("Edit", "Write", "NotebookEdit"):
+        return ["edit", name]
+    if tool == "Bash":
+        return ["run", activity(tool, tool_input)]
+    if tool in ("Grep", "Glob"):
+        return ["search", str(tool_input.get("pattern") or "")[:30]]
+    if tool in ("WebFetch", "WebSearch"):
+        return ["web", str(tool_input.get("query") or tool_input.get("url") or "")[:40]]
+    if tool in ("Agent", "Task"):
+        return ["helper", str(tool_input.get("description") or "")[:40]]
+    return None
+
+
+def add_step(steps, kind, name, now=None):
+    """Add to the chain (oldest first), joining what belongs together."""
+    now = now or time.time()
+    last = steps[-1] if steps else None
+    if last and last["kind"] == kind and (kind in ("read", "search", "web") or name in last["names"]):
+        if name and name not in last["names"]:
+            last["names"].append(name)
+        last["times"] += 1
+        last["at"] = now
+    else:
+        steps.append({"kind": kind, "names": [name] if name else [], "times": 1, "at": now})
+    del steps[:-60]
+
+
+def ago(seconds):
+    if seconds < 60:
+        return "now"
+    if seconds < 3600:
+        return f"{int(seconds // 60)}m"
+    return f"{int(seconds // 3600)}h" if seconds < 172800 else f"{int(seconds // 86400)}d"
+
+
+WORDS = ("ask", "say", "done", "wait")  # steps that are sentences: tap one to read it all
+
+
+def flow_list(steps, lines=None, now=None, most=14):
+    """Newest first: [kind, title, detail, how long ago]. lines: {path: (added, removed)} from git."""
+    now = now or time.time()
+    lines = {path.rpartition("/")[2]: counts for path, counts in (lines or {}).items()}
+    out, full = [], set()
+    for step in reversed(steps[-most:]):
+        kind, names = step["kind"], step["names"]
+        first = names[0] if names else ""
+        detail = ""
+        if kind == "read":
+            title = f"Read {first}" if len(names) == 1 else f"Read {len(names)} files"
+            detail = ", ".join(names) if len(names) > 1 else ""
+        elif kind == "edit":
+            title = f"Edited {first}"
+            plus, minus = lines.get(first, (0, 0))
+            parts = [f"{step['times']} times"] if step["times"] > 1 else []
+            if plus or minus:
+                parts.append(f"+{plus} -{minus}")
+            detail = " \u00b7 ".join(parts)
+        elif kind == "run":
+            title, detail = first or "Ran a command", f"{step['times']} times" if step["times"] > 1 else ""
+        elif kind == "search":
+            title, detail = "Searched", ", ".join(names)
+        elif kind == "web":
+            title, detail = "Looked on the web", first
+        elif kind == "helper":
+            title, detail = "Sent a helper", first
+        else:  # ask, say, done, wait
+            title = {"ask": "Prompt", "say": "Reply", "done": "Finished", "wait": "Needed input"}.get(kind, kind)
+            detail = first
+        room = 200 if kind in WORDS and kind not in full else 60
+        full.add(kind)
+        out.append([kind, one_line(title, 70), one_line(detail, room), ago(now - step["at"])])
+    return out
+
+
+def git_log(folder, most=8):
+    """The last commits, newest first: [short hash, subject, how long ago, branch or tag]."""
+    try:
+        done = subprocess.run(["git", "-C", folder, "--no-optional-locks", "-c", "core.fsmonitor=false",
+                               "log", "--no-show-signature", f"-{most}", "--format=%h%x1f%s%x1f%ct%x1f%D"],
+                              capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    rows = []
+    for line in done.stdout.decode("utf-8", "replace").splitlines() if done.returncode == 0 else []:
+        parts = line.split("\x1f")
+        if len(parts) == 4 and parts[2].isdigit():
+            ref = parts[3].split(",")[0].replace("HEAD -> ", "").strip()
+            rows.append([parts[0], one_line(parts[1], 72), ago(time.time() - int(parts[2])), ref[:16]])
+    return rows
+
+
+def open_project(folder):
+    """Show the project in VS Code, or in the file manager. Returns a problem, or None."""
+    if not os.path.isdir(folder):
+        return "That folder is not there"
+    editor = shutil.which("code")
+    # On Windows "code" is a batch file, and the shell behind it reads these as commands.
+    if editor and not (OS_NAME == "windows" and any(c in folder for c in '&|<>^%"')):
+        command = [editor, folder]
+    elif OS_NAME == "windows":
+        os.startfile(folder)
+        return None
+    else:
+        command = ["open" if OS_NAME == "mac" else "xdg-open", folder]
+    try:
+        subprocess.Popen(command)
+    except OSError:
+        return "Could not open it"
+    return None
+
+
+def do_action(name):
+    command = ACTIONS.get(name, {}).get(OS_NAME)
+    if command:
+        try:
+            subprocess.Popen(command)
+        except OSError as error:
+            print("could not", name, "-", error)
+
+
+# ---------------------------------------------------------------- the deck: your own actions
+# The device can only choose among these; what each one does is decided here, on the computer.
+# An entry has a "label", an "icon" and one of:
+#   "keys": "mod+shift+o"    a shortcut for the app in front ("mod" is Cmd on a Mac, Ctrl elsewhere);
+#                            a list presses several in turn
+#   "type": "continue"       types the text, then Return
+#   "run":  ["git", ...]     runs a command and sends the end of its output back to the device
+#   "open": "teams"          starts an app: teams, outlook, calculator, browser, files, vscode,
+#                            or any app name, path or address of your own
+ACTIONS_FILE = Path(os.environ.get("OWLY_ACTIONS", Path.home() / ".owly" / "actions.json"))
+CONTROL_LIFE = 15 * 60  # seconds a stop or message waits for the session to take it
+MAX_ACTIONS = 30  # five pages of six on the device
+
+
+def starter_actions():
+    """Five pages of six: AI chats and agents, everyday shortcuts, code (VS Code's keys), meetings,
+    apps to open."""
+    screenshot = {"mac": "cmd+shift+4", "windows": "win+shift+s", "linux": "print"}[OS_NAME]
+    redo = "ctrl+y" if OS_NAME == "windows" else "mod+shift+z"
+    pages = [
+        [("Accept", "ok", "enter"), ("Stop", "stop", "esc"), ("Mode", "mode", "shift+tab"),
+         ("Continue", "play", None), ("Paste + send", "paste", ["mod+v", "enter"]), ("New chat", "new", "mod+shift+o")],
+        [("Copy", "copy", "mod+c"), ("Paste", "paste", "mod+v"), ("Screenshot", "image", screenshot),
+         ("Undo", "undo", "mod+z"), ("Redo", "mode", redo), ("Save", "save", "mod+s")],
+        [("Run", "play", "f5"), ("Stop run", "stop", "shift+f5"), ("Terminal", "keyboard", "ctrl+`"),
+         ("Format", "edit", "shift+alt+f"), ("Search", "eye", "mod+shift+f"), ("Commands", "list", "mod+shift+p")],
+        # The meeting app has to be in front. Teams, then Google Meet, then Zoom.
+        [("Teams mic", "stop", "mod+shift+m"), ("Teams camera", "eye", "mod+shift+o"),
+         ("Teams leave", "lock", "mod+shift+h"), ("Meet mic", "stop", "mod+d"), ("Meet camera", "eye", "mod+e"),
+         ("Zoom mic", "stop", "cmd+shift+a" if OS_NAME == "mac" else "alt+a")],
+    ]
+    actions = []
+    for label, icon, keys in (key for page in pages for key in page):
+        entry = {"label": label, "icon": icon}
+        entry.update({"keys": keys} if keys else {"type": "continue"})
+        actions.append(entry)
+    for label, icon, app in APP_PAGE:
+        actions.append({"label": label, "icon": icon, "open": app})
+    return actions
+
+
+APP_PAGE = [("Teams", "chat", "teams"), ("Outlook", "mail", "outlook"), ("Calculator", "calc", "calculator"),
+            ("Browser", "web", "browser"), ("Files", "folder", "files"), ("VS Code", "code", "vscode")]
+
+# What to try, in order, to open the apps known by name. On a Mac a plain name means `open -a`.
+APPS = {
+    "mac": {"teams": ["Microsoft Teams"], "outlook": ["Microsoft Outlook", "Mail"],
+            "calculator": ["Calculator"], "browser": ["https://www.google.com"], "files": ["Finder"],
+            "vscode": ["Visual Studio Code"]},
+    "windows": {"teams": ["msteams:"], "outlook": ["outlook.exe", "olk.exe", "mailto:"],
+                "calculator": ["calc.exe"], "browser": ["https://www.google.com"], "files": ["explorer.exe"],
+                "vscode": ["vscode:"]},
+    "linux": {"teams": ["teams-for-linux", "teams", "https://teams.microsoft.com"],
+              "outlook": ["thunderbird", "evolution", "https://outlook.office.com"],
+              "calculator": ["gnome-calculator", "kcalc", "galculator"],
+              "browser": ["https://www.google.com"], "files": ["nautilus", "dolphin", "thunar"],
+              "vscode": ["code"]},
+}
+
+
+def is_address(target):
+    return bool(re.match(r"[a-z][a-z0-9+.-]+:", target, re.I))  # not a drive letter like C:
+
+
+def open_app(name):
+    """Start an app. Returns "" on success, else what to tell the user."""
+    for target in APPS[OS_NAME].get(name.lower(), [name]):
+        try:
+            if OS_NAME == "windows":
+                os.startfile(target)  # apps, files and addresses alike
+            elif OS_NAME == "mac":
+                plain = not is_address(target) and not target.startswith(("/", "~"))
+                checked(["open", "-a", target] if plain else ["open", os.path.expanduser(target)])
+            else:
+                program = shutil.which(target)
+                if not program and not is_address(target) and not os.path.exists(os.path.expanduser(target)):
+                    continue
+                subprocess.Popen([program] if program else ["xdg-open", os.path.expanduser(target)],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return ""
+        except (OSError, subprocess.TimeoutExpired) as error:
+            print("open:", target, "-", error)
+    return f"Could not open {name} on {HOST}"[:120]
+
+
+def load_actions():
+    """Read ~/.owly/actions.json, writing a starter file the first time."""
+    try:
+        if not ACTIONS_FILE.exists():
+            ACTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            ACTIONS_FILE.write_text(json.dumps(starter_actions(), indent=2) + "\n")
+        entries = json.loads(ACTIONS_FILE.read_text())
+        return [e for e in entries if e.get("label") and (
+            isinstance(e.get("run"), (list, str)) or isinstance(e.get("keys"), (list, str))
+            or isinstance(e.get("type"), str) or isinstance(e.get("open"), str))][:MAX_ACTIONS]
+    except (OSError, ValueError, AttributeError) as error:
+        print("actions.json:", error)
+        return []
+
+
+MAC_CODES = {"enter": 36, "esc": 53, "tab": 48, "space": 49, "backspace": 51, "delete": 117,
+             "up": 126, "down": 125, "left": 123, "right": 124, "print": 105}
+MAC_CODES.update(zip((f"f{n}" for n in range(1, 13)), (122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111)))
+MAC_CODES.update(zip("1234567890", (18, 19, 20, 21, 23, 22, 26, 28, 25, 29)))
+MAC_HELD = {"cmd": "command down", "shift": "shift down", "ctrl": "control down", "alt": "option down"}
+X_NAMES = {"enter": "Return", "esc": "Escape", "tab": "Tab", "space": "space", "backspace": "BackSpace",
+           "delete": "Delete", "up": "Up", "down": "Down", "left": "Left", "right": "Right",
+           "print": "Print", "cmd": "super", "win": "super", "`": "grave"}
+X_NAMES.update({f"f{n}": f"F{n}" for n in range(1, 13)})
+WIN_CODES = {"enter": 0x0D, "esc": 0x1B, "tab": 0x09, "space": 0x20, "backspace": 0x08, "delete": 0x2E,
+             "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27, "print": 0x2C, "shift": 0x10,
+             "ctrl": 0x11, "alt": 0x12, "cmd": 0x5B, "win": 0x5B}
+WIN_CODES.update({f"f{n}": 0x6F + n for n in range(1, 13)})
+
+
+def keys_of(spec):
+    parts = [p.strip().lower() for p in str(spec).split("+") if p.strip()]
+    return [("cmd" if OS_NAME == "mac" else "ctrl") if p == "mod" else p for p in parts]
+
+
+def checked(command):
+    done = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    if done.returncode != 0:
+        raise OSError((done.stderr or "failed").strip()[:120])
+
+
+# Wayland desktops (Ubuntu's default) refuse xdotool: ydotool types there, through its own daemon.
+EVDEV = {"ctrl": 29, "shift": 42, "alt": 56, "cmd": 125, "win": 125, "enter": 28, "esc": 1, "tab": 15,
+         "space": 57, "backspace": 14, "delete": 111, "up": 103, "down": 108, "left": 105, "right": 106,
+         "print": 99, "`": 41}
+EVDEV.update({letter: code for row, first in (("qwertyuiop", 16), ("asdfghjkl", 30), ("zxcvbnm", 44))
+              for code, letter in enumerate(row, first)})
+EVDEV.update({f"f{n}": code for n, code in enumerate((59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88), 1)})
+
+
+def linux_tool():
+    wayland = bool(os.environ.get("WAYLAND_DISPLAY"))
+    for tool in (("ydotool", "xdotool") if wayland else ("xdotool", "ydotool")):
+        if shutil.which(tool):
+            return tool
+    raise OSError("install ydotool" if wayland else "install xdotool")
+
+
+def press(spec):
+    """Press one shortcut in whatever app is in front."""
+    *held, key = keys_of(spec)
+    if OS_NAME == "mac":
+        using = ", ".join(MAC_HELD[m] for m in held if m in MAC_HELD)
+        what = f"key code {MAC_CODES[key]}" if key in MAC_CODES else f"keystroke {json.dumps(key[0])}"
+        checked(["osascript", "-e", f'tell application "System Events" to {what}'
+                 + (f" using {{{using}}}" if using else "")])
+    elif OS_NAME == "linux":
+        if linux_tool() == "ydotool":
+            codes = [EVDEV[k] for k in held + [key]]
+            checked(["ydotool", "key", *[f"{c}:1" for c in codes], *[f"{c}:0" for c in reversed(codes)]])
+        else:
+            checked(["xdotool", "key", "--clearmodifiers", "+".join(X_NAMES.get(k, k) for k in held + [key])])
+    else:
+        import ctypes
+        user32 = ctypes.windll.user32
+        codes = [WIN_CODES.get(k) or user32.VkKeyScanW(ord(k[0])) & 0xFF for k in held + [key]]
+        for code in codes:
+            user32.keybd_event(code, 0, 0, 0)
+        for code in reversed(codes):
+            user32.keybd_event(code, 0, 2, 0)
+
+
+def type_text(text):
+    if OS_NAME == "mac":
+        checked(["osascript", "-e", f'tell application "System Events" to keystroke {json.dumps(text)}'])
+    elif OS_NAME == "linux":
+        if linux_tool() == "ydotool":
+            checked(["ydotool", "type", "--", text])
+        else:
+            checked(["xdotool", "type", "--clearmodifiers", "--", text])
+    else:
+        import ctypes
+        for letter in text:
+            for up in (0, 2):
+                ctypes.windll.user32.keybd_event(0, ord(letter), 4 | up, 0)  # 4: unicode
+    press("enter")
+
+
+def keys_allowed():
+    """Whether macOS lets this process press keys. Asking through here never shows a prompt."""
+    if OS_NAME != "mac":
+        return True
+    try:
+        import ctypes
+        services = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+        services.AXIsProcessTrusted.restype = ctypes.c_bool
+        return bool(services.AXIsProcessTrusted())
+    except (OSError, AttributeError):
+        return True  # cannot tell: try, and report what happens
+
+
+def responsible_app():
+    """The app macOS holds responsible for us (Terminal, Visual Studio Code...), which is the one
+    to switch on in the Accessibility list."""
+    pid, found = os.getpid(), "the program running the bridge"
+    for _ in range(12):
+        line = output(["ps", "-o", "ppid=,comm=", "-p", str(pid)])
+        if not line:
+            break
+        parent, _, command = line.strip().partition(" ")
+        app = re.search(r"/([^/]+)\.app/", command)
+        if app and app.group(1) != "Python":
+            found = app.group(1)
+        if not parent.isdigit() or int(parent) <= 1:
+            break
+        pid = int(parent)
+    return found
+
+
+def keys_help():
+    return f"Mac Settings > Privacy & Security > Accessibility: press +, add {responsible_app()}, restart the bridge"
+
+
+def send_keys(action):
+    """Returns "" on success, else what to tell the user."""
+    if not keys_allowed():
+        return keys_help()  # trying anyway would bring up the system's prompt on every tap
+    try:
+        if "type" in action:
+            type_text(str(action["type"])[:200])
+        else:
+            keys = action["keys"]
+            for spec in keys if isinstance(keys, list) else [keys]:
+                press(spec)
+                time.sleep(0.08)
+        return ""
+    except (OSError, subprocess.TimeoutExpired, KeyError, ValueError) as error:
+        print("keys:", error)
+        if OS_NAME == "mac" and ("not allowed" in str(error) or "1002" in str(error)):
+            return keys_help()
+        return str(error)[:120]
+
+
+def run_custom(action):
+    """Run one of your actions and return the end of what it printed."""
+    command = action["run"]
+    try:
+        done = subprocess.run(command, shell=isinstance(command, str), capture_output=True, text=True, errors="replace",
+                              timeout=action.get("timeout", 180),
+                              cwd=os.path.expanduser(action.get("cwd", "~")))
+        text = (done.stdout or done.stderr).strip()
+        return text[-160:] if text else ("Done" if done.returncode == 0 else f"Failed ({done.returncode})")
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"Did not finish: {error}"[:160]
+
+
+# ---------------------------------------------------------------- what is playing here
+def output(command, timeout=3):
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        return done.stdout.strip() if done.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+# Browsers that can be asked for their tabs, and what each calls a tab's title.
+MAC_BROWSERS = (("Google Chrome", "title"), ("Brave Browser", "title"), ("Microsoft Edge", "title"),
+                ("Arc", "title"), ("Safari", "name"))
+
+
+def mac_browser_track():
+    """A YouTube Music (or YouTube) tab, without installing anything. Only tabs on those two
+    sites are looked at, and only the title is kept. No artist or progress this way."""
+    audible = "Playing audio" in output(["pmset", "-g", "assertions"])
+    for app, title in MAC_BROWSERS:
+        if not output(["pgrep", "-x", app]):
+            continue
+        for site, name in (("music.youtube.com", "YouTube Music"), ("youtube.com/watch", "YouTube")):
+            if name == "YouTube" and not audible:
+                continue  # an open video that is quiet is not "now playing"
+            found = output(["osascript", "-e", f"""tell application "{app}"
+                repeat with w in windows
+                    repeat with t in tabs of w
+                        if URL of t contains "{site}" then return {title} of t
+                    end repeat
+                end repeat
+            end tell
+            return """""], timeout=20)  # the first time, macOS asks you to allow this
+            found = re.sub(r"^\(\d+\)\s*", "", found)
+            suffix = " - " + name
+            if found.endswith(suffix):
+                return {"title": found[: -len(suffix)], "artist": "", "app": name, "playing": audible,
+                        "dur": 0, "pos": 0}
+    return None
+
+
+def now_playing_mac():
+    # media-control (optional, `brew install media-control`) also sees browsers.
+    if shutil.which("media-control"):
+        try:
+            info = json.loads(output(["media-control", "get", "--now"]) or "null")
+        except ValueError:
+            info = None
+        if info and info.get("title"):
+            bundle = str(info.get("bundleIdentifier", ""))
+            return {"title": info["title"], "artist": info.get("artist", ""), "app": bundle.split(".")[-1],
+                    "playing": bool(info.get("playing")), "dur": info.get("duration") or 0,
+                    "pos": info.get("elapsedTimeNow") or info.get("elapsedTime") or 0}
+    paused = None
+    for app, divisor in (("Spotify", 1000), ("Music", 1)):
+        if not output(["pgrep", "-x", app]):
+            continue
+        parts = output(["osascript", "-e", f"""tell application "{app}"
+            set t to current track
+            return (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (duration of t) & tab & player position
+        end tell"""]).split("\t")
+        if len(parts) == 5:
+            state, title, artist, length, position = parts
+            track = {"title": title, "artist": artist, "app": app, "playing": state == "playing",
+                     "dur": float(length.replace(",", ".")) / divisor, "pos": float(position.replace(",", "."))}
+            if track["playing"]:
+                return track
+            paused = track
+    web = mac_browser_track()
+    if web and (web["playing"] or not paused):
+        return web
+    return paused
+
+
+def now_playing_linux():
+    if not shutil.which("playerctl"):
+        return None
+    form = "{{status}}\t{{title}}\t{{artist}}\t{{mpris:length}}\t{{position}}\t{{playerName}}"
+    parts = output(["playerctl", "metadata", "--format", form]).split("\t")
+    if len(parts) != 6 or not parts[1]:
+        return None
+    return {"title": parts[1], "artist": parts[2], "app": parts[5], "playing": parts[0] == "Playing",
+            "dur": int(parts[3] or 0) / 1e6, "pos": int(parts[4] or 0) / 1e6}
+
+
+async def now_playing_windows():
+    try:  # optional: pip install winsdk
+        from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+    except ImportError:
+        return None
+    try:
+        session = (await Manager.request_async()).get_current_session()
+        if not session:
+            return None
+        props = await session.try_get_media_properties_async()
+        timeline = session.get_timeline_properties()
+        return {"title": props.title, "artist": props.artist,
+                "app": session.source_app_user_model_id.split("!")[-1].split(".")[0],
+                "playing": int(session.get_playback_info().playback_status) == 4,
+                "dur": timeline.end_time.total_seconds(), "pos": timeline.position.total_seconds()}
+    except OSError:
+        return None
+
+
+async def now_playing():
+    if OS_NAME == "windows":
+        return await now_playing_windows()
+    return await asyncio.to_thread(now_playing_mac if OS_NAME == "mac" else now_playing_linux)
+
+# Approving from a tiny screen is only safe if you can read the whole request there.
+REMOTE_TOOLS = {"Bash", "PowerShell", "Read", "Glob", "Grep", "WebFetch", "WebSearch"}
+MAX_HINT = 120
+
+
+# ---------------------------------------------------------------- talking to the daemon
+def to_daemon(message, wait=0.0):
+    """Send one message to the local daemon. Returns its reply, or None. Never raises."""
+    try:
+        with socket.create_connection(("127.0.0.1", PORT), timeout=0.5) as s:
+            s.sendall((json.dumps(message) + "\n").encode())
+            s.settimeout(wait + 2)
+            reply = s.makefile().readline()
+        return json.loads(reply) if reply else None
+    except (OSError, ValueError):
+        return None
+
+
+APP_LIMIT = 24 * 1024  # what Owly takes for one app
+
+
+def web_call(host, pin, path, query, body=None):
+    """One call to the web page Owly serves. Returns the reply, or raises ValueError."""
+    address = f"http://{host}/api/{path}?{urllib.parse.urlencode(query)}"
+    request = urllib.request.Request(address, data=body, headers={"X-Pin": pin, "Content-Type": "text/plain"})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            return reply.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as error:
+        said = error.read().decode("utf-8", "replace")
+        raise ValueError("Wrong PIN" if error.code in (401, 403) else said or f"Error {error.code}") from None
+    except OSError as error:
+        raise ValueError(f"Cannot reach {host}: {getattr(error, 'reason', error)}") from None
+
+
+def send_app(name, text, host="", pin=""):
+    """Put an app on Owly and run it, over Wi-Fi if a host is given. "" or what went wrong."""
+    if not host:
+        reply = to_daemon({"cmd": "app", "name": name, "text": text}, wait=12)
+        return "The bridge is not running: owly.py run" if reply is None else reply.get("error") or ""
+    query = {"name": name, "app": 1}
+    try:
+        said = web_call(host, pin, "script", query, text.encode("utf-8"))
+        if said != "ok":
+            return said  # saved, but it has a mistake
+        web_call(host, pin, "run", query, b"")
+    except ValueError as error:
+        return str(error)
+    return ""
+
+
+def web_pin(args):
+    """The PIN Owly shows on its Wi-Fi screen. Asked for, so it stays out of your shell history."""
+    if not args.host:
+        return ""
+    return args.pin or os.environ.get("OWLY_PIN") or getpass.getpass("PIN shown on Owly: ")
+
+
+def run_add(args):
+    """Add an app someone else wrote: show it first, send it only if you agree."""
+    source = args.source
+    try:
+        if source.startswith("https://"):
+            with urllib.request.urlopen(source, timeout=15) as reply:
+                data = reply.read(APP_LIMIT + 1)
+        elif "://" in source:
+            sys.exit("Only https:// addresses or files on this computer")
+        else:
+            data = Path(source).read_bytes()[:APP_LIMIT + 1]
+        text = data.decode("utf-8")
+    except (OSError, ValueError) as error:
+        sys.exit(f"Could not read it: {error}")
+    name = urllib.parse.unquote(source.split("?")[0].rstrip("/").rsplit("/", 1)[-1])
+    if not re.fullmatch(r"[\w][\w \-]{0,40}\.lua", name):
+        sys.exit("The file name must be letters and numbers, ending in .lua")
+    if len(data) > APP_LIMIT:
+        sys.exit("Too long: apps are limited to 24 KB")
+    print("".join(c for c in text if c.isprintable() or c in "\n\t"))  # no terminal tricks
+    uses = sorted({w for w in re.findall(r"\b(action|clipboard|get|post|write|media)\b", text)})
+    print(f"---\n{name}" + (f" mentions: {', '.join(uses)}. These reach outside the app." if uses else ""))
+    if input("An app can do what Owly can do. Add it? [y/N] ").strip().lower() != "y":
+        sys.exit("Not added")
+    problem = send_app(name, text, args.host, web_pin(args))
+    if problem:
+        sys.exit(problem)
+    print(f"{name} is on Owly")
+
+
+def run_watch(args):
+    """Run an app on Owly, and again each time the file is saved."""
+    path = Path(args.file)
+    if path.suffix != ".lua":
+        sys.exit("The file name must end in .lua")
+    if not args.once:
+        print(f"Save {path.name} and Owly runs it. Ctrl-C stops watching.")
+    seen, pin = None, web_pin(args)
+    try:
+        while True:
+            try:
+                stamp = path.stat().st_mtime_ns
+                text = path.read_text(encoding="utf-8") if stamp != seen else None
+            except (OSError, ValueError) as error:  # an editor replacing the file as it saves
+                if args.once:
+                    sys.exit(str(error))
+                time.sleep(0.3)
+                continue
+            if text is not None:
+                seen = stamp
+                problem = send_app(path.name, text, args.host, pin)
+                print(time.strftime("%H:%M:%S"), problem or "running on Owly", flush=True)
+                if args.once:
+                    sys.exit(1 if problem else 0)
+            time.sleep(0.3)
+    except KeyboardInterrupt:
+        pass
+
+
+def claude_accounts(extra=()):
+    """Every Claude folder on this computer with a signed-in account: [(folder, email)].
+
+    Looks at ~/.claude, ~/.claude-*, CLAUDE_CONFIG_DIR, OWLY_CLAUDE_DIRS (a list of folders) and
+    folders a hook has reported. Only the account's email address is read; never its tokens."""
+    home = Path.home()
+    places = [(home / ".claude", home / ".claude.json")]  # the default keeps its file beside it
+    others = [os.environ.get("CLAUDE_CONFIG_DIR"), *extra,
+              *os.environ.get("OWLY_CLAUDE_DIRS", "").split(os.pathsep),
+              *sorted(home.glob(".claude-*")), *sorted(home.glob(".claude_*"))]
+    for folder in others:
+        if folder:
+            folder = Path(folder).expanduser()
+            places.append((folder, folder / ".claude.json"))
+    found, seen = [], set()
+    for folder, path in places:
+        if folder in seen:
+            continue
+        seen.add(folder)
+        try:  # an unofficial file layout, so failure is harmless
+            email = json.loads(path.read_text(encoding="utf-8"))["oauthAccount"]["emailAddress"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(email, str) and "@" in email:
+            found.append((folder, email))
+    return found
+
+
+def account_names(emails):
+    """A name short enough for the device: the first word before the @, with the domain added
+    where two accounts would share it."""
+    def first(email):
+        user = email.split("@")[0]
+        return re.split(r"[.+_]", user)[0] or user
+
+    names = {}
+    for email in emails:
+        user, domain = email.split("@", 1)
+        others = [other for other in emails if other != email]
+        name = first(email)
+        if any(first(other) == name for other in others):
+            name = f"{name[:9]}@{domain.split('.')[0]}"
+            if any(f"{first(o)[:9]}@{o.split('@', 1)[1].split('.')[0]}" == name for o in others):
+                name = user
+        names[email] = name[:16]
+    return names
+
+
+def account_label(agent, given):
+    if given:
+        return given[:16]
+    if agent == "claude":
+        # Follows /login switches.
+        base = os.environ.get("CLAUDE_CONFIG_DIR")
+        accounts = claude_accounts()
+        here = Path(base).expanduser() if base else Path.home() / ".claude"
+        for folder, email in accounts:
+            if folder == here:
+                return account_names([e for _, e in accounts])[email]
+    return "default"
+
+
+def agent_message(agent, account, sid, state, msg=None):
+    m = {"cmd": "agent", "agent": agent, "acct": account, "host": HOST, "sid": sid, "state": state}
+    if msg is not None:
+        m["msg"] = msg[:60]
+    return m
+
+
+# ---------------------------------------------------------------- hooks
+def activity(tool, tool_input):
+    """A few words for what the agent is about to do, shown live on the device."""
+    name = os.path.basename(str(tool_input.get("file_path") or tool_input.get("notebook_path") or ""))
+    if tool == "Bash":
+        words = str(tool_input.get("description") or "").strip()
+        if not words:
+            command = str(tool_input.get("command") or "").split()
+            words = "Running " + os.path.basename(command[0]) if command else "Running a command"
+        return words[:48]
+    if tool in ("Edit", "Write", "NotebookEdit"):
+        return f"Editing {name}"[:48]
+    if tool == "Read":
+        return f"Reading {name}"[:48]
+    if tool in ("Grep", "Glob"):
+        return "Searching the code"
+    if tool in ("WebFetch", "WebSearch"):
+        return "Searching the web"
+    if tool in ("Agent", "Task"):
+        return "Running a helper"
+    return f"Using {tool}"[:48]
+
+
+def one_line(text, limit):
+    """Text for a small screen: no Markdown marks, no line breaks."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", str(text or ""))  # links keep their words
+    text = re.sub(r"[`*#>]+|^\s*[-+] ", " ", text, flags=re.M)
+    return " ".join(text.split())[:limit]
+
+
+def todo_progress(todos):
+    """How far down its own to-do list the agent is, or None."""
+    if not isinstance(todos, list):
+        return None
+    items = [t for t in todos if isinstance(t, dict)]
+    if not items:
+        return None
+    now = next((t for t in items if t.get("status") == "in_progress"), {})
+    return {"done": sum(t.get("status") == "completed" for t in items), "of": len(items),
+            "now": one_line(now.get("activeForm") or now.get("content"), 48)}
+
+
+# ---------------------------------------------------------------- the session's transcript
+def model_name(model):
+    """"claude-sonnet-5-5" -> "Sonnet 5.5"."""
+    found = re.match(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)", str(model or ""))
+    if not found:
+        return str(model or "")[:16]
+    family, major, minor = found.groups()
+    return f"{family.title()} {major}" + (f".{minor}" if minor else "")
+
+
+def context_of(path):
+    """The model and how many thousand tokens the conversation holds, read from the end of the
+    transcript. The layout is not a public interface, so anything unexpected gives nothing."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 200_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError):
+        return {}
+    for line in reversed(lines):
+        try:
+            record = json.loads(line)
+            message = record["message"]
+            used = message["usage"]
+            total = sum(used.get(k) or 0 for k in
+                        ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if total and not record.get("isSidechain"):
+            return {"model": model_name(message.get("model")), "ctxk": round(total / 1000)}
+    return {}
+
+
+def last_said(path):
+    """The last thing the assistant wrote to you, from the end of the transcript: Claude Code keeps
+    each message there as it goes. "" if there is none or the layout has changed."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 120_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError):
+        return ""
+    for line in reversed(lines):
+        try:
+            record = json.loads(line)
+            if record.get("type") == "user" and not record.get("toolUseResult"):
+                if isinstance(record["message"]["content"], str):
+                    return ""  # nothing said since you last asked
+            if record.get("type") != "assistant" or record.get("isSidechain"):
+                continue
+            for part in reversed(record["message"]["content"]):
+                if part.get("type") == "text" and str(part.get("text", "")).strip():
+                    return str(part["text"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return ""
+
+
+class TokenMeter:
+    """Tokens each Claude folder used in the last five hours, from its transcripts. Reads only
+    what was added since last time."""
+    WINDOW = 5 * 3600
+
+    def __init__(self):
+        self.files = {}  # path -> (bytes read, {message id: (time, tokens)})
+
+    def total(self, folder):
+        since, total, counted = time.time() - self.WINDOW, 0, set()
+        for path in Path(folder).glob("projects/**/*.jsonl"):
+            try:
+                if path.stat().st_mtime < since:
+                    self.files.pop(path, None)
+                    continue
+                offset, messages = self.files.get(path, (0, {}))
+                with open(path, "rb") as f:
+                    f.seek(offset)
+                    new = f.read()
+            except OSError:
+                continue
+            whole = new.rfind(b"\n") + 1  # a half-written last line waits for next time
+            for line in new[:whole].splitlines():
+                try:
+                    record = json.loads(line)
+                    message = record["message"]
+                    used = message["usage"]
+                    at = datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00")).timestamp()
+                    tokens = sum(used.get(k) or 0 for k in
+                                 ("input_tokens", "output_tokens", "cache_creation_input_tokens"))
+                    messages[message["id"]] = (at, tokens)  # one reply is logged several times
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+            self.files[path] = (offset + whole, messages)
+            for key, (at, tokens) in messages.items():
+                if at >= since and key not in counted:
+                    counted.add(key)
+                    total += tokens
+        return total
+
+
+# ---------------------------------------------------------------- questions
+def question_for_device(tool_input):
+    """(question, [labels]) if Claude's question fits on the device whole, else None: one
+    question, pick one, two to four short answers."""
+    try:
+        questions = tool_input["questions"]
+        if len(questions) != 1 or questions[0].get("multiSelect"):
+            return None
+        text = str(questions[0]["question"])
+        labels = [str(option["label"]) for option in questions[0]["options"]]
+    except (KeyError, TypeError, AttributeError):
+        return None
+    if not 2 <= len(labels) <= 4 or len(text) > 140 or any(len(label) > 34 for label in labels):
+        return None
+    return text, labels
+
+
+def answered(tool_input, question, label):
+    """What a PreToolUse hook prints to answer the question for you."""
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                   "updatedInput": {**tool_input, "answers": {question: label}}}}
+
+
+# ---------------------------------------------------------------- control from the device
+def hook_output(event, reply):
+    """What a hook prints so that Claude Code does what was asked on the device, or None."""
+    if reply.get("halt") and event in ("PreToolUse", "PostToolUse"):
+        out = {"continue": False, "stopReason": "Stopped from Owly"}
+        if event == "PreToolUse":  # ending the turn alone would still let this call run
+            out["hookSpecificOutput"] = {"hookEventName": event, "permissionDecision": "deny",
+                                         "permissionDecisionReason": "Stopped from Owly"}
+        return out
+    if reply.get("say"):
+        words = f"Message from the user, sent from their Owly device: {reply['say']}"
+        if event == "PostToolUse":
+            return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": words}}
+        if event == "Stop":  # it was about to finish: carry on with this instead
+            return {"decision": "block", "reason": words}
+    return None
+
+
+def read_stdin():
+    """Claude Code sends UTF-8. Windows would otherwise read it as its local code page and fail."""
+    stream = getattr(sys.stdin, "buffer", None)
+    return stream.read().decode("utf-8", "replace") if stream else sys.stdin.read()
+
+
+def request_key(data):
+    raw = json.dumps([data.get("tool_name"), data.get("tool_input")], sort_keys=True)
+    return hashlib.sha1(raw.encode()).hexdigest()[:12]
+
+
+def readable_hint(tool, tool_input):
+    """The full request as short printable text, or None if it cannot be shown completely."""
+    if tool not in REMOTE_TOOLS:
+        return None
+    for field in ("command", "file_path", "url", "query", "pattern"):
+        if field in tool_input:
+            text = str(tool_input[field])
+            if field == "pattern" and tool_input.get("path"):
+                text += " in " + str(tool_input["path"])
+            break
+    else:
+        return None
+    if len(text) > MAX_HINT or not text.isascii() or any(c < " " for c in text):
+        return None
+    return text
+
+
+def run_hook(args):
+    try:
+        data = json.loads(read_stdin())
+    except ValueError:
+        return
+    event = data.get("hook_event_name", "")
+    agent = args.agent
+    account = account_label(agent, args.account)
+    sid = str(data.get("session_id", "default"))[:12]
+    # The folder the session was opened in: the agent may since have moved into a subfolder.
+    folder = str(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or "") if agent == "claude" \
+        else str(data.get("cwd") or "")
+    project = os.path.basename(folder.rstrip("/\\")) or agent
+
+    def report(state, msg=project, **extra):
+        message = {**agent_message(agent, account, sid, state, msg), **extra}
+        if folder:
+            message["cwd"] = folder  # stays on this computer: the daemon keeps it
+            message["proj"] = project[:24]
+        if os.environ.get("CLAUDE_CONFIG_DIR") and agent == "claude":
+            message["folder"] = os.environ["CLAUDE_CONFIG_DIR"]  # so the daemon finds the account
+        if agent == "claude" and event in ("PostToolUse", "Stop", "SessionStart"):
+            message.update(context_of(data.get("transcript_path")))
+        # These three are where Claude Code can be told to stop or be handed a message.
+        if agent == "claude" and event in ("PreToolUse", "PostToolUse", "Stop"):
+            output = hook_output(event, to_daemon({**message, "want": True}, wait=1) or {})
+            if output:
+                print(json.dumps(output))
+        else:
+            to_daemon(message)
+
+    if event == "PermissionRequest":
+        tool = str(data.get("tool_name", "?"))
+        hint = readable_hint(tool, data.get("tool_input") or {})
+        report("waiting", f"{tool} in {project}", made=["wait", one_line(hint or tool, 60)])
+        if hint is None or agent != "claude" or args.wait <= 0:
+            return  # you decide at the computer
+        reply = to_daemon({"cmd": "ask", "id": uuid.uuid4().hex[:12], "agent": agent,
+                           "acct": account, "host": HOST, "sid": sid, "key": request_key(data),
+                           "tool": tool, "hint": hint, "wait": args.wait}, wait=args.wait)
+        decision = (reply or {}).get("decision")
+        if decision in ("once", "deny"):
+            result = {"behavior": "allow" if decision == "once" else "deny"}
+            if decision == "deny":
+                result["message"] = "Denied on Owly"
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest",
+                                                     "decision": result}}))
+    elif event == "SessionStart":
+        report("idle", **({"model": model_name(data["model"])} if data.get("model") else {}))
+    elif event == "StopFailure":
+        limit = data.get("error") == "rate_limit"
+        report("limit" if limit else "failed", event=event,
+               reply="You have hit a usage limit." if limit else one_line(f"Stopped: {data.get('error')}", 80))
+    elif event in ("TaskCreated", "TaskCompleted"):
+        report("running", event=event, step={"id": str(data.get("task_id", "")),
+                                             "name": one_line(data.get("task_subject"), 48)})
+    elif event == "UserPromptSubmit":
+        asked = one_line(data.get("prompt"), 140)
+        report("running", event=event, doing="Thinking", task=asked, made=["ask", asked])
+    elif event == "PreToolUse":  # says what is happening; prints nothing, so decides nothing
+        tool, tool_input = str(data.get("tool_name", "?")), data.get("tool_input") or {}
+        todo = todo_progress(tool_input.get("todos")) if tool == "TodoWrite" else None
+        made = flow_step(tool, tool_input)
+        said = one_line(last_said(data.get("transcript_path")), 200) if agent == "claude" else ""
+        report("running", event=event, doing=activity(tool, tool_input), **({"todo": todo} if todo else {}),
+               **({"made": made} if made else {}), **({"said": said} if said else {}))
+        asked = question_for_device(tool_input) if tool == "AskUserQuestion" and agent == "claude" else None
+        if asked and args.wait > 0:
+            question, labels = asked
+            report("waiting", f"a question in {project}")
+            reply = to_daemon({"cmd": "ask", "id": uuid.uuid4().hex[:12], "agent": agent, "acct": account,
+                               "host": HOST, "sid": sid, "key": request_key(data), "tool": "Question",
+                               "hint": question, "options": labels, "wait": args.wait}, wait=args.wait) or {}
+            choice = reply.get("choice")
+            if reply.get("decision") == "option" and isinstance(choice, int) and 0 <= choice < len(labels):
+                print(json.dumps(answered(tool_input, question, labels[choice])))
+    elif event == "PostToolUse":
+        report("running", event=event, key=request_key(data))
+    elif event == "Notification":
+        if data.get("notification_type") in ("permission_prompt", "elicitation_dialog"):
+            report("waiting", f"needs you: {project}")
+    elif event == "Stop":
+        full = str(data.get("last_assistant_message") or "")[:20000]
+        reply = one_line(full, 220)
+        report("done", event=event, made=["done", reply[:200]], **({"reply": reply, "full": full} if reply else {}))
+    elif event == "SessionEnd":
+        report("gone", event=event)
+
+
+def usage_message(data, account):
+    limits = data.get("rate_limits") or {}
+    m = {"cmd": "usage", "agent": "claude", "acct": account}
+    for name, short in (("five_hour", "h5"), ("seven_day", "d7")):
+        window = limits.get(name) or {}
+        if window.get("used_percentage") is not None:
+            m[short] = round(window["used_percentage"])
+        if window.get("resets_at"):
+            m[short + "in"] = max(0, int(window["resets_at"] - time.time()))
+    return m if len(m) > 3 else None
+
+
+def meta_message(data):
+    """The model and how full its context is, for one session."""
+    m = {"cmd": "meta", "sid": str(data.get("session_id", ""))[:12]}
+    model = (data.get("model") or {}).get("display_name")
+    used = (data.get("context_window") or {}).get("used_percentage")
+    if model:
+        m["model"] = str(model)[:16]
+    if used is not None:
+        m["ctx"] = round(used)
+    return m if m["sid"] and len(m) > 2 else None
+
+
+# ---------------------------------------------------------------- Claude's own limits
+# `claude -p /usage` is answered by Claude Code itself, without asking a model: it costs nothing
+# and gives the figures /usage shows on screen. Owly never reads the sign-in.
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
+def claude_program():
+    """The newest Claude Code here: on the PATH, installed for you, or inside an editor extension.
+    An old one left behind by another installer would not know how to answer."""
+    if os.environ.get("OWLY_CLAUDE"):
+        return os.environ["OWLY_CLAUDE"]
+    home, name = Path.home(), "claude.exe" if OS_NAME == "windows" else "claude"
+    found = [shutil.which("claude"), home / ".claude" / "local" / name, home / ".local" / "bin" / name]
+    for editor in (".vscode", ".vscode-insiders", ".cursor"):
+        found += home.glob(f"{editor}/extensions/anthropic.claude-code-*/resources/native-binary/{name}")
+
+    def version(program):
+        said = output([str(program), "--version"], timeout=20) or ""
+        return tuple(int(n) for n in re.findall(r"\d+", said)[:3])
+
+    versions = [(version(p), str(p)) for p in found if p and Path(p).is_file()]
+    best = max(versions, default=((), None))
+    return best[1] if best[0] else None
+
+
+def seconds_until(text, now=None):
+    """Seconds to "Dec 20 at 3:10pm", "Dec 23 at 3pm" or "3:10pm", in this computer's time."""
+    found = re.search(r"(?:([A-Z][a-z]{2}) (\d{1,2}),? (?:at )?)?(\d{1,2})(?::(\d\d))?\s*([ap]m)", text)
+    if not found:
+        return None
+    month, day, hour, minute, half = found.groups()
+    now = now or datetime.now()
+    try:
+        when = now.replace(hour=int(hour) % 12 + (12 if half == "pm" else 0), minute=int(minute or 0),
+                           second=0, microsecond=0)
+        if month:
+            when = when.replace(month=MONTHS.index(month.lower()) + 1, day=int(day))
+            if (when - now).days < -1:
+                when = when.replace(year=when.year + 1)
+        elif when <= now:
+            when += timedelta(days=1)
+    except ValueError:
+        return None
+    return max(0, int((when - now).total_seconds()))
+
+
+def parse_usage(text, now=None):
+    """The 5 hour and weekly figures out of what /usage says."""
+    limits = {}
+    for short, title in (("h5", r"Current session"), ("d7", r"Current week \(all models\)")):
+        found = re.search(title + r":\s*(\d+(?:\.\d+)?)% used([^\n]*)", text)
+        if not found:
+            continue
+        limits[short] = max(0, min(100, round(float(found[1]))))
+        left = seconds_until(found[2], now) if "reset" in found[2] else None
+        if left is not None:
+            limits[short + "in"] = left
+    return limits
+
+
+def claude_usage(program, folder):
+    """The limits of the account signed in to this folder: a dict, empty when it has none to give,
+    or None when this Claude Code would put the question to a model instead."""
+    quiet = Path.home() / ".owly"
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_CONFIG_DIR")}
+    if folder != Path.home() / ".claude":
+        env["CLAUDE_CONFIG_DIR"] = str(folder)
+    try:
+        quiet.mkdir(exist_ok=True)
+        settings = quiet / "usage-settings.json"  # so asking does not look like a session of yours
+        settings.write_text('{"disableAllHooks": true}', encoding="utf-8")
+        done = subprocess.run([program, "-p", "/usage", "--output-format", "json", "--settings",
+                               str(settings), "--no-session-persistence"],
+                              cwd=quiet, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                              encoding="utf-8", errors="replace", timeout=60,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        answer = json.loads(done.stdout)
+        if answer.get("num_turns") != 0:
+            return None
+        return parse_usage(str(answer.get("result", "")))
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+        return {}
+
+
+# ---------------------------------------------------------------- CodexBar (optional)
+# If the CodexBar command line tool is installed (macOS: steipete/CodexBar, Windows:
+# Win-CodexBar), it also reports limits while no agent is running.
+def codexbar_window(window):
+    """(percent used, seconds until reset) from one rate window in either dialect."""
+    if not isinstance(window, dict) or window.get("isSyntheticPlaceholder"):
+        return None, None
+    used = window.get("usedPercent", window.get("used_percent"))
+    if not isinstance(used, (int, float)):
+        return None, None
+    left = None
+    reset = window.get("resetsAt", window.get("resets_at"))
+    if isinstance(reset, str):
+        try:
+            left = max(0, int(datetime.fromisoformat(reset.replace("Z", "+00:00")).timestamp()
+                              - time.time()))
+        except ValueError:
+            pass
+    return max(0, min(100, round(used))), left
+
+
+def codexbar_message(text, provider, account):
+    try:
+        records = json.loads(text)
+    except ValueError:
+        return None
+    for record in records if isinstance(records, list) else [records]:
+        if not isinstance(record, dict) or record.get("error") or \
+                str(record.get("provider", provider)).lower() != provider:
+            continue
+        usage = record.get("usage")
+        if not isinstance(usage, dict):
+            continue
+        m = {"cmd": "usage", "agent": provider, "acct": account}
+        for name, short in (("primary", "h5"), ("secondary", "d7")):
+            used, left = codexbar_window(usage.get(name))
+            if used is not None:
+                m[short] = used
+            if left is not None:
+                m[short + "in"] = left
+        return m if len(m) > 3 else None
+    return None
+
+
+def codexbar_read(tool, provider):
+    how = ["-p", provider, "--json"] if platform.system() == "Windows" else \
+          ["--provider", provider, "--format", "json"]
+    try:
+        done = subprocess.run([tool, "usage", *how], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    # It can exit with an error and still print a usable answer.
+    return codexbar_message(done.stdout, provider, account_label(provider, None))
+
+
+def run_statusline(args):
+    raw = read_stdin()
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return
+    message = usage_message(data, account_label("claude", args.account))
+    if message:
+        to_daemon(message)
+    meta = meta_message(data)
+    if meta:
+        to_daemon(meta)
+    if args.wrap:  # keep the status line you already had
+        subprocess.run(args.wrap, shell=True, input=raw, text=True, encoding="utf-8", errors="replace")
+        return
+    parts = [(data.get("model") or {}).get("display_name", ""),
+             os.path.basename(str(data.get("cwd", "")).rstrip("/\\"))]
+    if message:
+        parts += [f"{label} {message[key]}%" for label, key in (("5h", "h5"), ("7d", "d7"))
+                  if key in message]
+    print(" | ".join(p for p in parts if p))
+
+
+def run_wrap(args):
+    command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    if not command:
+        sys.exit("usage: owly.py wrap --agent NAME -- COMMAND ...")
+    sid = uuid.uuid4().hex[:12]
+    account = account_label(args.agent, args.account)
+    label = os.path.basename(os.getcwd())
+    to_daemon(agent_message(args.agent, account, sid, "running", label))
+    code = 1
+    try:
+        code = subprocess.call(command, shell=platform.system() == "Windows")
+    finally:
+        to_daemon(agent_message(args.agent, account, sid, "done",
+                                label if code == 0 else f"{label}: exit {code}"))
+    sys.exit(code)
+
+
+# ---------------------------------------------------------------- install into agents
+CLAUDE_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse",
+                 "TaskCreated", "TaskCompleted", "Notification", "Stop", "StopFailure", "SessionEnd"]
+CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PermissionRequest", "PostToolUse", "Stop",
+                "SessionEnd"]
+
+
+def shell_command(*parts):
+    parts = [str(p).replace("\\", "/") for p in parts]
+    text = " ".join(f'"{p}"' if " " in p else p for p in parts)
+    if platform.system() == "Windows" and text.startswith('"') and not shutil.which("bash"):
+        text = "& " + text  # PowerShell needs this before a quoted program path
+    return text
+
+
+def is_ours(entry):
+    return "owly.py" in json.dumps(entry)
+
+
+def run_install(args):
+    if args.agent != "claude":
+        base = args.config_dir or os.environ.get("CODEX_HOME") or Path.home() / ".codex"
+        return install_into(args, Path(base).expanduser() / "hooks.json", CODEX_EVENTS)
+    if args.config_dir or args.account:  # one named folder
+        folders = [args.config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"]
+    else:  # every account on this computer
+        folders = [folder for folder, _ in claude_accounts()] or [Path.home() / ".claude"]
+    for folder in folders:
+        install_into(args, Path(folder).expanduser() / "settings.json", CLAUDE_EVENTS)
+
+
+def install_into(args, path, events):
+    script = Path(__file__).resolve()
+
+    settings = {}
+    if path.exists():
+        settings = json.loads(path.read_text(encoding="utf-8") or "{}")
+        backup = path.with_name(path.name + f".before-owly-{int(time.time())}")
+        shutil.copy2(path, backup)
+        print("backup:", backup)
+
+    hooks = settings.setdefault("hooks", {})
+    for event in events:
+        groups = [g for g in hooks.get(event, []) if not is_ours(g)]
+        if not args.uninstall:
+            extra = ["hook", args.agent]
+            if args.account:
+                extra += ["--account", args.account]
+            if args.agent == "claude":
+                extra += ["--wait", str(args.wait)]
+                handler = {"type": "command", "command": sys.executable,
+                           "args": [str(script), *extra]}
+            else:
+                handler = {"type": "command",
+                           "command": shell_command(sys.executable, script, *extra)}
+            # these two can wait for your answer on the device
+            handler["timeout"] = args.wait + 15 if event in ("PermissionRequest", "PreToolUse") else 5
+            groups.append({"hooks": [handler]})
+        if groups:
+            hooks[event] = groups
+        else:
+            hooks.pop(event, None)
+
+    if args.agent == "claude":
+        current = settings.get("statusLine")
+        if args.uninstall:
+            if current and is_ours(current):
+                del settings["statusLine"]
+                print("status line removed; restore an earlier one from the backup if you had it")
+        elif not current or is_ours(current):
+            extra = ["statusline"] + (["--account", args.account] if args.account else [])
+            settings["statusLine"] = {"type": "command",
+                                      "command": shell_command(sys.executable, script, *extra)}
+        else:
+            print("You already have a status line, so usage limits are not wired up. To add them,")
+            print("set statusLine.command to:")
+            print(" ", shell_command(sys.executable, script, "statusline", "--wrap",
+                                     current.get("command", "")))
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    print(("removed from " if args.uninstall else "installed into ") + str(path))
+    if args.agent == "codex" and not args.uninstall:
+        print("In Codex, run /hooks once and trust the new hooks.")
+
+
+# ---------------------------------------------------------------- start at login
+def run_autostart(args):
+    script = str(Path(__file__).resolve())
+    python = sys.executable
+    if OS_NAME == "mac":
+        path = Path.home() / "Library/LaunchAgents/local.owly.bridge.plist"
+        log = Path.home() / "Library/Logs/owly.log"
+        text = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>local.owly.bridge</string>
+  <key>ProgramArguments</key><array>
+    <string>{python}</string><string>-u</string><string>{script}</string><string>run</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>{log}</string>
+  <key>StandardErrorPath</key><string>{log}</string>
+</dict></plist>
+"""
+        on = [["launchctl", "load", "-w", str(path)]]
+        off = [["launchctl", "unload", "-w", str(path)]]
+    elif OS_NAME == "linux":
+        path = Path.home() / ".config/systemd/user/owly.service"
+        text = f"""[Unit]
+Description=Owly bridge
+
+[Service]
+ExecStart="{python}" -u "{script}" run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+"""
+        on = [["systemctl", "--user", "daemon-reload"],
+              ["systemctl", "--user", "enable", "--now", "owly.service"]]
+        off = [["systemctl", "--user", "disable", "--now", "owly.service"]]
+    else:
+        path = (Path(os.environ["APPDATA"])
+                / "Microsoft/Windows/Start Menu/Programs/Startup/owly.vbs")
+        windowless = Path(python).with_name("pythonw.exe")
+        runner = windowless if windowless.exists() else Path(python)
+        text = f'CreateObject("WScript.Shell").Run """{runner}"" ""{script}"" run", 0, False\n'
+        on, off = [["wscript.exe", str(path)]], []
+
+    if args.remove:
+        for command in off:
+            subprocess.call(command)
+        path.unlink(missing_ok=True)
+        print("removed", path)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    for command in on:
+        subprocess.call(command)
+    print("will start at login:", path)
+
+
+# ---------------------------------------------------------------- games (Play mode)
+OBJECTS = ["wheel", "board", "paddle", "cue", "runner", "plane"]
+GAME_WORDS = ("skate", "snowboard", "surf", "temple run", "dino", "tennis", "ping pong", "badminton", "cricket",
+              "golf", "snooker", "pool", "billiard", "carrom", "racing", "asphalt", "kart", "forza", "moto",
+              "need for speed", "flight", "plane")
+
+
+def foreground_app():
+    """Name of the program in front (window title on Windows and Linux), or ""."""
+    try:
+        if sys.platform == "darwin":
+            front = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=3).stdout.strip()
+            out = subprocess.run(["lsappinfo", "info", "-only", "name", front],
+                                 capture_output=True, text=True, timeout=3).stdout
+            return out.split("=")[-1].strip().strip('"')
+        if os.name == "nt":
+            import ctypes
+            user32 = ctypes.windll.user32
+            title = ctypes.create_unicode_buffer(200)
+            user32.GetWindowTextW(user32.GetForegroundWindow(), title, 200)
+            return title.value
+        return subprocess.run(["xdotool", "getactivewindow", "getwindowname"],
+                              capture_output=True, text=True, timeout=3).stdout.strip()
+    except (OSError, subprocess.SubprocessError, AttributeError):
+        return ""
+
+
+def run_game(args):
+    """Tell Owly which game you are playing; --ai asks Claude once which control suits it."""
+    message = {"cmd": "game", "name": args.name[:28]}
+    if args.ai:
+        question = ("Which one motion control fits the video game %r best? Answer with exactly one word from: %s."
+                    % (args.name, ", ".join(OBJECTS)))
+        try:
+            answer = subprocess.run(["claude", "-p", question], capture_output=True, text=True,
+                                    timeout=60).stdout.lower()
+            found = [i for i, word in enumerate(OBJECTS) if word in answer]
+            if len(found) == 1:
+                message["object"] = found[0]
+                print("Claude suggests:", OBJECTS[found[0]])
+        except (OSError, subprocess.SubprocessError) as error:
+            print("could not ask Claude:", error)
+    to_daemon(message)
+
+
+# ---------------------------------------------------------------- notes and tasks in a folder
+# Owly's notes are Markdown files, and its to-do list is one too (To-do.md), so a folder inside
+# an Obsidian vault, iCloud Drive or Dropbox carries them to your other devices.
+SYNC_FILE = Path(os.environ.get("OWLY_SYNC", Path.home() / ".owly" / "sync.json"))
+TASKS_NAME = "To-do.md"
+TASK_BYTES, MAX_TASKS, NOTE_BYTES = 63, 30, 4000  # what the device holds
+TASK_LINE = re.compile(r"^\s*[-*+] \[( |x|X)\] +(.*?)(?: *\(@(\d{4}-\d\d-\d\d)(?: (\d\d:\d\d))?\))?\s*$")
+
+
+def sync_config():
+    try:
+        config = json.loads(SYNC_FILE.read_text(encoding="utf-8"))
+        return config if isinstance(config, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_text(path, text):
+    """Whole or not at all: a half-written note is worse than an old one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draft = path.with_name("." + path.name + ".tmp")
+    draft.write_bytes(text.encode("utf-8"))
+    os.replace(draft, path)
+
+
+def text_hash(data):
+    """FNV-1a, as the device computes it."""
+    h = 2166136261
+    for byte in data:
+        h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+def task_key(text):
+    """A task as the device keeps it: one line of at most 63 bytes. Tasks are matched on this."""
+    return " ".join(text.split()).encode("utf-8")[:TASK_BYTES].decode("utf-8", "ignore").strip()
+
+
+def due_stamp(day, clock):
+    """"2026-12-21", "09:00" -> the device's local seconds. It keeps wall time, not UTC."""
+    try:
+        return calendar.timegm(time.strptime(f"{day} {clock or '09:00'}", "%Y-%m-%d %H:%M"))
+    except (ValueError, OverflowError):
+        return 0
+
+
+def task_line(text, done, due):
+    when = time.strftime(" (@%Y-%m-%d %H:%M)", time.gmtime(due)) if due else ""
+    return f"- [{'x' if done else ' '}] {text}{when}"
+
+
+def read_tasks(markdown):
+    """{key: [text, done, due]} for the check boxes in a Markdown file, in its order."""
+    tasks = {}
+    for line in markdown.splitlines():
+        found = TASK_LINE.match(line)
+        if found and task_key(found[2]) and task_key(found[2]) not in tasks:
+            tasks[task_key(found[2])] = [found[2], int(found[1] != " "),
+                                         due_stamp(found[3], found[4]) if found[3] else 0]
+    return tasks
+
+
+def merge_tasks(base, device, file):
+    """What both sides should hold, given what they last agreed on (`base`, {key: [done, due]}).
+    A task removed on either side is removed; otherwise the side that changed a thing wins."""
+    merged = {}
+    for key in [*file, *(k for k in device if k not in file)]:
+        here, there, was = device.get(key), file.get(key), base.get(key)
+        if was is not None and (here is None or there is None):
+            continue  # it was on both, and one side has deleted it
+        text = (there or here)[0]
+        if here is None or there is None:
+            merged[key] = [text, (here or there)[1], (here or there)[2]]
+        elif was is None:
+            merged[key] = [text, here[1] | there[1], here[2] or there[2]]
+        else:
+            merged[key] = [text, *(here[i] if here[i] != was[i - 1] else there[i] for i in (1, 2))]
+    return merged
+
+
+def write_tasks(markdown, tasks):
+    """The file with its check boxes brought up to date; every other line stays as written."""
+    lines, seen = [], set()
+    for line in markdown.splitlines():
+        found = TASK_LINE.match(line)
+        key = task_key(found[2]) if found else ""
+        if not key:  # not a task
+            lines.append(line)
+            continue
+        if key in seen:  # a second copy stays for as long as the task does
+            if key in tasks:
+                lines.append(line)
+            continue
+        seen.add(key)
+        if key in tasks:
+            indent = line[:len(line) - len(line.lstrip())]
+            old = (int(found[1] != " "), due_stamp(found[3], found[4]) if found[3] else 0)
+            lines.append(line if old == tuple(tasks[key][1:]) else indent + task_line(*tasks[key]))
+    new = [task_line(*task) for key, task in tasks.items() if key not in seen]
+    if new:
+        last = max((i for i, line in enumerate(lines) if TASK_LINE.match(line)), default=len(lines) - 1)
+        lines[last + 1:last + 1] = new
+    return "".join(line + "\n" for line in lines)
+
+
+def folder_notes(folder):
+    """{name: (hash or None, bytes)}. None: too big to carry, so left alone on both sides."""
+    notes = {}
+    for path in folder.glob("*.md"):
+        if path.name == TASKS_NAME or path.name.startswith(".") or len(path.name.encode("utf-8")) > 64:
+            continue
+        try:
+            data = path.read_bytes()
+            data.decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            data = None
+        small = data is not None and len(data) <= NOTE_BYTES
+        notes[path.name] = (text_hash(data) if small else None, data)
+    for path in folder.glob(".*.md.icloud"):  # iCloud took the copy off this disk: not a deletion
+        notes[path.name[1:-7]] = (None, None)
+    return notes
+
+
+def to_trash(path):
+    """Deleted on Owly: moved aside, never destroyed."""
+    trash = path.parent / ".trash"
+    trash.mkdir(exist_ok=True)
+    target, n = trash / path.name, 1
+    while target.exists():
+        n += 1
+        target = trash / f"{path.stem} {n}{path.suffix}"
+    os.replace(path, target)
+
+
+def folder_stamp(folder):
+    """Changes when a Markdown file in the folder does."""
+    try:
+        return tuple(sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in folder.glob("*.md")))
+    except OSError:
+        return ()
+
+
+async def sync_folder(ask, folder, state):
+    """One round between the device (`ask(message)` -> its answer) and `folder`. `state` is what
+    they agreed on last time, and is updated. Returns a line for each thing that was done, or None
+    if the device did not answer."""
+    seen = await ask({"cmd": "sync"})
+    if not seen or seen.get("cmd") != "sync":
+        return None
+    did = []
+    folder.mkdir(parents=True, exist_ok=True)
+
+    # tasks. A wiped device has a new id: then nothing counts as deleted, both sides are added up.
+    base = state.get("tasks", {}) if state.get("id") == seen.get("id") else {}
+    path = folder / TASKS_NAME
+    # To-do.md is always written, so a folder without it is new, moved or emptied: then nothing
+    # counts as deleted, and it is filled again.
+    fresh = not path.exists()
+    if fresh:
+        base = {}
+    markdown = "# To-do\n\n" if fresh else path.read_text(encoding="utf-8")
+    device = {task_key(t[0]): [t[0], int(t[1]), int(t[2])] for t in seen.get("tasks", [])}
+    file = read_tasks(markdown)
+    merged = merge_tasks(base, device, file)
+    carried = list(merged)
+    if len(carried) > MAX_TASKS:  # the device is full: what is finished waits in the file
+        carried = sorted(carried, key=lambda k: merged[k][1])[:MAX_TASKS]
+    send = [[k, merged[k][1], merged[k][2]] for k in merged if k in carried]
+    sent = True
+    if sorted(send) != sorted([k, v[1], v[2]] for k, v in device.items()):
+        answer = await ask({"cmd": "tasks_put", "list": send})
+        sent = bool(answer and answer.get("ok"))
+        did.append("tasks to Owly")
+    updated = write_tasks(markdown, merged)
+    if fresh or read_tasks(updated) != file:
+        save_text(path, updated)
+        did.append("tasks to the folder")
+    if sent:
+        state["tasks"] = {k: merged[k][1:] for k in carried}
+        state["id"] = seen.get("id")
+
+    # notes. No card: leave them be.
+    card = seen.get("card")
+    if not card:
+        return did
+    agreed = state.get("notes", {}) if state.get("card") == card and not fresh else {}
+    theirs = {name: value for name, value in seen.get("notes", [])}
+    mine = folder_notes(folder)
+    now = {}
+
+    async def put(name, data):
+        answer = await ask({"cmd": "md_put", "name": name, "text": data.decode("utf-8")})
+        if answer and answer.get("ok"):
+            did.append(f"{name} to Owly")
+            return True
+        return False
+
+    async def get(name):
+        answer = await ask({"cmd": "md_get", "name": name})
+        return answer["text"].encode("utf-8") if answer and "text" in answer else None
+
+    for name in sorted({*theirs, *mine, *agreed}):
+        d, (f, data), was = theirs.get(name), mine.get(name, (None, None)), agreed.get(name)
+        if (name in theirs and d is None) or (name in mine and f is None):
+            if was is not None:
+                now[name] = was
+        elif d == f:
+            if d is not None:
+                now[name] = d
+        elif f is None and was is not None and d == was:  # deleted in the folder
+            answer = await ask({"cmd": "md_del", "name": name})
+            if answer and answer.get("ok"):
+                did.append(f"{name} deleted on Owly")
+            else:
+                now[name] = was
+        elif d is None and was is not None and f == was:  # deleted on Owly
+            to_trash(folder / name)
+            did.append(f"{name} moved to .trash")
+        elif d is None or (f is not None and d == was):  # new or changed in the folder
+            if await put(name, data):
+                now[name] = f
+            elif was is not None:
+                now[name] = was
+        else:  # new or changed on Owly, or on both
+            text = await get(name)
+            if text is None:
+                if was is not None:
+                    now[name] = was
+                continue
+            if f is None or f == was:
+                save_text(folder / name, text.decode("utf-8"))
+                did.append(f"{name} to the folder")
+                now[name] = text_hash(text)
+            else:  # changed on both: keep both, the folder's under the old name
+                copy = folder / f"{Path(name).stem[:40]} (Owly).md"
+                if not copy.exists():
+                    save_text(copy, text.decode("utf-8"))
+                    did.append(f"{name} changed on both: kept {copy.name}")
+                if await put(name, data):
+                    now[name] = f
+    state["card"], state["notes"] = card, now
+    return did
+
+
+def run_notes(args):
+    config = sync_config()
+    if args.off:
+        config.pop("folder", None)
+    elif args.folder:
+        config["folder"] = str(Path(args.folder).expanduser().resolve())
+    if args.off or args.folder:
+        save_text(SYNC_FILE, json.dumps(config, indent=1))
+    folder = config.get("folder")
+    print(f"Notes and to-dos sync with {folder}" if folder else
+          "Notes are not syncing. Choose a folder, for example one inside your Obsidian vault:\n"
+          "  owly.py notes ~/Documents/MyVault/Owly")
+
+
+# ---------------------------------------------------------------- which Owly is yours
+# Each Owly ends its name with four characters of its own ("Owly 3A7F"), so that in a room with
+# several, a computer keeps to the one that was chosen.
+DEVICE_FILE = Path(os.environ.get("OWLY_DEVICE", Path.home() / ".owly" / "device.json"))
+
+
+def owly_name(device, advert):
+    name = advert.local_name or device.name or ""
+    return name if name == "Owly" or name.startswith("Owly ") else ""
+
+
+def owly_code(name):
+    last = name.rsplit(" ", 1)[-1].upper()
+    return last if len(last) == 4 and all(c in "0123456789ABCDEF" for c in last) else ""
+
+
+def chosen_code():
+    try:
+        return str(json.loads(DEVICE_FILE.read_text(encoding="utf-8"))["code"]).upper()
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
+def keep_code(code):
+    if code:
+        save_text(DEVICE_FILE, json.dumps({"code": code}))
+    elif DEVICE_FILE.exists():
+        DEVICE_FILE.unlink()
+
+
+def pick_owly(names, code):
+    """The name to connect to: the chosen Owly, or else the only one in range. None if unsure."""
+    if code:
+        names = [name for name in names if owly_code(name) == code]
+    return names[0] if names and len({owly_code(name) for name in names}) == 1 else None
+
+
+async def owlys_in_range(seconds=8):
+    from bleak import BleakScanner
+
+    found = await BleakScanner.discover(timeout=seconds, return_adv=True)
+    pairs = ((owly_name(device, advert), device) for device, advert in found.values())
+    return {name: device for name, device in pairs if name}
+
+
+def run_device(args):
+    """Say which Owly this computer talks to, or choose it."""
+    if args.forget:
+        keep_code("")
+        print("Forgotten: the next Owly found on its own will be used.")
+        return
+    code = (args.code or "").upper()
+    if not code:
+        print("Looking for Owlys...")
+        try:
+            names = sorted(asyncio.run(owlys_in_range()))
+        except Exception as error:  # no Bluetooth, or no permission to use it
+            print("Could not look:", error)
+            return
+        print("In range:", ", ".join(names) if names else "none")
+        codes = sorted({owly_code(name) for name in names} - {""})
+        if len(codes) > 1 and sys.stdin.isatty():
+            try:
+                code = input("Type the four characters of yours (Settings > About on Owly): ").strip().upper()
+            except EOFError:
+                code = ""
+        if not code:
+            print(f"Yours: {chosen_code()}" if chosen_code() else "None chosen yet.")
+            return
+    if not owly_code("Owly " + code):
+        print("That is not an Owly's code: it is four characters, 0-9 and A-F.")
+        sys.exit(1)
+    keep_code(code)
+    print(f"This computer now keeps to Owly {code}.")
+
+
+# ---------------------------------------------------------------- the daemon
+MAX_LINE = 5500  # the device drops a line of 6000 bytes or more
+APP_PART = 1800  # characters of an app in one line, escaped or not
+
+
+def wire_line(message):
+    """A message as the device reads it. Text stays UTF-8: escaped, most scripts grow sixfold."""
+    text = json.dumps(message, separators=(",", ":"), ensure_ascii=False)
+    return (text + "\n").encode("utf-8", "replace")
+
+
+def fitted(message):
+    """The same answer with its oldest entries left off until the device can take it."""
+    for key, least in (("flow", 3), ("log", 2), ("list", 1), ("flow", 0), ("log", 0)):
+        while len(wire_line(message)) > MAX_LINE and len(message.get(key) or []) > least:
+            message = {**message, key: message[key][:-1]}
+    return message
+class Daemon:
+    def __init__(self):
+        self.send_raw = None     # async function(bytes) while the device is connected
+        self.rx = b""
+        self.pending = {}        # ask id -> (future, ask message)
+        self.memory = {}         # last state per session/account, replayed after reconnect
+        self.times = {}          # session -> [when its work began, when it ended or None]
+        self.meta = {}           # model and context per session
+        self.control = {}        # stop / message from the device, waiting for the session
+        self.folders = set()     # Claude folders the hooks have mentioned
+        self.accounts = set()    # names last announced
+        self.tasks = {}          # session -> {task id: done}
+        self.projects = {}       # session -> the folder it works in
+        self.replies = {}        # session -> the last thing it said, in full
+        self.flow = {}           # session -> the steps it took, oldest first
+        self.said = {}           # session -> the last thing it wrote
+        self.meter = TokenMeter()
+        self.usage_due = None    # set when an agent finishes: the limits have just moved
+        self.usage_known = False  # Claude Code is giving its own figures
+        self.lock = None         # one message at a time; made on first use, inside the loop
+        self.answer = None       # (what is awaited, future) while a sync asks the device something
+        self.pushed = None       # (name, future) while an app is on its way to the device
+        self.dirty = True        # notes or tasks may differ from the folder
+
+    def time_work(self, before, now_is):
+        """Note when a piece of work began and ended, so its clock survives a reconnect."""
+        busy = ("running", "waiting")
+        sid, working = now_is.get("sid"), now_is.get("state") in busy
+        began, ended = self.times.get(sid, (None, None))
+        new_task = now_is.get("task") != before.get("task")
+        if working and (new_task or before.get("state") not in busy or not began):
+            began, ended = time.time(), None
+        elif not working and before.get("state") in busy:
+            ended = time.time()
+        self.times[sid] = [began, ended]
+
+    async def send(self, message):
+        if not self.send_raw:
+            return False
+        try:
+            self.lock = self.lock or asyncio.Lock()  # before Python 3.10 a lock is tied to its loop
+            async with self.lock:
+                write = self.send_raw  # the link can drop while we wait our turn
+                if not write:
+                    return False
+                await write(wire_line(message))
+            return True
+        except Exception as error:  # link dropped mid-write
+            print("send failed:", error)
+            return False
+
+    def received(self, chunk):
+        self.rx += chunk
+        *lines, self.rx = self.rx.split(b"\n")
+        for line in lines:
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            if message.get("cmd") == "action":
+                name = str(message.get("name", ""))
+                if name.startswith("x") and name[1:].isdigit():
+                    asyncio.create_task(self.custom(int(name[1:])))
+                else:
+                    do_action(name)
+                continue
+            if message.get("cmd") in ("halt", "steer"):
+                self.take_control(message)
+                continue
+            if message.get("cmd") in ("changes", "copy", "open"):
+                asyncio.create_task(self.about_project(message))
+                continue
+            if message.get("cmd") == "dirty":
+                self.dirty = True
+                continue
+            if message.get("cmd") in ("sync", "md", "md_ok"):
+                if self.answer and not self.answer[1].done() and self.answer[0] == (message["cmd"], message.get("name")):
+                    self.answer[1].set_result(message)
+                continue
+            if message.get("cmd") == "app_ok":
+                if self.pushed and not self.pushed[1].done() and self.pushed[0] == message.get("name"):
+                    self.pushed[1].set_result(message)
+                continue
+            if message.get("cmd") == "text":
+                to_clipboard(str(message.get("text", ""))[:200])
+                continue
+            entry = self.pending.get(message.get("id"))
+            if entry and message.get("cmd") in ("permission", "busy") and not entry[0].done():
+                entry[0].set_result(message)
+
+    async def connected(self):
+        now = time.time()
+        offset = int(time.localtime(now).tm_gmtoff)
+        await self.send({"time": [int(now), offset]})
+        await self.send({"cmd": "hello", "host": HOST, "os": OS_NAME})
+        actions = load_actions()
+        await self.send({"cmd": "actions", "list": [a["label"][:24] for a in actions],
+                         "icons": [str(a.get("icon", ""))[:8] for a in actions]})
+        for saved, message in list(self.memory.values()):
+            message = dict(message)
+            began, ended = self.times.get(message.get("sid"), (None, None))
+            if message.get("cmd") == "agent" and began:
+                message["ran"] = int((ended or now) - began)
+            if message.get("cmd") == "agent" and message.get("sid") not in self.control:
+                message["heard"] = True  # nothing of yours is still waiting here
+            for key in ("h5in", "d7in"):
+                if key in message:
+                    message[key] = max(1, message[key] - int(now - saved))
+            await self.send(message)
+
+    async def custom(self, index):
+        actions = load_actions()
+        if index >= len(actions):
+            return
+        action = actions[index]
+        print("running", action["label"])
+        if "open" in action:  # like a key press: only speak up if it could not be done
+            problem = await asyncio.to_thread(open_app, str(action["open"])[:200])
+            if problem:
+                await self.send({"cmd": "note", "app": "Deck", "title": action["label"][:40], "body": problem})
+            return
+        if "run" not in action:  # a key press: only speak up if it could not be done
+            problem = await asyncio.to_thread(send_keys, action)
+            if problem:
+                await self.send({"cmd": "note", "app": "Deck", "title": action["label"][:40], "body": problem})
+            return
+        result = await asyncio.to_thread(run_custom, action)
+        await self.send({"cmd": "note", "app": "Action", "title": action["label"][:40], "body": result})
+
+    async def watch_media(self):
+        """Tell the device what this computer is playing, when it changes."""
+        sent, at = None, 0.0
+        while True:
+            track = await now_playing()
+            if track:
+                key = (track["title"], track["artist"], track["playing"])
+                drift = 0.0
+                if sent and track["dur"]:  # without a length there is no position to follow
+                    expected = sent[1] + (time.time() - at if sent[0][2] else 0)
+                    drift = abs(track["pos"] - expected)
+                if not sent or key != sent[0] or drift > 3:
+                    await self.send({"cmd": "np", "title": str(track["title"])[:64],
+                                     "artist": str(track["artist"])[:40], "app": str(track["app"])[:16],
+                                     "playing": track["playing"], "dur": round(track["dur"]),
+                                     "pos": round(track["pos"])})
+                    sent, at = (key, track["pos"]), time.time()
+            elif sent:
+                await self.send({"cmd": "np", "title": "", "playing": False})
+                sent = None
+            await asyncio.sleep(2)
+
+    async def ask_device(self, message):
+        """Send one sync message and wait for its answer."""
+        cmd = message["cmd"]
+        name = {"sync": None, "tasks_put": "tasks"}.get(cmd, message.get("name"))
+        kind = {"sync": "sync", "md_get": "md"}.get(cmd, "md_ok")
+        future = asyncio.get_running_loop().create_future()
+        self.answer = ((kind, name), future)
+        if len(wire_line(message)) > MAX_LINE or not await self.send(message):
+            return None
+        try:
+            return await asyncio.wait_for(future, 8)
+        except asyncio.TimeoutError:
+            return None
+
+    async def push_app(self, name, text):
+        """Send an app to the device and have it run there. Returns what went wrong, or ""."""
+        pieces = [text[i:i + APP_PART] for i in range(0, len(text), APP_PART)] or [""]
+        future = asyncio.get_running_loop().create_future()
+        self.pushed = (name, future)
+        for number, piece in enumerate(pieces):
+            message = {"cmd": "app", "name": name, "part": number, "of": len(pieces), "text": piece}
+            if len(wire_line(message)) > MAX_LINE or not await self.send(message):
+                return "Owly is not connected"
+        try:
+            return str((await asyncio.wait_for(future, 8)).get("error", ""))
+        except asyncio.TimeoutError:
+            return "Owly did not answer: update its firmware, or pair this computer again"
+
+    async def watch_notes(self):
+        """Keep the chosen folder and the device in step, when either of them changes."""
+        stamp = None
+        self.dirty = True
+        while True:
+            await asyncio.sleep(2)
+            try:
+                folder = sync_config().get("folder")
+                if not folder:
+                    stamp = None
+                    continue
+                folder = Path(folder)
+                if not self.dirty and folder_stamp(folder) == stamp:
+                    continue
+                self.dirty = False
+                config = sync_config()
+                state = config.setdefault("state", {}).setdefault(str(folder), {})
+                did = await sync_folder(self.ask_device, folder, state)
+                if did is None:
+                    self.dirty = True  # no answer: try again
+                    await asyncio.sleep(10)
+                    continue
+                for line in did:
+                    print("notes:", line)
+                latest = sync_config()  # the folder may have been changed meanwhile
+                latest.setdefault("state", {})[str(folder)] = state
+                save_text(SYNC_FILE, json.dumps(latest, indent=1))
+                stamp = folder_stamp(folder)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                print("notes:", error)
+                await asyncio.sleep(20)
+
+    async def cancel_asks(self, message):
+        """The question was answered at the computer: take it off the device."""
+        for ask_id, (future, ask) in list(self.pending.items()):
+            if ask.get("sid") != message.get("sid") or future.done():
+                continue
+            event = message.get("event")
+            if event in ("Stop", "SessionEnd", "UserPromptSubmit") or (
+                    event == "PostToolUse" and message.get("key") == ask.get("key")):
+                future.set_result({})
+                await self.send({"cmd": "cancel", "id": ask_id})
+
+    def take_control(self, message):
+        """Only the paired device reaches this: nothing on the local socket can queue one."""
+        sid = str(message.get("sid", ""))
+        wanted = self.control.setdefault(sid, {})
+        wanted["at"] = time.time()
+        if message.get("cmd") == "halt":
+            wanted.pop("say", None)
+            wanted["halt"] = True
+        else:
+            text = one_line(message.get("text"), 200)
+            if text:
+                wanted["say"] = text
+
+    async def about_project(self, message):
+        """The device asked about a session's project: what changed, its last reply, or to open it."""
+        what, sid = message["cmd"], str(message.get("sid", ""))
+        folder = self.projects.get(sid)
+        if what == "changes":
+            found = await asyncio.to_thread(git_changes, folder) if folder else {"error": "Wait for its next step"}
+            every = found.pop("all", {})
+            found["flow"] = flow_list(self.flow.get(sid, []), every)
+            if folder:
+                found["log"] = await asyncio.to_thread(git_log, folder)
+            await self.send(fitted({"cmd": "changes", "sid": sid, **found}))
+            return
+        if what == "copy":
+            text = self.replies.get(sid)
+            done = bool(text) and await asyncio.to_thread(to_clipboard, text)
+            problem = None if done else "Nothing to copy yet" if not text else "Could not copy"
+        else:
+            problem = await asyncio.to_thread(open_project, folder) if folder else "Wait for its next step"
+        await self.send({"cmd": "did", "sid": sid, "what": what, "host": HOST, "problem": problem or ""})
+
+    def deliver(self, sid, event):
+        """What the hook that is asking should do. Each request is handed over once."""
+        wanted = self.control.get(sid)
+        if not wanted:
+            return {}
+        if time.time() - wanted["at"] > CONTROL_LIFE or event in ("UserPromptSubmit", "SessionEnd"):
+            del self.control[sid]  # stale, or you have taken over at the computer
+            return {}
+        reply = {}
+        if event == "Stop":  # it is stopping anyway, which also satisfies a stop
+            if "say" in wanted:
+                reply = {"say": wanted["say"]}
+            del self.control[sid]
+            return reply or {"halt": True}
+        if wanted.pop("halt", False):
+            reply = {"halt": True}
+        elif event == "PostToolUse" and "say" in wanted:
+            reply = {"say": wanted.pop("say")}
+        if "say" not in wanted and "halt" not in wanted:
+            del self.control[sid]
+        return reply
+
+    async def announce_accounts(self):
+        """Say which accounts this computer is signed in to, so each gets its own card."""
+        accounts = await asyncio.to_thread(claude_accounts, tuple(self.folders))
+        names = set(account_names([email for _, email in accounts]).values())
+        for gone in self.accounts - names:
+            await self.send({"cmd": "usage", "agent": "claude", "acct": gone, "host": ""})
+        self.accounts = names
+        labels = account_names([email for _, email in accounts])
+        for folder, email in accounts:
+            used = await asyncio.to_thread(self.meter.total, folder)
+            await self.send({"cmd": "usage", "agent": "claude", "acct": labels[email], "host": HOST,
+                             "tok": used})
+
+    async def watch_accounts(self):
+        while True:
+            await self.announce_accounts()
+            await asyncio.sleep(30)
+
+    def task_progress(self, message):
+        """Count Claude's task list from the events that create and complete its tasks."""
+        sid, step = message.get("sid"), message.pop("step", None)
+        if message.get("event") == "UserPromptSubmit":
+            done = self.tasks.get(sid, {})
+            if done and all(done.values()):
+                del self.tasks[sid]  # that list is finished: the next starts from nothing
+        if not step:
+            return
+        tasks = self.tasks.setdefault(sid, {})
+        finished = message.get("event") == "TaskCompleted"
+        tasks[step.get("id")] = finished or tasks.get(step.get("id"), False)
+        message["todo"] = {"done": sum(tasks.values()), "of": len(tasks),
+                           "now": "" if finished else step.get("name", "")}
+
+    async def take_meta(self, message):
+        """Model and context arrive apart from the session state: join them."""
+        sid = message.get("sid")
+        meta = {k: message[k] for k in ("model", "ctx") if k in message}
+        if self.meta.get(sid) == meta:
+            return
+        self.meta[sid] = meta
+        known = self.memory.get(("agent", sid))
+        if known:  # only who and how it is: repeating the task would start it over
+            base = {k: v for k, v in known[1].items() if k in ("cmd", "agent", "acct", "host", "sid", "state")}
+            await self.send({**base, **meta})
+
+    async def watch_codexbar(self):
+        tool = os.environ.get("OWLY_CODEXBAR") or shutil.which("codexbar")
+        while tool:
+            for provider in ("codex",) if self.usage_known else ("claude", "codex"):
+                message = await asyncio.to_thread(codexbar_read, tool, provider)
+                if message:
+                    self.memory["usage", message["acct"]] = (time.time(), message)
+                    await self.send(message)
+            await asyncio.sleep(120)
+
+    async def watch_claude_usage(self):
+        """Keep the real limits of each signed-in account on the device."""
+        program = await asyncio.to_thread(claude_program)
+        while program:
+            accounts = await asyncio.to_thread(claude_accounts, tuple(self.folders))
+            names = account_names([email for _, email in accounts])
+            for folder, email in accounts:
+                limits = await asyncio.to_thread(claude_usage, program, folder)
+                if limits is None:
+                    print("usage limits: update Claude Code to have them shown")
+                    return
+                if limits:
+                    self.usage_known = True
+                    message = {"cmd": "usage", "agent": "claude", "acct": names[email], "host": HOST, **limits}
+                    self.memory["usage", names[email]] = (time.time(), message)
+                    await self.send(message)
+            await asyncio.sleep(45)  # never more often than this
+            try:
+                await asyncio.wait_for(self.usage_due.wait(), 135)
+            except asyncio.TimeoutError:
+                pass
+            self.usage_due.clear()
+
+    async def watch_presence(self):
+        """Tell the device whether you are at this computer: at once when that changes."""
+        told, active = 0.0, None
+        while True:
+            idle = await asyncio.to_thread(idle_seconds)
+            if idle is None:
+                return
+            if self.send_raw and ((idle < 5) != active or time.time() - told > 20):
+                if await self.send({"cmd": "presence", "idle": int(idle)}):
+                    told, active = time.time(), idle < 5
+            await asyncio.sleep(2)
+
+    async def local_client(self, reader, writer):
+        try:
+            message = json.loads(await asyncio.wait_for(reader.readline(), 5))
+            if message.get("cmd") == "ask":
+                future = asyncio.get_running_loop().create_future()
+                self.pending[message["id"]] = (future, message)
+                wait = float(message.get("wait", 30))
+                wire = {k: v for k, v in message.items() if k not in ("sid", "key", "wait")}
+                reply = {}
+                if await self.send(wire):
+                    try:
+                        reply = await asyncio.wait_for(future, wait)
+                    except asyncio.TimeoutError:
+                        await self.send({"cmd": "cancel", "id": message["id"]})
+                self.pending.pop(message["id"], None)
+                writer.write((json.dumps(reply) + "\n").encode())
+                await writer.drain()
+            elif message.get("cmd") == "meta":
+                await self.take_meta(message)
+            elif message.get("cmd") == "app":
+                problem = await self.push_app(str(message.get("name", "")), str(message.get("text", "")))
+                writer.write((json.dumps({"error": problem}) + "\n").encode())
+                await writer.drain()
+            else:
+                await self.cancel_asks(message)
+                if message.get("event") == "Stop" and self.usage_due:
+                    self.usage_due.set()
+                self.task_progress(message)
+                if message.get("folder"):
+                    self.folders.add(str(message["folder"]))
+                if message.get("cwd"):
+                    self.projects[message.get("sid")] = str(message["cwd"])
+                if message.get("full"):
+                    self.replies[message.get("sid")] = str(message["full"])
+                said = message.get("said")
+                if said and self.said.get(message.get("sid")) != said:
+                    self.said[message.get("sid")] = said
+                    add_step(self.flow.setdefault(message.get("sid"), []), "say", said)
+                if message.get("made"):
+                    add_step(self.flow.setdefault(message.get("sid"), []), *message["made"])
+                wire = {k: v for k, v in message.items()
+                        if k not in ("event", "key", "want", "folder", "cwd", "full", "made", "said")}
+                if message.get("cmd") == "agent":
+                    reply = self.deliver(message.get("sid"), message.get("event"))
+                    if message.get("want"):  # answer the hook first: the radio can take a moment
+                        writer.write((json.dumps(reply) + "\n").encode())
+                        await writer.drain()
+                    if reply:
+                        wire["heard"] = True
+                        if reply.get("say") and message.get("event") == "Stop":
+                            wire["state"] = "running"  # it carries on instead of finishing
+                if wire.get("cmd") == "usage":
+                    self.memory["usage", wire.get("acct")] = (time.time(), wire)
+                elif wire.get("cmd") == "agent":
+                    if wire.get("state") == "gone":
+                        self.memory.pop(("agent", wire.get("sid")), None)
+                        self.times.pop(wire.get("sid"), None)
+                        self.flow.pop(wire.get("sid"), None)
+                        self.said.pop(wire.get("sid"), None)
+                        self.control.pop(wire.get("sid"), None)
+                        self.meta.pop(wire.get("sid"), None)
+                        self.projects.pop(wire.get("sid"), None)
+                        self.replies.pop(wire.get("sid"), None)
+                    else:
+                        before = self.memory.get(("agent", wire.get("sid")), (0, {}))[1]
+                        kept = {k: v for k, v in {**before, **wire}.items() if k != "heard"}
+                        self.memory["agent", wire.get("sid")] = (time.time(), kept)  # for reconnects
+                        self.time_work(before, kept)
+                        wire = {**wire, **self.meta.get(wire.get("sid"), {})}
+                await self.send(wire)
+        except (ValueError, KeyError, OSError, asyncio.TimeoutError):
+            pass
+        finally:
+            writer.close()
+
+    async def watch_games(self):
+        """While connected to "Owly Play", say which game is in front. Only names that look
+        like games are sent."""
+        last = ""
+        while True:
+            name = await asyncio.to_thread(foreground_app)
+            if name != last and any(word in name.lower() for word in GAME_WORDS):
+                last = name
+                await self.send({"cmd": "game", "name": name[:28]})
+            await asyncio.sleep(3)
+
+    async def bluetooth(self):
+        from bleak import BleakClient, BleakScanner
+
+        told = ""
+        while True:
+            try:
+                code = chosen_code()
+                if code:  # answers as soon as yours is heard
+                    device = await BleakScanner.find_device_by_filter(
+                        lambda d, adv: owly_code(owly_name(d, adv)) == code, timeout=10)
+                    name = (device.name or "Owly") if device else ""
+                else:
+                    owlys = await owlys_in_range()
+                    name = pick_owly(sorted(owlys), "")
+                    device = owlys.get(name)
+                    if not device and len(owlys) > 1:
+                        names = ", ".join(sorted(owlys))
+                        if names != told:
+                            told = names
+                            print(f"Several Owlys in range: {names}. Choose yours: owly.py device CODE")
+                if not device:
+                    continue
+                gone = asyncio.Event()
+                async with BleakClient(device, disconnected_callback=lambda _: gone.set()) as c:
+                    # Encrypted characteristic: the first time, the OS asks for the passkey.
+                    await c.start_notify(NUS_TX, lambda _, data: self.received(bytes(data)))
+                    rx = c.services.get_characteristic(NUS_RX)
+
+                    async def write(data, c=c, rx=rx):
+                        size = max(20, rx.max_write_without_response_size)
+                        for i in range(0, len(data), size):
+                            await c.write_gatt_char(rx, data[i:i + size], response=True)
+
+                    self.send_raw = write
+                    print("connected to", name or device.name)
+                    if not code:
+                        keep_code(owly_code(name))  # it paired, so it is yours
+                    if (name or device.name or "").startswith("Owly Play"):
+                        watcher = asyncio.create_task(self.watch_games())
+                        await gone.wait()
+                        watcher.cancel()
+                    else:
+                        await self.connected()
+                        media = asyncio.create_task(self.watch_media())
+                        accounts = asyncio.create_task(self.watch_accounts())
+                        notes = asyncio.create_task(self.watch_notes())
+                        await gone.wait()
+                        notes.cancel()
+                        media.cancel()
+                        accounts.cancel()
+                    print("disconnected")
+            except Exception as error:
+                print("bluetooth:", error)
+                print("If this is a pairing or authentication error, pair the device in your "
+                      "system's Bluetooth settings first (see README).")
+                await asyncio.sleep(5)
+            finally:
+                self.send_raw = None
+
+    async def usb(self, port):
+        """Same messages over the USB cable, for testing without Bluetooth."""
+        import serial  # pyserial
+
+        link = serial.Serial()
+        link.port, link.baudrate, link.timeout = port, 115200, 0.1
+        link.dtr = link.rts = False  # do not reset the board on open
+        link.open()
+
+        async def write(data):
+            link.write(data)
+
+        self.send_raw = write
+        print("connected over USB", port)
+        await self.connected()
+        self.notes_task = asyncio.create_task(self.watch_notes())  # held, or it may be collected
+        while True:
+            chunk = await asyncio.to_thread(link.read, 256)
+            if chunk:
+                self.received(chunk)
+
+    async def main(self, serial_port):
+        self.usage_due = asyncio.Event()
+        server = await asyncio.start_server(self.local_client, "127.0.0.1", PORT, limit=1 << 20)  # a whole reply fits
+        async with server:
+            self.limits = asyncio.create_task(self.watch_codexbar())  # ends at once without it
+            self.own_limits = asyncio.create_task(self.watch_claude_usage())
+            self.presence = asyncio.create_task(self.watch_presence())
+            if not keys_allowed():
+                print("Deck key shortcuts are off.", keys_help())
+            await (self.usb(serial_port) if serial_port else self.bluetooth())
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="do", required=True)
+
+    s = sub.add_parser("run")
+    s.add_argument("--serial", metavar="PORT", help="use the USB cable instead of Bluetooth")
+
+    s = sub.add_parser("autostart")
+    s.add_argument("--remove", action="store_true")
+
+    s = sub.add_parser("device", help="which Owly this computer talks to")
+    s.add_argument("code", nargs="?", help="the four characters after \"Owly\" in its name")
+    s.add_argument("--forget", action="store_true")
+
+    s = sub.add_parser("notes", help="keep Owly's notes and to-do list in a folder")
+    s.add_argument("folder", nargs="?", help="for example a folder inside your Obsidian vault")
+    s.add_argument("--off", action="store_true")
+
+    s = sub.add_parser("notify")
+    s.add_argument("--app", default=HOST)
+    s.add_argument("--title", required=True)
+    s.add_argument("--body", default="")
+
+    s = sub.add_parser("hook")
+    s.add_argument("agent", choices=["claude", "codex"])
+    s.add_argument("--account")
+    s.add_argument("--wait", type=int, default=30)
+
+    s = sub.add_parser("statusline")
+    s.add_argument("--account")
+    s.add_argument("--wrap", metavar="COMMAND")
+
+    s = sub.add_parser("install")
+    s.add_argument("agent", choices=["claude", "codex"])
+    s.add_argument("--account", help="fixed label; by default Claude's signed-in name is used")
+    s.add_argument("--config-dir", help="for extra accounts kept in separate config folders")
+    s.add_argument("--wait", type=int, default=30,
+                   help="seconds to wait for Approve/Deny on the device; 0 turns it off")
+    s.add_argument("--uninstall", action="store_true")
+
+    s = sub.add_parser("send")
+    s.add_argument("--agent", required=True)
+    s.add_argument("--account")
+    s.add_argument("--state", choices=["running", "waiting", "done", "idle", "gone"],
+                   default="waiting")
+    s.add_argument("--msg", default="")
+    s.add_argument("--sid", help="tell apart two tasks of one agent")
+
+    s = sub.add_parser("watch", help="run a Lua app on Owly each time you save it")
+    s.add_argument("file")
+    s.add_argument("--once", action="store_true", help="send it once and stop")
+    s.add_argument("--host", default="", help="send over Wi-Fi to this address, such as owly-3a7f.local")
+    s.add_argument("--pin", default="", help="the PIN on Owly's Wi-Fi screen (or set OWLY_PIN)")
+    s = sub.add_parser("add", help="add an app from a file or an https address, after showing it")
+    s.add_argument("source")
+    s.add_argument("--host", default="", help="send over Wi-Fi instead of through the bridge")
+    s.add_argument("--pin", default="")
+
+    s = sub.add_parser("game", help="name the game you are about to play in Play mode")
+    s.add_argument("name")
+    s.add_argument("--ai", action="store_true", help="ask Claude which control suits it")
+
+    s = sub.add_parser("wrap")
+    s.add_argument("--agent", required=True)
+    s.add_argument("--account")
+    s.add_argument("command", nargs=argparse.REMAINDER)
+
+    args = p.parse_args()
+    if args.do == "run":
+        try:
+            asyncio.run(Daemon().main(args.serial))
+        except KeyboardInterrupt:
+            pass
+    elif args.do == "autostart":
+        run_autostart(args)
+    elif args.do == "device":
+        run_device(args)
+    elif args.do == "notes":
+        run_notes(args)
+    elif args.do == "watch":
+        run_watch(args)
+    elif args.do == "add":
+        run_add(args)
+    elif args.do == "notify":
+        to_daemon({"cmd": "note", "app": args.app[:12], "title": args.title[:40],
+                   "body": args.body[:160]})
+    elif args.do == "hook":
+        run_hook(args)
+    elif args.do == "statusline":
+        run_statusline(args)
+    elif args.do == "install":
+        run_install(args)
+    elif args.do == "send":
+        to_daemon(agent_message(args.agent, account_label(args.agent, args.account),
+                                args.sid or args.agent,
+                                args.state, args.msg))
+    elif args.do == "wrap":
+        run_wrap(args)
+    elif args.do == "game":
+        run_game(args)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,14 @@
+# build output
+firmware/.pio/
+firmware/src/net/bridge_files.h
+firmware/src/ui/walls_data.h
+# local environments and editor files
+bridge/.venv/
+__pycache__/
+.vscode/
+.DS_Store
+backup/
+# never commit keys
+secrets.h
+.env
+*.pem

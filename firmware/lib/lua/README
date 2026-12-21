@@ -1,0 +1,3 @@
+Lua 5.4.7 from https://www.lua.org/ftp/lua-5.4.7.tar.gz (MIT licence, see the end of lua.h).
+Left out: the command-line tools and the io, os, package and debug libraries.
+Changed: LUA_32BITS is 1 in luaconf.h.

@@ -1,0 +1,34 @@
+name: build
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install platformio -r tools/requirements.txt
+      - run: python3 tools/check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owly-core2
+          path: firmware/.pio/build/core2/owly-core2-full.bin
+  bridge:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r tools/requirements.txt
+      - run: python -m py_compile bridge/owly.py
+      - run: python test/test_bridge.py
+      - run: python test/test_notes.py
+      - run: python tools/simulate.py --check examples/01-hello.lua examples/03-move.lua examples/07-pet.lua
+      - run: python test/test_installer.py
+        if: runner.os == 'macOS'

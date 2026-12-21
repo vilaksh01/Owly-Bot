@@ -1,0 +1,65 @@
+# Porting Owly to another board
+
+The layout of this guide (contract first, then a bring-up order) follows the idea behind
+[QuotaFrame's porting guide](https://github.com/eMUQI/QuotaFrame/blob/main/docs/PORTING.md).
+
+## What a board needs
+
+| Required | Why |
+| --- | --- |
+| ESP32 or ESP32-S3 with at least 4 MB of PSRAM | Screen buffers, Bluetooth and apps live there |
+| Room for two app slots of 4 MB or more (16 MB flash as shipped) | Safe updates with rollback |
+| 320 x 240 landscape display with capacitive touch, supported by M5Unified | Every screen is laid out for this size |
+
+Optional, each can be missing: side LEDs, vibration, speaker, microphone, SD card (no apps,
+files or voice notes without it), motion sensor, clock chip.
+
+## Status
+
+| Board | State |
+| --- | --- |
+| M5Stack Core2 for AWS | Used for development |
+| Core2 v1.0 / v1.3 | Expected to work, not tried |
+| Core2 v1.1 (different power chip) | Power-off handled, not tried |
+| CoreS3 and other ESP32-S3 boards | Not built yet |
+| Other screen sizes | Not supported: layouts would need reworking |
+
+## Where the hardware is touched
+
+| File | Hardware |
+| --- | --- |
+| `src/hal/board.h`, `src/hal/board.cpp` | LED pin and count, cutting the power. **Start here.** |
+| `src/hal/fx.cpp` | Speaker, vibration, LEDs |
+| `src/ui/ui.cpp` | Display transfer, touch, sleep, the three circles |
+| `src/hal/power.cpp`, `src/hal/gauge.h` | Battery and cable |
+| `src/hal/recorder.cpp` | Microphone (on Core2 it shares a pin with the speaker) |
+| `src/core/store.cpp` | SD card |
+| `src/services/play.cpp` | Motion sensor, game controller mode |
+
+`core/calc.cpp` and `hal/gauge.h` have no hardware in them and are tested on a computer.
+
+Our goal is that only `src/hal/` touches the hardware, so that porting means rewriting one folder.
+We are not there yet. Today `ui/`, `apps/`, `services/` and `core/` still call
+M5Unified directly, most of it in `ui/ui.cpp` and `ui/saver.cpp` (screen, touch, the three
+circles). Please do not add more of this in new code.
+
+## Bring-up order
+
+1. Add an environment to `platformio.ini`. `tools/slim_iram.py` and the PSRAM cache flag are for
+   the original ESP32 only.
+2. Display and touch. The USB command `shot` sends back what is on screen.
+3. Navigation. A board without the three circles needs on-screen replacements.
+4. Bluetooth: pair an iPhone and a computer, then check notifications and media keys.
+5. Battery, sleep and power-off.
+6. SD card, card apps and the web page.
+7. Updates: install one over Wi-Fi, then install a version that crashes on purpose and check
+   that the previous one comes back.
+8. The optional hardware.
+
+Tell us which steps you checked on a real device. We only call a board supported once it has been
+tried on one.
+
+## Without porting the firmware
+
+You can also use the [protocol](PROTOCOL.md) to connect your own device to the Owly bridge, or to
+control an Owly from your own program.
