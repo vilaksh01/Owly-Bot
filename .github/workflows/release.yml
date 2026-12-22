@@ -6,9 +6,14 @@ on:
     tags: ["v*"]
 permissions:
   contents: write
+  id-token: write      # for the build attestation
+  attestations: write
 jobs:
   image:
     runs-on: ubuntu-latest
+    env:
+      # Only this repository's own releases say "Official" on the device (Settings > About > Build).
+      OWLY_OFFICIAL: ${{ github.repository == 'vilaksh01/Owly-Bot' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,10 +28,18 @@ jobs:
           cp bridge/install-mac-linux.sh release-files/install-owly.sh
           cp bridge/install-windows.cmd release-files/install-owly.cmd
           (cd release-files && sha256sum owly.py > owly.py.sha256)
+      - name: Checksums of the images, so a copy can be told from the original
+        run: (cd firmware/.pio/build/core2 && sha256sum owly-core2-full.bin firmware.bin > "$GITHUB_WORKSPACE/release-files/images.sha256")
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            firmware/.pio/build/core2/owly-core2-full.bin
+            firmware/.pio/build/core2/firmware.bin
+            release-files/owly.py
       - run: >
           gh release create "$GITHUB_REF_NAME" --generate-notes
           firmware/.pio/build/core2/owly-core2-full.bin firmware/.pio/build/core2/firmware.bin
-          release-files/owly.py release-files/owly.py.sha256 release-files/install-owly.sh release-files/install-owly.cmd
+          release-files/owly.py release-files/owly.py.sha256 release-files/images.sha256 release-files/install-owly.sh release-files/install-owly.cmd
           LICENSE NOTICE THIRD_PARTY_NOTICES.md
         env:
           GH_TOKEN: ${{ github.token }}

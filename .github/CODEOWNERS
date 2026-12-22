@@ -1,0 +1,5 @@
+# Only what must not change by accident: the licence, the notice and what publishes a release.
+# Everything else is open to anyone, see CONTRIBUTING.md.
+/LICENSE          @vilaksh01
+/NOTICE           @vilaksh01
+/.github/         @vilaksh01

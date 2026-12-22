@@ -18,13 +18,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        include:
+          - {os: macos-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.12"}
+          - {os: ubuntu-latest, python: "3.9"}  # the oldest the bridge supports
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - run: pip install -r tools/requirements.txt
       - run: python -m py_compile bridge/owly.py
       - run: python test/test_bridge.py

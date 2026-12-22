@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/vilaksh01/Owly-Bot/discussions
+    about: Not sure if it is a bug? Ask here first.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Everything a change has to pass, in one command. CI runs this too.
 
     python3 tools/check.py            all of it (needs PlatformIO)
@@ -98,6 +99,105 @@ def size():
     return used <= SIZE_LIMIT
 
 
+def fonts():
+    """Each letter of the Chinese, Japanese and Korean words has a picture in the fonts built for it."""
+    text = (ROOT / "firmware/src/core/lang.cpp").read_text(encoding="utf-8")
+    built = {}
+    for line in (ROOT / "firmware/src/ui/fonts/cjk_chars.txt").read_text(encoding="utf-8").splitlines():
+        lang, _, chars = line.partition(" ")
+        built[lang] = set(chars)
+    missing = []
+    for row in re.finditer(r'^\s*\{"((?:[^"\\]|\\.)*)", \{(.*)\}\},\s*$', text, re.M):
+        strings = re.findall(r'"((?:[^"\\]|\\.)*)"', row.group(2))
+        for lang, column in (("zh", 6), ("ja", 7), ("ko", 8)):
+            for c in strings[column]:
+                if ord(c) >= 0x2E80 and c not in built[lang]:
+                    missing.append(f"{lang}: {c} in {row.group(1)!r}")
+    if missing:
+        print("letters with no picture, run tools/make_fonts.py:", *missing[:10], sep="\n  ")
+    return not missing
+
+
+def authorship():
+    """Credit is where people look for it: the notice, the citation, the firmware and the Credits screen."""
+    wanted = {"NOTICE": "vilaksh01", "CITATION.cff": "vilaksh01", "README.md": "vilaksh01",
+              "firmware/src/core/version.h": "OWLY_SIGNATURE", "firmware/src/apps/settings.cpp": "vilaksh01"}
+    missing = [f"{name} has no {word}" for name, word in wanted.items()
+               if word not in (ROOT / name).read_text(encoding="utf-8")]
+    if missing:
+        print("credit is missing (see docs/ATTRIBUTION.md):", *missing, sep="\n  ")
+    return not missing
+
+
+def headers():
+    """Every first-party source file says whose it is and under what licence, so that nobody has to guess and a copy keeps it."""
+    skip = ("firmware/src/ui/fonts/", "walls_data.h", "bridge_files.h", "build_info.h", "__pycache__", ".venv")
+    roots = [("firmware/src", (".cpp", ".h")), ("firmware/test", (".cpp", ".sh")), ("firmware/tools", (".py",)),
+             ("bridge", (".py", ".sh")), ("tools", (".py",)), ("test", (".py",))]
+    bare = []
+    for folder, kinds in roots:
+        for path in sorted((ROOT / folder).rglob("*")):
+            rel = path.relative_to(ROOT).as_posix()
+            if not path.is_file() or path.suffix not in kinds or any(x in rel for x in skip):
+                continue
+            head = path.read_text(encoding="utf-8", errors="replace")[:400]
+            if "SPDX-License-Identifier: Apache-2.0" not in head or "SPDX-FileCopyrightText" not in head:
+                bare.append(rel)
+    if bare:
+        print("files without an SPDX licence and copyright line:", *bare[:20], sep="\n  ")
+    return not bare
+
+
+def web_page():
+    """The page Owly serves: its script parses, and every element the script asks for is in the markup."""
+    text = (ROOT / "firmware/src/net/web_page.h").read_text(encoding="utf-8")
+    html = re.search(r'R"HTML\((.*)\)HTML"', text, re.S).group(1)
+    script = re.search(r"<script>(.*)</script>", html, re.S).group(1)
+    ids = set(re.findall(r'id="([^"]+)"', html))
+    missing = sorted({i for i in re.findall(r'\$\("([^"]+)"\)', script) if i not in ids})
+    if missing:
+        print("the page script asks for elements that are not there:", *missing, sep="\n  ")
+    ok = not missing
+    node = shutil.which("node")
+    if node:
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "page.js"
+            path.write_text(script, encoding="utf-8")
+            done = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
+            if done.returncode:
+                print("the page script does not parse:", done.stderr[:300])
+            ok &= done.returncode == 0
+    else:
+        print("skipped: parsing the page script (install Node.js)")
+    return ok
+
+
+def doc_links():
+    """Every link between the Markdown pages, and every picture, points at a file that exists."""
+    skip = ("firmware/.pio", "firmware/lib", ".venv", "node_modules", ".git/")
+    broken = []
+    for page in ROOT.rglob("*.md"):
+        rel = page.relative_to(ROOT).as_posix()
+        if rel.startswith(skip) or any(part in rel for part in skip):
+            continue
+        text = re.sub(r"```.*?```|`[^`\n]*`", "", page.read_text(encoding="utf-8"), flags=re.S)  # code is not a link
+        for target in re.findall(r"\]\(([^)\s]+)", text):
+            target = target.split("#")[0]
+            if not target or target.startswith(("http://", "https://", "mailto:")):
+                continue
+            if not (page.parent / target).resolve().exists():
+                broken.append(f"{rel}: {target}")
+    if broken:
+        print("links that lead nowhere:", *broken[:20], sep="\n  ")
+    return not broken
+
+
+def design():
+    """design/ is written from the firmware's own colours and grid; it must match them."""
+    return run(sys.executable, "tools/design.py", "--check")
+
+
 def run(*command, env=None, cwd=ROOT):
     return subprocess.run(command, cwd=cwd, env=env).returncode == 0
 
@@ -105,7 +205,9 @@ def run(*command, env=None, cwd=ROOT):
 def main():
     quick = "--quick" in sys.argv[1:]
     python = sys.executable
-    steps = [("layers", layers), ("no keys or tokens", secrets)]
+    steps = [("layers", layers), ("no keys or tokens", secrets), ("language fonts", fonts), ("authorship", authorship), ("file headers", headers),
+             ("design files", design), ("links in the docs", doc_links),
+             ("web page", web_page)]
     if shutil.which("sh") and shutil.which("c++"):
         steps.append(("logic tests", lambda: run("sh", "firmware/test/run.sh")))
     steps += [("bridge tests", lambda: run(python, "test/test_bridge.py")),

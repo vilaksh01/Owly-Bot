@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 824 648" width="824" height="648" font-family="system-ui,sans-serif" role="img" aria-label="Owly screen grid">
+<rect width="100%" height="100%" fill="#0b0b0d"/>
+<g transform="translate(60 60) scale(2.2)">
+<rect width="320" height="240" rx="6" fill="#1b1b1f" stroke="#888" stroke-width="0.6"/>
+<rect x="8" y="8" width="304" height="224" fill="none" stroke="#2be35a" stroke-width="0.6" stroke-dasharray="3 2"/>
+<rect x="8" y="188" width="304" height="44" rx="22" fill="#F0342B" fill-opacity="0.85"/>
+<text x="160" y="213.0" font-size="10" text-anchor="middle" fill="#fff">main key, 44 px high</text>
+<rect x="0" y="232" width="320" height="8" fill="#ffffff" fill-opacity="0.08"/>
+</g>
+<line x1="60" y1="42" x2="77.6" y2="42" stroke="#f5f3ee" stroke-width="1"/>
+<text x="60" y="34" font-size="13" fill="#f5f3ee">margin 8</text>
+<line x1="782.0" y1="473.6" x2="782.0" y2="570.4000000000001" stroke="#f5f3ee" stroke-width="1"/>
+<text x="788.0" y="522.0" font-size="13" fill="#f5f3ee">44</text>
+<line x1="42" y1="570.4000000000001" x2="42" y2="588.0" stroke="#f5f3ee" stroke-width="1"/>
+<text x="12" y="583.2" font-size="13" fill="#f5f3ee">8</text>
+<text x="60" y="624.0" font-size="14" fill="#9c9ca6">Nothing you can press reaches past the dashed line or below 232 px. Targets are at least 44 px.</text>
+</svg>
