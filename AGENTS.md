@@ -15,7 +15,8 @@ change you are making in the table below before you start. Most of the rules are
 - `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `simulate.py`, and `brand.py` and
   `web_shots.py` for the README's art and web pictures.
 - `design/` holds the colours, grid and type, written from the code by `tools/design.py`. Do not edit it by hand.
-- `docs/` has the documentation. The pictures in `docs/images` are captures from a device, made by `firmware/tools/screenshots.py`.
+- `docs/` has the documentation. The pictures in `docs/images` are captures from a device, made by `firmware/tools/screenshots.py`; those in `docs/images/renders` are 3D
+  renders of the case with such captures on the screen, and say so where they appear.
 
 ## Check your work
 
@@ -47,6 +48,7 @@ With a device on USB you can see and press the screen: `texts`, `touch X Y`, `dr
 | Testing, or saying something works | [TESTING](docs/TESTING.md), [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) |
 | Describing a feature to users | [FEATURES](docs/FEATURES.md) (works, try it, planned), [USER_GUIDE](docs/USER_GUIDE.md), [README](README.md) |
 | Proposing something | [ROADMAP](docs/ROADMAP.md) |
+| Writing about Owly for other people | [PITCH](docs/PITCH.md) |
 | Releasing or crediting | [RELEASE](docs/RELEASE.md), [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md), [CHANGELOG](CHANGELOG.md) |
 | Community pages | [COMMUNITY](docs/COMMUNITY.md), [CONTRIBUTORS](CONTRIBUTORS.md), [SUPPORT](SUPPORT.md) |
 | Security or privacy | [SECURITY](SECURITY.md), and the privacy rules in [ENGINEERING](docs/ENGINEERING.md) |

@@ -2,7 +2,7 @@
   <img src="docs/images/brand/hero.svg" width="100%" alt="Owly: the little owl for your desk and pocket">
 </p>
 
-<h3 align="center">A desk pet with an owl's face.<br>It keeps an eye on your coding agents, your phone and your music,<br>and it has moods of its own.</h3>
+<h3 align="center">A desk pet that works with you.<br>See what your coding agent is doing, approve it and steer it from your desk.<br>It watches your phone and your music too, and has moods of its own.</h3>
 
 <p align="center">
   <a href="#install"><img alt="Get started" src="https://img.shields.io/badge/Get%20started-F0342B?style=for-the-badge"></a>
@@ -23,8 +23,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/brand/screens.svg" width="100%" alt="Real Owly screens: approving a coding agent, the pet, and the home screen">
+  <img src="docs/images/renders/hero.jpg" width="100%" alt="Three Owlys: approving a coding agent, the home screen and the pet">
 </p>
+<p align="center"><sub>3D renders of M5Stack's Core2 case, with screens captured from a device.</sub></p>
 
 <table>
 <tr>
@@ -37,6 +38,10 @@
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
 ## Your coding agents
+
+<p align="center">
+  <img src="docs/images/renders/agents.jpg" width="100%" alt="The steps an agent took, a permission request, and usage limits">
+</p>
 
 <p align="center">
   <img src="docs/images/demo.gif" width="560" alt="A tour of the Agents screens: sessions, steps, changed files, steering, approval, question, limits and shortcuts">
@@ -85,9 +90,10 @@ asleep at bedtime, and it misses you when you have been away. It learns the hour
   <img src="docs/images/owl-faces.png" width="760" alt="Every face the owl makes, from a real device">
 </p>
 
-<table>
-<tr><td align="center" width="33%"><img src="docs/images/pet.png" width="240" alt="The owl and its things"><br><sub>Feed it and dress it</sub></td><td align="center" width="33%"><img src="docs/images/meet.png" width="240" alt="Another owl is nearby"><br><sub>Meet other owls</sub></td><td align="center" width="33%"><img src="docs/images/home-busy.png" width="240" alt="Home with agents working"><br><sub>It lives on your Home screen</sub></td></tr>
-</table>
+<p align="center">
+  <img src="docs/images/renders/pet.jpg" width="100%" alt="The owl and its things, another owl nearby, and the home screen with an agent waiting">
+</p>
+<p align="center"><sub>Feed it and dress it &nbsp;·&nbsp; Meet other owls &nbsp;·&nbsp; It lives on your Home screen</sub></p>
 
 [Meet the owl](docs/OWL.md): every face and what brings it out.
 
@@ -95,9 +101,10 @@ asleep at bedtime, and it misses you when you have been away. It learns the hour
 
 ## Your phone
 
-<table>
-<tr><td align="center" width="33%"><img src="docs/images/inbox.png" width="240" alt="Notifications"><br><sub>Notifications and calls</sub></td><td align="center" width="33%"><img src="docs/images/home.png" width="240" alt="Home screen"><br><sub>Your day at a glance</sub></td><td align="center" width="33%"><img src="docs/images/weather.png" width="240" alt="Weather"><br><sub>Weather where you are</sub></td></tr>
-</table>
+<p align="center">
+  <img src="docs/images/renders/phone.jpg" width="100%" alt="Notifications, the home screen and the weather">
+</p>
+<p align="center"><sub>Notifications and calls &nbsp;·&nbsp; Your day at a glance &nbsp;·&nbsp; Weather where you are</sub></p>
 
 Music and volume work from Android phones and iPhones over plain Bluetooth, and the side lights follow the song.
 Notifications and calls arrive on Owly from an iPhone today. Android notifications are [on the roadmap](docs/ROADMAP.md).
@@ -106,9 +113,10 @@ Notifications and calls arrive on Owly from an iPhone today. Android notificatio
 
 ## Cards you can scan
 
-<table>
-<tr><td align="center" width="33%"><img src="docs/images/cards-new.png" width="240" alt="Templates by occasion"><br><sub>Pick an occasion</sub></td><td align="center" width="33%"><img src="docs/images/cards-preview.png" width="240" alt="Preview a template"><br><sub>Preview it</sub></td><td align="center" width="33%"><img src="docs/images/card.png" width="240" alt="A finished card"><br><sub>Hold it out</sub></td></tr>
-</table>
+<p align="center">
+  <img src="docs/images/renders/cards.jpg" width="100%" alt="Card templates by occasion, a preview, and a finished card with its code">
+</p>
+<p align="center"><sub>Pick an occasion &nbsp;·&nbsp; Preview it &nbsp;·&nbsp; Hold it out</sub></p>
 
 **Quick card** makes your business card in seconds. There are over forty templates for work, events, personal and kids, in
 nine hues, light or dark. The same screen makes a website, an email, a note, your token use, your owl and your top tracks.
@@ -143,9 +151,10 @@ The page is protected by a PIN but is not encrypted, so use it on networks you t
 
 Eleven themes, wallpapers, screensavers, ten languages, clothes for the owl, folders of apps. [See every screen](docs/SCREENS.md).
 
-<table>
-<tr><td align="center" width="33%"><img src="docs/images/apps.png" width="240" alt="Apps"><br><sub>Your apps</sub></td><td align="center" width="33%"><img src="docs/images/settings.png" width="240" alt="Settings"><br><sub>Your settings</sub></td><td align="center" width="33%"><img src="docs/images/play.png" width="240" alt="Play mode"><br><sub>Game pad, keyboard or mouse</sub></td></tr>
-</table>
+<p align="center">
+  <img src="docs/images/renders/yours.jpg" width="100%" alt="Apps, settings and Play mode">
+</p>
+<p align="center"><sub>Your apps &nbsp;·&nbsp; Your settings &nbsp;·&nbsp; Game pad, keyboard or mouse</sub></p>
 
 Here is a whole app. On the web page, choose **Code**, **+ App**, paste it in and press **Run**:
 

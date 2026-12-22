@@ -1,0 +1,34 @@
+# Owly
+
+> Owly is an open source (Apache-2.0) desk pet and pocket companion for the M5Stack Core2: it shows what coding agents
+> such as Claude Code are doing and lets you approve, steer or stop them, mirrors iPhone notifications and music, runs
+> Lua apps that reload as you save, and has an owl with moods. No account and no cloud.
+
+Status words used in the docs: "Works" was used on real hardware, "Try it" is built but not yet tried there, "Planned"
+is not built. Walking or turning robot bodies are concepts only.
+
+## Start
+
+- [README](README.md): what it is and how to install it
+- [User guide](docs/USER_GUIDE.md): setup, pairing and daily use
+- [Everything Owly does](docs/FEATURES.md): each feature with its status
+- [Troubleshooting](docs/TROUBLESHOOTING.md): when something does not work
+
+## Connect it to other things
+
+- [Automation](docs/AUTOMATION.md): notify from scripts and CI, the web API, shortcuts, webhooks
+- [Protocol](docs/PROTOCOL.md): JSON lines over Bluetooth or USB, and the web page's calls
+- [Learn to code](docs/learn/README.md): Lua apps from the first line, with [examples](examples)
+
+## Change it
+
+- [AGENTS.md](AGENTS.md): the rules for a coding agent working in this repository
+- [Contributing](CONTRIBUTING.md): branches, pull requests and credit
+- [Architecture](docs/ARCHITECTURE.md): the layers and where code goes
+- [Extending](docs/EXTENDING.md): apps, themes, drivers and the emulator
+- [Porting](docs/PORTING.md): other boards
+
+## Optional
+
+- [Roadmap](docs/ROADMAP.md)
+- [Changelog](CHANGELOG.md)

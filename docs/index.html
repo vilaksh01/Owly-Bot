@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Sumit (vilaksh01) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owly: an open source desk pet that watches your coding agent (M5Stack Core2)</title>
+<meta name="description" content="Open source desk pet for the M5Stack Core2. Approve and steer Claude Code from your desk, get phone notifications, control music, and write Lua apps that reload as you save.">
+<link rel="canonical" href="https://vilaksh01.github.io/Owly-Bot/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Owly: the desk pet that works with you">
+<meta property="og:description" content="See, approve and steer your coding agent from your desk. Open source, for the M5Stack Core2.">
+<meta property="og:url" content="https://vilaksh01.github.io/Owly-Bot/">
+<meta property="og:image" content="https://vilaksh01.github.io/Owly-Bot/images/renders/hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/renders/owl-happy.jpg">
+<link rel="alternate" type="text/plain" title="llms.txt" href="https://raw.githubusercontent.com/vilaksh01/Owly-Bot/main/llms.txt">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Owly",
+ "description":"Open source desk pet and pocket companion for the M5Stack Core2 that shows and steers coding agents.",
+ "codeRepository":"https://github.com/vilaksh01/Owly-Bot","license":"https://www.apache.org/licenses/LICENSE-2.0",
+ "programmingLanguage":["C++","Python","Lua"],"runtimePlatform":"M5Stack Core2","version":"1.1.0",
+ "author":{"@type":"Person","name":"Sumit","url":"https://github.com/vilaksh01"}}
+</script>
+<style>
+  body{margin:0;background:#f5f5f7;color:#1d1d1f;font:18px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{max-width:960px;margin:0 auto;padding:48px 20px 80px}
+  h1{font-size:clamp(36px,7vw,64px);line-height:1.08;margin:0 0 12px;text-align:center}
+  h2{margin:56px 0 12px;font-size:28px}
+  h3{margin:24px 0 4px;font-size:19px}
+  ul.cols{columns:2 280px;padding-left:20px}
+  .lead{text-align:center;color:#6e6e73;font-size:21px;margin:0 auto 24px;max-width:640px}
+  img{width:100%;height:auto;border-radius:18px}
+  .go{text-align:center;margin:28px 0}
+  .go a{display:inline-block;margin:6px;padding:12px 24px;border-radius:999px;background:#e22c24;color:#fff;text-decoration:none}
+  .go a+a{background:#fff;color:#1d1d1f}
+  pre{background:#fff;border-radius:14px;padding:18px;overflow-x:auto;font-size:15px}
+  a{color:#0066cc}
+  footer{margin-top:64px;color:#6e6e73;font-size:15px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <h1>Owly</h1>
+  <p class="lead">A desk pet with an owl's face. It keeps an eye on your coding agent, your phone and your music. Open source, for the M5Stack Core2.</p>
+  <img src="images/renders/hero.jpg" alt="Three Owlys: approving a coding agent, the home screen and the pet" width="1800" height="699">
+  <p class="go"><a href="https://github.com/vilaksh01/Owly-Bot">Get it on GitHub</a><a href="https://github.com/vilaksh01/Owly-Bot/blob/main/docs/USER_GUIDE.md">User guide</a></p>
+
+  <h2>See it, approve it, steer it</h2>
+  <p>Every Claude Code session on one screen: working, waiting for you, finished or stopped. Approve or deny a request, answer a question, send a message or stop the run. Other command line tools can report too.</p>
+  <img src="images/renders/agents.jpg" alt="An agent's steps, a permission request and usage limits" loading="lazy" width="1800" height="699">
+
+  <h2>A pet with moods</h2>
+  <p>It sleeps at bedtime, gets dizzy when shaken, dances to your music and meets other Owlys nearby.</p>
+  <img src="images/renders/pet.jpg" alt="The owl, another owl nearby and the home screen" loading="lazy" width="1800" height="699">
+
+  <h2>Plug your world into it</h2>
+  <p>Notify it from builds and scripts, call its web API, give it your own shortcut keys, or write a Lua app that restarts on the device as you save. No account and no cloud.</p>
+  <img src="images/renders/yours.jpg" alt="Apps, settings and Play mode" loading="lazy" width="1800" height="699">
+
+  <h2>Your phone, your music, your cards</h2>
+  <p>Notifications and calls from an iPhone, music controls from a phone or a computer, and cards with a QR code to hold up.</p>
+  <img src="images/renders/phone.jpg" alt="Notifications, the home screen and the weather" loading="lazy" width="1800" height="699">
+  <p></p>
+  <img src="images/renders/cards.jpg" alt="Card templates and a finished card with its QR code" loading="lazy" width="1800" height="699">
+
+  <h2>All on board</h2>
+  <ul class="cols">
+    <li>Approve, answer, steer or stop a coding agent</li>
+    <li>Usage limits, changed files and commits</li>
+    <li>Shortcut keys that follow the app in front</li>
+    <li>Alarms, timers, to-do, notes and voice notes</li>
+    <li>Weather, expenses, calculator and focus timer</li>
+    <li>Eleven themes, wallpapers and screensavers</li>
+    <li>Ten languages</li>
+    <li>A web page on your Wi-Fi, behind a PIN</li>
+  </ul>
+  <p><a href="https://github.com/vilaksh01/Owly-Bot/blob/main/docs/FEATURES.md">Every feature, and what has been tried</a></p>
+
+  <h2>Questions</h2>
+  <h3>What do I need?</h3>
+  <p>An M5Stack Core2. The AWS edition also has the side lights. A microSD card is optional.</p>
+  <h3>Which coding agents work?</h3>
+  <p>Claude Code today. Codex, Aider and other command line tools can report with <code>owly.py send</code> and <code>owly.py wrap</code>; try it and tell us.</p>
+  <h3>Is there an account or a cloud?</h3>
+  <p>No. Owly talks to your own phone and computer over Bluetooth, and to your own Wi-Fi.</p>
+  <h3>Can I change it?</h3>
+  <p>Yes. It is Apache-2.0. Write a <a href="https://github.com/vilaksh01/Owly-Bot/blob/main/docs/learn/README.md">Lua app</a>, or <a href="https://github.com/vilaksh01/Owly-Bot/blob/main/CONTRIBUTING.md">contribute</a> to the firmware.</p>
+
+  <h2>Build one</h2>
+  <p>You need an M5Stack Core2, a USB-C cable and <a href="https://platformio.org/install/cli">PlatformIO</a>.</p>
+  <pre><code>git clone https://github.com/vilaksh01/Owly-Bot &amp;&amp; cd Owly-Bot/firmware
+pio run -t upload</code></pre>
+
+  <footer>Made by Sumit (<a href="https://github.com/vilaksh01">vilaksh01</a>). Apache-2.0. Pictures are 3D renders of M5Stack's Core2 case with screens captured from a device.</footer>
+</main>
+</body>
+</html>

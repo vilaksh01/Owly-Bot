@@ -23,6 +23,9 @@ phones and computers: [TESTING.md](TESTING.md).
 | Blocks for children | A way in before Lua | Blockly in the web page, writing the same Lua |
 | Smaller builds | A build with fewer apps, for a kiosk or a classroom | Feature flags in `platformio.ini` |
 | A simulator | Trying Owly without a Core2 | See below |
+| Agents that use Owly themselves | An agent could read its limits, set the owl's mood, or leave you a note or a card | `owly.py mcp`: a server for the Model Context Protocol that talks to the running bridge, added by you, never set up on its own |
+| A voice note on a card | Say hello along with your details | A tap to play on the card screen, choosing a saved note or recording one, that stops when you leave |
+| Passes and tickets | Hold out a boarding pass or a concert ticket | Cards with a date, a seat and a code that scans, kept on Owly |
 
 ### The simulator
 
