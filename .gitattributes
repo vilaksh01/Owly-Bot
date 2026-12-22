@@ -1,5 +1,10 @@
-# Line endings that survive a clone on any system: batch files need CRLF, shell scripts LF.
 * text=auto eol=lf
 *.cmd text eol=crlf
-*.jpg binary
+*.png binary
 *.bin binary
+firmware/src/ui/fonts/*.c linguist-generated
+firmware/src/ui/walls_data.h linguist-generated
+firmware/src/net/bridge_files.h linguist-generated
+firmware/lib/** linguist-vendored
+design/*.json linguist-generated
+design/*.svg linguist-generated

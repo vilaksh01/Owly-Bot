@@ -1,6 +1,7 @@
 # build output
 firmware/.pio/
 firmware/src/net/bridge_files.h
+firmware/src/core/build_info.h
 firmware/src/ui/walls_data.h
 # local environments and editor files
 bridge/.venv/
@@ -12,3 +13,4 @@ backup/
 secrets.h
 .env
 *.pem
+docs/images/frames/

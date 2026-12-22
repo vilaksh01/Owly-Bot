@@ -1,0 +1,9 @@
+# The style the firmware is already written in. Run it on the lines you change, not on whole files.
+BasedOnStyle: Google
+ColumnLimit: 120
+IndentWidth: 2
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortFunctionsOnASingleLine: All
+AllowShortLoopsOnASingleLine: true
+DerivePointerAlignment: false
+PointerAlignment: Left
