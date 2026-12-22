@@ -26,6 +26,7 @@ Owly's own code is Apache-2.0. These keep their own licences.
 | Font Awesome Free symbols (LVGL's icons) | SIL OFL 1.1 (font), CC BY 4.0 (icons) |
 | Noto Emoji pictures (`firmware/assets/emoji.bin`, from <https://github.com/googlefonts/noto-emoji>) | Apache-2.0 |
 | UNSCII | Public domain |
+| M5Stack Core2 for AWS case model (`firmware/sim/case.bin`, drawn by the emulator and shown in the renders in `docs/images/renders`; not part of the firmware) | MIT, Copyright (c) 2021 M5Stack, text in `firmware/sim/case-LICENSE.txt` |
 | Wallpaper photographs (NASA) | Public domain in the US; see `firmware/assets/walls/CREDITS.md` |
 
 ## On the computer

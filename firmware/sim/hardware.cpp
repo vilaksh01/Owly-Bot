@@ -4,6 +4,9 @@
 // firmware's own code; here Bluetooth and Wi-Fi are simply absent, and the battery is full.
 #include <Arduino.h>
 #include <lvgl.h>
+#include <math.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include "core/state.h"
 #include "hal/beat.h"
@@ -47,11 +50,30 @@ void powerOff() {}
 }
 
 // ---- microphone and recordings
-void beatPoll(bool) {}
-void beatYield() {}
-bool beatListening() { return false; }
-float beatPulse(uint32_t, uint32_t) { return -1; }  // -1: no microphone, so the lights keep a groove of their own
-void beatBands(float& a, float& b, float& c) { a = b = c = 0; }
+// A pretend microphone: with OWLY_SIM_BPM set, "Follow the beat" hears a steady beat. Without it, nothing
+// is heard and the lights keep a groove of their own, as on a device with the switch off.
+static uint32_t beatEvery = 0, beatFrom = 0;
+void beatPoll(bool wanted) {
+  const char* bpm = getenv("OWLY_SIM_BPM");
+  uint32_t every = wanted && bpm && atoi(bpm) > 0 ? 60000 / atoi(bpm) : 0;
+  if (every && !beatEvery) beatFrom = millis();
+  beatEvery = every;
+}
+void beatYield() { beatEvery = 0; }
+bool beatListening() { return beatEvery; }
+float beatPulse(uint32_t now, uint32_t late) {
+  if (!beatEvery) return -1;
+  float age = (float)((now - beatFrom) % beatEvery) - late;
+  return age < 0 ? 0 : expf(-age / 120.0f);
+}
+void beatBands(float& bass, float& treble, float& loud) {
+  bass = treble = loud = 0;
+  if (!beatEvery) return;
+  uint32_t at = millis() - beatFrom;
+  bass = 0.2f + 0.7f * expf(-(float)(at % beatEvery) / 160.0f);
+  treble = 0.2f + 0.6f * expf(-(float)((at + beatEvery / 2) % beatEvery) / 110.0f);  // off the beat
+  loud = 0.7f;
+}
 void beatReport(Print&) {}
 void recorderPoll() {}
 bool recStart() { return false; }
@@ -115,6 +137,11 @@ void bleBegin() {
   Device& phone = st.devices[1];
   phone.used = phone.phone = phone.media = true, phone.conn = 1, phone.name = "Phone";
   st.target = laptop.conn, st.computers = 1, st.phone = true;
+  // A phone is what sets the clock, so the pretend one does.
+  time_t now = time(nullptr);
+  tm local;
+  localtime_r(&now, &local);
+  setClockEpoch(now + local.tm_gmtoff);
 }
 void blePoll() {}
 void bleSend(uint16_t, const String&) {}

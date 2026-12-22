@@ -25,7 +25,8 @@ needs a C++ compiler, SDL2 and the libraries (`pio pkg install -d firmware`). On
 | Lua apps, from `firmware/sim/build/card/owly/apps` | Tilt from a real sensor, Play mode |
 | Side lights, messages, agent requests | Keeping settings after you close it |
 
-The firmware's own code draws everything. `firmware/sim/hardware.cpp` stands in for the radios and chips.
+The page shows Owly in three dimensions, on M5Stack's model of the case: drag beside the screen to turn it, and touch the
+screen and circles as on the device. The firmware's own code draws everything. `firmware/sim/hardware.cpp` stands in for the radios and chips.
 
 ## Change how Owly looks
 

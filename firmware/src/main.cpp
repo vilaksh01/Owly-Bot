@@ -45,6 +45,7 @@
 #include "hal/power.h"
 #include "hal/volumes.h"
 #include "hal/ota.h"
+#include "core/lang.h"
 
 State st;
 
@@ -251,6 +252,17 @@ static void serviceSerial() {
         int theme, skin;
         if (sscanf(line.c_str() + 5, "%d %d", &theme, &skin) == 2)
           cfg.theme = constrain(theme, 0, 2), cfg.skin = constrain(skin, 0, themeCount() - 1), rebuildPage();
+      } else if (line.startsWith("lang ")) {  // lang N: 0 English to 9 Korean, not saved
+        cfg.lang = constrain((int)line.substring(5).toInt(), 0, LANGS - 1);
+        fontsChoose(cfg.lang);
+        rebuildPage();
+      } else if (line.startsWith("call ")) {  // call NAME: as if a phone were ringing; call off ends it
+        st.call = Call();
+        if (line != "call off") {
+          st.call.uid = 1, st.call.ringing = st.call.canAccept = st.call.canEnd = true;
+          st.call.who = line.substring(5), st.call.app = "Phone";
+        }
+        st.dirty = true;
       } else if (line == "texts") {
         uiTexts(Serial);
       } else if (line == "mem") {

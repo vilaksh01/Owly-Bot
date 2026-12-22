@@ -157,7 +157,19 @@ static std::string request(int c) {
   }
   return q;
 }
+// M5Stack's case, for the page to draw in three dimensions. build.py says where it is.
+static std::vector<char> caseMesh() {
+  std::vector<char> out;
+  const char* path = getenv("OWLY_SIM_CASE");
+  if (FILE* f = path ? fopen(path, "rb") : nullptr) {
+    char block[4096];
+    for (size_t n; (n = fread(block, 1, sizeof(block), f)) > 0;) out.insert(out.end(), block, block + n);
+    fclose(f);
+  }
+  return out;
+}
 static void serve(int port) {
+  const std::vector<char> shell = caseMesh();
   int listener = socket(AF_INET, SOCK_STREAM, 0), yes = 1;
   setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
   sockaddr_in at{};
@@ -178,6 +190,8 @@ static void serve(int port) {
     if (!ours) {
     } else if (q.rfind("GET / ", 0) == 0) {
       answer(c, "text/html; charset=utf-8", PAGE, strlen(PAGE));
+    } else if (q.rfind("GET /case", 0) == 0) {
+      answer(c, "application/octet-stream", shell.data(), shell.size());
     } else if (q.rfind("GET /frame", 0) == 0) {
       std::vector<uint8_t> body;
       {

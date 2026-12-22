@@ -81,7 +81,7 @@ def main():
             apps.mkdir(parents=True)
             for app in (FIRMWARE.parent / "examples").glob("*.lua"):
                 shutil.copy(app, apps)
-        os.execve(program, [str(program)], {**os.environ, "OWLY_SIM_CARD": str(card)})
+        os.execve(program, [str(program)], {**os.environ, "OWLY_SIM_CARD": str(card), "OWLY_SIM_CASE": str(SIM / "case.bin")})
 
 
 if __name__ == "__main__":
