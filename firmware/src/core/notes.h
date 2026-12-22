@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Typed notes: Markdown files in /owly/notes, beside the voice notes. Call from loop() only.
 #pragma once
 #include <Arduino.h>

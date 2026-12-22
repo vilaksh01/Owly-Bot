@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
+#include <Preferences.h>
+
+#include "core/music_log.h"
+
+static MusicLog log_;
+MusicLog& musicLog() { return log_; }
+
+void musicLogLoad() {
+  Preferences p;
+  p.begin("owlymusic", true);
+  size_t bytes = p.getBytesLength("top");
+  if (bytes && bytes % sizeof(TrackStat) == 0 && bytes <= sizeof(TrackStat) * MUSIC_KEPT) {
+    static TrackStat in[MUSIC_KEPT];
+    p.getBytes("top", in, bytes);
+    log_.restore(in, (int)(bytes / sizeof(TrackStat)));
+  }
+  p.end();
+}
+
+void musicLogSave() {
+  if (!log_.changed()) return;
+  Preferences p;
+  p.begin("owlymusic", false);
+  p.putBytes("top", log_.table(), sizeof(TrackStat) * log_.count());
+  p.end();
+  log_.saved();
+}
+
+void musicLogForget() {
+  log_.clear();
+  Preferences p;
+  p.begin("owlymusic", false);
+  p.remove("top");
+  p.end();
+  log_.saved();
+}

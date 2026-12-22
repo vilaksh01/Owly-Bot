@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #pragma once
 #include <Arduino.h>
 
@@ -135,6 +136,7 @@ struct State {
   bool clockFresh = false;  // set by a phone, computer or web page since start
   String openApp;    // the web editor asked for this card app on screen
   uint8_t mood = 0;    // the owl's, a Mood from core/owl_mind.h
+  uint32_t shotAt = 0;  // when to take a screenshot (millis, never 0), 0 for none: the panel button and the web page ask
   bool dirty = true;   // redraw needed
 };
 

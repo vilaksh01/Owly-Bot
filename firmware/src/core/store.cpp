@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "core/store.h"
 
 #include <ArduinoJson.h>
@@ -22,7 +23,6 @@ static JsonDocument names;  // address -> the name you gave it
 
 static void useDefaults() {
   importantWords.assign(VIP_WORDS, VIP_WORDS + sizeof(VIP_WORDS) / sizeof(*VIP_WORDS));
-  quietApps.assign(QUIET_APPS, QUIET_APPS + sizeof(QUIET_APPS) / sizeof(*QUIET_APPS));
 }
 
 static void readList(JsonVariant from, std::vector<String>& into) {
@@ -31,16 +31,21 @@ static void readList(JsonVariant from, std::vector<String>& into) {
   for (JsonVariant v : from.as<JsonArray>()) into.push_back(v.as<String>());
 }
 
+static void writeConfig() {
+  JsonDocument d;
+  for (auto& w : importantWords) d["vip_words"].add(w);
+  for (auto& a : quietApps) d["quiet_apps"].add(a);
+  d["save_messages"] = saveMessages;
+  std::string text;
+  serializeJsonPretty(d, text);
+  storeWrite("/owly/config.json", text);
+}
+
 static void loadConfig() {
   const char* path = "/owly/config.json";
   JsonDocument d;
   if (!SD.exists(path)) {  // write the defaults so there is something to edit
-    for (auto& w : importantWords) d["vip_words"].add(w);
-    for (auto& a : quietApps) d["quiet_apps"].add(a);
-    d["save_messages"] = false;
-    std::string text;
-    serializeJsonPretty(d, text);
-    storeWrite(path, text);
+    writeConfig();
     return;
   }
   File f = SD.open(path);
@@ -48,6 +53,13 @@ static void loadConfig() {
     readList(d["vip_words"], importantWords);
     readList(d["quiet_apps"], quietApps);
     saveMessages = d["save_messages"] | false;
+    // Older versions began with YouTube and Instagram silenced. Nothing is quiet unless you chose it.
+    if (quietApps.size() == 2 && quietApps[0] == "com.google.ios.youtube" && quietApps[1] == "com.instagram") {
+      quietApps.clear();
+      f.close();
+      writeConfig();
+      return;
+    }
   } else {
     Serial.println("sd: config.json is not valid JSON, using defaults");
   }
@@ -161,7 +173,9 @@ void storeBegin() {
     if (f && deserializeJson(names, f)) names.clear();
     f.close();
   }
-  Serial.printf("sd: ready, %llu MB\n", SD.cardSize() / (1024 * 1024));
+  uint32_t counting = millis();
+  (void)SD.usedBytes();  // the first count of the free space reads the card's table; later ones are quick, so it is paid here, once
+  Serial.printf("sd: ready, %llu MB (free space counted in %u ms)\n", SD.cardSize() / (1024 * 1024), (unsigned)(millis() - counting));
 }
 
 bool storeReady() { return ready; }
@@ -270,14 +284,7 @@ void storeSetImportantWords(const String& list) {
     if (piece.length()) importantWords.push_back(piece);
     from = comma + 1;
   }
-  if (!ready) return;
-  JsonDocument d;
-  for (auto& w : importantWords) d["vip_words"].add(w);
-  for (auto& a : quietApps) d["quiet_apps"].add(a);
-  d["save_messages"] = saveMessages;
-  std::string text;
-  serializeJsonPretty(d, text);
-  storeWrite("/owly/config.json", text);
+  if (ready) writeConfig();
 }
 
 String storeDeviceName(const String& id) { return names[id] | ""; }

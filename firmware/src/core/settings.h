@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #pragma once
 #include <Arduino.h>
 
@@ -34,6 +35,14 @@ struct Settings {
   bool meet = false;         // say hello to other Owlys nearby
   uint8_t wear = 1;          // what the owl has on (see pet_rules.h)
   char startup[41] = "";     // a script that runs by itself (see script.h)
+  uint8_t lang = 0;          // the language of the screens (see core/lang.h)
+  uint8_t keypad = 0;        // 0 standard (QWERTY), 1 large keys in ABC order
+  bool vibes = true;         // while music plays the side lights dance and the owl listens
+  bool beatMic = false;      // and the lights follow the beat the microphone hears: off until you say so
+  uint8_t bedtime = 2;       // when the owl goes to sleep: 9 PM, 10, 11, midnight, 1 AM (see owl_mind.h)
+  uint8_t owlSleep = 2;      // and for how long: 5 to 10 hours
+  bool fahrenheit = false;   // the weather in °F and mph
+  bool musicLog = true;      // count what plays for the Top tracks card: kept on Owly only, can be cleared
 };
 
 extern Settings cfg;

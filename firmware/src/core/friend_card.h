@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // What one Owly tells the others nearby. It is 16 bytes, sent as a Bluetooth service UUID:
 // "OWL", colour theme and waves in one byte, a number for the unit, what the owl wears, and
 // its name.

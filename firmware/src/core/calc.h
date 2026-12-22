@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Scientific calculator maths. Plain C++, so it can be tested on a computer.
 //
 // Accepts: + - * / ^ ! % ( ) numbers, pi, e, ans, sin cos tan asin acos atan ln log sqrt.

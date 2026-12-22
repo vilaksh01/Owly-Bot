@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The things you keep: tasks and spending. Both live in flash, so they work without a card;
 // spending is also written to /owly/expenses.csv for your spreadsheet.
 #pragma once

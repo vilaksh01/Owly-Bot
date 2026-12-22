@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The text rules for notes and reminders, with no hardware in them, so they are tested on the computer.
 #pragma once
 #include <stdint.h>

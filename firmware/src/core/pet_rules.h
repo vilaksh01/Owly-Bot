@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The owl as a pet: how it gets hungry, what it can wear and how each thing is earned.
 // No hardware here, so it can be tested on a computer.
 #pragma once

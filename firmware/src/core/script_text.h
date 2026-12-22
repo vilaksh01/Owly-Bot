@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Editing a script as lines of text. Nothing here touches hardware, so it is tested on a computer.
 #pragma once
 #include <string>
