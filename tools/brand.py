@@ -162,6 +162,7 @@ PAGES = {
     "docs/RELEASE.md": ("The checklist before a version goes out", 0, "awake"),
     "docs/RELIABILITY.md": ("How it stays up, and what is unproven", 5, "awake"),
     "docs/ROADMAP.md": ("What we would like to build", 3, "wink"),
+    "docs/SCREENS.md": ("The whole interface, screen by screen", 1, "love"),
     "docs/TESTING.md": ("Try it, and tell us", 1, "happy"),
     "docs/TROUBLESHOOTING.md": ("When something does not work", 0, "wink"),
     "docs/USER_GUIDE.md": ("Everything about using your Owly", 3, "happy"),

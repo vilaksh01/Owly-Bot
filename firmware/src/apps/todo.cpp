@@ -99,6 +99,12 @@ void tick(lv_obj_t* row, int i, int height) {
 }
 
 void tasks(lv_obj_t* scr) {
+  if (!todoCount()) {
+    iconTile(scr, 128, 42, 64, pal->raised, Icon::Check);
+    lv_obj_align(label(scr, "No tasks", &owlyFont20, pal->text, 0, 0), LV_ALIGN_TOP_MID, 0, 116);
+    pressable(button(scr, "New task", 60, 150, 200, 44, SIGNAL, PAPER), [](lv_event_t*) { newTask(); });
+    return;
+  }
   lv_obj_t* list = makeList(scr);
   lv_obj_t* fresh = card(list, 44);
   lv_obj_center(label(fresh, LV_SYMBOL_PLUS "  New task", &owlyFont16, SIGNAL, 0, 0));

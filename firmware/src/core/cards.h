@@ -86,6 +86,7 @@ std::string vcardText(const char* text);   // escaped as a vCard asks
 
 // Kept on the device (core/cards_store.cpp)
 void cardsLoad();
+void cardsHold();  // until a restart, changes stay in memory: demo mode must not write over your cards
 int cardCount();
 const Card& cardAt(int i);
 bool cardSet(int i, const Card& card);  // i == cardCount() adds one; false when full

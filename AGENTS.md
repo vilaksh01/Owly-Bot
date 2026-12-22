@@ -36,7 +36,7 @@ With a device on USB you can see and press the screen: `texts`, `touch X Y`, `dr
 | Starting, or reviewing | [CONTRIBUTING](CONTRIBUTING.md) (branches, pull requests, commits, credit), [ENGINEERING](docs/ENGINEERING.md), [GOVERNANCE](GOVERNANCE.md) |
 | Moving code between layers, or adding a file | [ARCHITECTURE](docs/ARCHITECTURE.md), the [decisions](docs/DECISIONS.md) (read the one you would change) |
 | Adding an app, a script, a theme or a driver | [EXTENDING](docs/EXTENDING.md), [learn](docs/learn/README.md) and `examples/` for the Lua style |
-| Changing how something looks | [DESIGN](docs/DESIGN.md), [design/](design/README.md), decisions 6 and 7 |
+| Changing how something looks | [DESIGN](docs/DESIGN.md), [SCREENS](docs/SCREENS.md), [design/](design/README.md), decisions 6 and 7 |
 | Changing the owl's moods | [OWL](docs/OWL.md), `core/owl_mind.*`, `ui/owl_face.cpp` |
 | Adding or changing a word on screen | [LANGUAGES](docs/LANGUAGES.md), decision 8. A word needs its nine translations in `core/lang.cpp`, then run `tools/make_fonts.py` |
 | Changing a message, a bridge command or saved data | [PROTOCOL](docs/PROTOCOL.md), decision 5 |

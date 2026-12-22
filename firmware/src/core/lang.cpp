@@ -237,6 +237,7 @@ static const Row ROWS[] = {
     {"Yesterday", {"Ayer", "Hier", "Gestern", "Ontem", "Kahapon", "Kemarin", "昨天", "昨日", "어제"}},
     {"List is full", {"La lista está llena", "La liste est pleine", "Liste ist voll", "A lista está cheia", "Puno na ang listahan", "Daftar penuh", "列表已满", "リストがいっぱいです", "목록이 가득 찼어요"}},
     {"Clear completed", {"Borrar completadas", "Effacer les terminées", "Erledigte löschen", "Limpar concluídas", "Burahin ang tapos na", "Hapus yang selesai", "清除已完成", "完了を消去", "완료 항목 지우기"}},
+    {"No tasks", {"Sin tareas", "Aucune tâche", "Keine Aufgaben", "Sem tarefas", "Walang gawain", "Tidak ada tugas", "没有任务", "タスクなし", "할 일 없음"}},
     {"New task", {"Nueva tarea", "Nouvelle tâche", "Neue Aufgabe", "Nova tarefa", "Bagong gawain", "Tugas baru", "新建任务", "新しいタスク", "새 할 일"}},
     {"Invalid time", {"Hora no válida", "Heure non valide", "Ungültige Zeit", "Hora inválida", "Hindi wastong oras", "Waktu tidak valid", "时间无效", "無効な時刻", "올바르지 않은 시간"}},
     {"No reminder", {"Sin recordatorio", "Aucun rappel", "Keine Erinnerung", "Sem lembrete", "Walang paalala", "Tanpa pengingat", "没有提醒", "リマインダーなし", "알림 없음"}},

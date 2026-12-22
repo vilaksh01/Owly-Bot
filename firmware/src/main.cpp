@@ -413,6 +413,7 @@ static void serviceSerial() {
         Serial.printf("cards: %d\n", cardCount());
       } else if (line == "demo") {  // screenshots: your own content off the screen until a restart
         bleSetOn(false);
+        cardsHold(), weatherHold();  // pictures use made-up cards and places: keep yours
         st.noteCount = st.unread = 0;
         for (auto& s : st.sessions) s.used = false;
         for (auto& u : st.usage) u.used = false;  // only in memory: nothing is saved over

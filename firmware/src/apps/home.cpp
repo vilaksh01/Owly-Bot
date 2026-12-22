@@ -58,6 +58,29 @@ static int waitingCount() {
 static int badgeFor(Page page) { return page == INBOX ? st.unread : page == AGENTS ? waitingCount() : 0; }
 
 // On a wallpaper a cell has no box of its own, only a veil while it is pressed.
+static void see_through(lv_obj_t* cell);
+
+// A name over a picture stands on a plate of its own, as wide as the word, or the picture's edges run through it.
+static void plate(lv_obj_t* name) {
+  if (!wallBackdrop()) return;
+  lv_point_t size;
+  lv_text_get_size(&size, lv_label_get_text(name), lv_obj_get_style_text_font(name, LV_PART_MAIN), 0, 0, LV_COORD_MAX,
+                   LV_TEXT_FLAG_NONE);
+  lv_obj_set_width(name, min<int32_t>(size.x + 12, 100));
+  lv_obj_set_style_pad_hor(name, 6, 0);
+  lv_obj_set_style_radius(name, 8, 0);
+  lv_obj_set_style_bg_color(name, hex(pal->bg), 0);
+  lv_obj_set_style_bg_opa(name, 225, 0);
+}
+
+// The name under an app or a folder.
+static void caption(lv_obj_t* cell, const String& text, const lv_font_t* font, int y, int width = 0) {
+  lv_obj_t* name = label(cell, text, font, pal->text, 0, 0, width);
+  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
+  plate(name);
+  lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, y);
+}
+
 static void see_through(lv_obj_t* cell) {
   if (!wallBackdrop()) return;
   lv_obj_set_style_bg_opa(cell, LV_OPA_TRANSP, 0);
@@ -169,7 +192,7 @@ static void dockCell(lv_obj_t* scr, int spot, int y, int size) {
   lv_obj_set_style_bg_color(cell, hex(pal->card), LV_STATE_PRESSED);
   see_through(cell);
   iconTile(cell, (90 - size) / 2, 2, size, tileColour(a), a.icon);
-  lv_obj_align(label(cell, a.name, &owlyFont12, pal->text, 0, 0), LV_ALIGN_BOTTOM_MID, 0, 0);
+  caption(cell, a.name, &owlyFont12, 0);
   badge(cell, 45 + size / 2 - 16, 0, badgeFor(a.page));
   pressable(cell, onOpen, a.page);
   holdable(cell, onHoldDock, spot);
@@ -526,7 +549,7 @@ static void launcherCell(lv_obj_t* scr, int app, int place, int top, int height,
   const Launcher& a = LAUNCHERS[app];
   lv_obj_t* cell = appCell(scr, place, top, height);
   iconTile(cell, (104 - size) / 2, 4, size, tileColour(a), a.icon);
-  lv_obj_align(label(cell, a.name, &owlyFont14, pal->text, 0, 0), LV_ALIGN_BOTTOM_MID, 0, -3);
+  caption(cell, a.name, &owlyFont14, -3);
   badge(cell, 72, 2, badgeFor(a.page));
   pressable(cell, onOpen, a.page);
   draggable(cell, {APP, (int8_t)app});
@@ -535,9 +558,7 @@ static void launcherCell(lv_obj_t* scr, int app, int place, int top, int height,
 static void cardCell(lv_obj_t* scr, int n, int place, int top, int height, int size) {
   lv_obj_t* cell = appCell(scr, place, top, height);
   appIconTile(cell, (104 - size) / 2, 4, n, cardApps[n], size);
-  lv_obj_t* name = label(cell, appTitle(cardApps[n]), &owlyFont14, pal->text, 0, 0, 100);
-  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -3);
+  caption(cell, appTitle(cardApps[n]), &owlyFont14, -3, 100);
   pressable(cell, onCardApp, n);
   draggable(cell, {CARD, (int8_t)n});
 }
@@ -553,9 +574,7 @@ static void groupCell(lv_obj_t* scr, int place, int group) {
     if (inside[i].kind == APP) iconTile(folder, x, y, 24, tileColour(LAUNCHERS[inside[i].index]), LAUNCHERS[inside[i].index].icon);
     else appIconTile(folder, x, y, inside[i].index, cardApps[inside[i].index], 24);
   }
-  lv_obj_t* name = label(cell, layout.name(group).c_str(), &owlyFont14, pal->text, 0, 0, 100);
-  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);  // under the middle of the folder
-  lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -3);
+  caption(cell, layout.name(group).c_str(), &owlyFont14, -3, 100);
   pressable(cell, onGroup, group);
   if (targetCount < PER_PAGE) targets[targetCount++] = {folder, {FOLDER, (int8_t)group}};
 }

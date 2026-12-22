@@ -14,4 +14,5 @@ uint32_t weatherAgeSeconds();  // since the reading; large when there is none
 // False when the place is not real. Kept across restarts.
 bool weatherSetPlace(const char* name, float lat, float lon);
 void weatherForget();
+void weatherHold();  // until a restart, changes stay in memory: demo mode must not write over your place
 void weatherSet(const Weather& reading);  // a reading, taken to be from now

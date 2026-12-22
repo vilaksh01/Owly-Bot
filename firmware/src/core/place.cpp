@@ -25,7 +25,11 @@ const Place& weatherPlace() { return place; }
 const Weather& weatherNow() { return reading; }
 uint32_t weatherAgeSeconds() { return reading.valid ? (millis() - readAt) / 1000 : 0xFFFFFFFF; }
 
+static bool held = false;
+void weatherHold() { held = true; }
+
 static void keep() {
+  if (held) return;
   Preferences p;
   p.begin("owly", false);
   p.putBytes("place", &place, sizeof(place));

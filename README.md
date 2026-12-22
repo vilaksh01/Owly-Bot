@@ -141,7 +141,7 @@ The page is protected by a PIN but is not encrypted, so use it on networks you t
 
 ## Make it yours
 
-Eleven themes, wallpapers, screensavers, ten languages, clothes for the owl, folders of apps.
+Eleven themes, wallpapers, screensavers, ten languages, clothes for the owl, folders of apps. [See every screen](docs/SCREENS.md).
 
 <table>
 <tr><td align="center" width="33%"><img src="docs/images/apps.png" width="240" alt="Apps"><br><sub>Your apps</sub></td><td align="center" width="33%"><img src="docs/images/settings.png" width="240" alt="Settings"><br><sub>Your settings</sub></td><td align="center" width="33%"><img src="docs/images/play.png" width="240" alt="Play mode"><br><sub>Game pad, keyboard or mouse</sub></td></tr>

@@ -76,7 +76,7 @@ def png(name, rows):
 LOOKS = {"home": (1, 0), "home-busy": (1, 0), "agents": (1, 1), "inbox": (1, 3), "apps": (1, 8), "calc": (1, 1),
          "clock": (1, 9), "settings": (1, 8), "pet": (2, 10), "meet": (2, 10), "setup": (1, 0), "weather": (1, 9),
          "cards": (1, 3), "cards-new": (1, 1), "cards-work": (1, 1), "cards-preview": (1, 8), "card": (1, 0),
-         "card-dots": (1, 9), "card-owl": (1, 3), "play": (1, 6), "music": (1, 2)}
+         "card-dots": (1, 9), "play": (1, 6), "music": (1, 2)}
 
 
 def grab(name):
@@ -136,9 +136,6 @@ say("touch 22 14", 1.2)
 say("touch 160 160", 1.8)          # the third card
 grab("card-dots")
 say("touch 22 14", 1.2)
-say("drag 160 200 160 100", 1.0)   # the fourth, the owl's, is below the fold
-say("touch 160 205", 1.8)
-grab("card-owl")
 say("card clear", 1)
 page(8, "play")
 

@@ -5,6 +5,7 @@
 | [User guide](USER_GUIDE.md) | You have an Owly and want to use it |
 | [Everything Owly does](FEATURES.md) | You want the full list, with what has been tried and what has not |
 | [Hardware](HARDWARE.md) | You are choosing a board, or want to know what each part does |
+| [Every screen](SCREENS.md) | You want to see the whole interface |
 | [The owl](OWL.md) | You want to see every face and what brings it out |
 | [When something does not work](TROUBLESHOOTING.md) | It does not |
 | [Worth testing](TESTING.md) | You can try it on a phone or computer we have not |

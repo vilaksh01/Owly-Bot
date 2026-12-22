@@ -33,7 +33,8 @@ static void show() {
     while (cut < (int)top.length() && ((uint8_t)top[cut] & 0xC0) == 0x80) cut++;
     top = top.substring(cut);
   }
-  lv_label_set_text(line, top.length() ? top.c_str() : (degrees ? "DEG" : "RAD"));
+  // The DEG/RAD key already says which; the line repeats it only where 2nd hides that key.
+  lv_label_set_text(line, top.length() ? top.c_str() : !science ? "" : degrees ? "DEG" : "RAD");
   double v;
   char text[32] = "0";
   bool ok = expr.length() && calcEval(expr.c_str(), degrees, ans, v);

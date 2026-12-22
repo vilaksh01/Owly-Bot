@@ -67,7 +67,7 @@ static String story(const Session& s) {
 
 // The session that matters most, in full.
 static void hero(lv_obj_t* list, const Session& s) {
-  lv_obj_t* c = card(list, 122);
+  lv_obj_t* c = card(list, 110);
   lv_obj_set_style_radius(c, 20, 0);
   if (sessionCalls(s)) {  // an accent rim: it is your turn
     lv_obj_set_style_border_width(c, 2, 0);
@@ -83,22 +83,22 @@ static void hero(lv_obj_t* list, const Session& s) {
   lv_obj_t* time = label(c, sessionElapsed(s), &owlyFont20, pal->text, 0, 0);
   lv_obj_align(time, LV_ALIGN_TOP_RIGHT, -(14 - in), 8 - in);
   runningTime(time, s);
-  label(c, sessionName(s), &owlyFont20, pal->text, 14 - in, 34 - in, 276);
-  marquee(label(c, story(s), &owlyFont14, pal->text, 14 - in, 64 - in, 276));
+  label(c, sessionName(s), &owlyFont20, pal->text, 14 - in, 31 - in, 276);
+  marquee(label(c, story(s), &owlyFont14, pal->text, 14 - in, 58 - in, 276));
 
   if (s.todoTotal > 0) {  // its own to-do list, or else how full its memory is
-    box(c, 14 - in, 90 - in, 230, 6, pal->raised, 3);
+    box(c, 14 - in, 82 - in, 230, 6, pal->raised, 3);
     if (s.todoDone > 0)
-      box(c, 14 - in, 90 - in, max(6, min(s.todoDone, s.todoTotal) * 230 / s.todoTotal), 6, pal->accent, 3);
+      box(c, 14 - in, 82 - in, max(6, min(s.todoDone, s.todoTotal) * 230 / s.todoTotal), 6, pal->accent, 3);
     lv_obj_t* n = label(c, String(s.todoDone) + "/" + s.todoTotal, &owlyFont12, pal->dim, 0, 0);
-    lv_obj_align(n, LV_ALIGN_TOP_RIGHT, -(14 - in), 85 - in);
+    lv_obj_align(n, LV_ALIGN_TOP_RIGHT, -(14 - in), 77 - in);
   }
   String about = s.agent;
   if (s.account.length()) about += " · " + s.account;
   if (s.model.length()) about += " · " + s.model;
   if (s.context >= 0) about += " · " + String(s.context) + "% full";
   if (s.host.length()) about += " · " + s.host;
-  label(c, about, &owlyFont12, pal->dim, 14 - in, (s.todoTotal > 0 ? 102 : 94) - in, 276);
+  label(c, about, &owlyFont12, pal->dim, 14 - in, (s.todoTotal > 0 ? 92 : 85) - in, 276);
 }
 
 static void row(lv_obj_t* list, const Session& s) {

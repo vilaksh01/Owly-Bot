@@ -37,7 +37,11 @@ const Card& cardAt(int i) {
   return i >= 0 && i < count ? cards[i] : none;
 }
 
+static bool held = false;
+void cardsHold() { held = true; }
+
 static void keepAll(int from) {
+  if (held) return;
   Preferences p;
   p.begin("owly", false);
   for (int i = from; i < MAX_CARDS; i++) {
