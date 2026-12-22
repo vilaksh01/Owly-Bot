@@ -12,4 +12,4 @@ labels: community
 
 **A picture or a link** (optional)
 
-**May we add this to docs/STORIES.md or docs/SHOWCASE.md under your name or nickname?** yes / no
+**May we add this to docs/COMMUNITY.md under your name or nickname?** yes / no

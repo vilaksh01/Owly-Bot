@@ -18,6 +18,24 @@
       writes (large web uploads fail, small files work), so the update-from-card path has only
       been tried with web uploads of up to 70 KB.
 
+## Check a download
+
+Settings > About > Build says **Official release** for a build made by this repository's own release workflow, and
+**Community build** for anything you built yourself. It is only a label. Each release has SHA-256 checksums and a
+build attestation made by GitHub, so you can check that a file is the one that was published:
+
+    gh attestation verify owly-core2-full.bin --repo vilaksh01/Owly-Bot
+    sha256sum -c images.sha256
+
+A port built with another toolchain says **Community build** and an unknown commit. The creator's credit lives in the
+parts every board shares (`core/version.h`, the Credits and Build rows in `apps/settings.cpp`, the web page, the bridge,
+`NOTICE` and the file headers), so a port brings it along without extra work.
+
+## Keeping a record
+
+The commit history is the record of who did what. Signing commits (`git config commit.gpgsign true`) makes it stronger.
+`CITATION.cff` makes GitHub show "Cite this repository", and a release archived with Zenodo gets a DOI.
+
 ## Tested on the development unit (Core2 for AWS, iPhone and Mac)
 
 First-run setup, factory reset and restoring from it, the web page and every call it makes,

@@ -64,7 +64,8 @@ of a flat screen is a few KB, a busy one up to about 50 KB.
 
 ## Page build times
 
-Every page is built in under about 110 ms (measured on a Core2, 17 screens). A page that takes more than 80 ms prints
+Most pages are built in under 80 ms (measured on a Core2). Settings takes about 110 ms, and Agents about 120 ms with two
+sessions open, so both are over the budget and are the next to speed up. A page that takes more than 80 ms prints
 `ui: page N took M ms to build` over USB, so a regression shows up the day it is made. The first version of Settings, Storage
 and Files each took about a second, and the side lights stopped while they did: Arduino's `getSketchSize()` reads the
 whole program back from flash to check it. The size is now read once for each build, kept in the device's settings,

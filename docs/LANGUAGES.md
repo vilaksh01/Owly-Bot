@@ -48,7 +48,7 @@ its letters to `tools/make_fonts.py` and `ui/fonts.cpp`.
   wrong place. A full shaping library (HarfBuzz) is too big for this chip. The way through is to
   shape Owly's own fixed words ahead of time, on a computer, into a bitmap font, so they look
   right; text that arrives from a phone would still look wrong, so it would be shown as a
-  placeholder. This is not built. See [docs/GOOD_FIRST_ISSUES.md](GOOD_FIRST_ISSUES.md).
+  placeholder. This is not built. See the [roadmap](ROADMAP.md).
 - **Typing in Chinese, Japanese or Korean.** The on-screen keys are Latin letters and emoji. There is
   no input method.
 - **The Night owl screensaver** writes its date with a built-in font that has no Chinese, Japanese

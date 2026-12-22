@@ -58,3 +58,18 @@ Owly tells you which line has the mistake. Look at that line and the one above i
 
 All the commands are listed in [Scripts and apps](../USER_GUIDE.md#scripts-and-apps). If you make
 something you like, we would love to [see it](../COMMUNITY.md).
+
+## More projects
+
+Each of these is a few lines of Lua. The calls are in the [user guide](../USER_GUIDE.md#scripts-and-apps).
+
+| Project | Calls to use |
+|---|---|
+| A dice you roll by shaking | `owly.tilt()`, `owly.text()` |
+| A game of catching a dot | `owly.touch()`, `owly.disc()` |
+| A spirit level | `owly.tilt()`, `owly.line()` |
+| A mood lamp | `owly.light()`, `owly.tapped()` |
+| A desk doorbell | `owly.tone()`, `owly.show()` |
+| Today's weather | `owly.online()`, `owly.get()` |
+
+If you make one, add it to `examples/community/` ([COMMUNITY.md](../COMMUNITY.md)).

@@ -125,7 +125,7 @@ def authorship():
     missing = [f"{name} has no {word}" for name, word in wanted.items()
                if word not in (ROOT / name).read_text(encoding="utf-8")]
     if missing:
-        print("credit is missing (see docs/ATTRIBUTION.md):", *missing, sep="\n  ")
+        print("credit is missing (see CONTRIBUTING.md, Credit):", *missing, sep="\n  ")
     return not missing
 
 

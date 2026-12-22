@@ -20,7 +20,7 @@ if not header.exists() or header.read_text(encoding="utf-8") != text:
 
 # Who built this: the commit, and whether the project's own release workflow made it. A device shows it
 # under Settings > About > Build, so a modified or unofficial build says so. The release's checksums and
-# attestation (docs/ATTRIBUTION.md) are the proof; this is the label.
+# attestation (docs/RELEASE.md) are the proof; this is the label.
 import os
 import subprocess
 

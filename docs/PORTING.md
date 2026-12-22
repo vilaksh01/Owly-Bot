@@ -3,6 +3,8 @@
 The layout of this guide (contract first, then a bring-up order) follows the idea behind
 [QuotaFrame's porting guide](https://github.com/eMUQI/QuotaFrame/blob/main/docs/PORTING.md).
 
+[HARDWARE.md](HARDWARE.md) says what each part of the Core2 does for Owly. This page is about other boards.
+
 ## What a board needs
 
 | Required | Why |
@@ -67,4 +69,4 @@ control an Owly from your own program.
 ## Credit
 
 A port is a new `hal/` and a new pin table, nothing else, so the credit screens come along on their own. Add
-your name beside the others. See [ATTRIBUTION.md](ATTRIBUTION.md).
+your name beside the others. See [CONTRIBUTING.md](../CONTRIBUTING.md#credit).

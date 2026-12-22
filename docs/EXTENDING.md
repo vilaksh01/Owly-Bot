@@ -1,6 +1,6 @@
 # Building on Owly
 
-There are three ways to add to Owly. The first needs no tools, and the last adds new hardware.
+There are four ways to add to Owly. The first needs no tools, and the last adds new hardware.
 
 ## A script (no build)
 
@@ -9,6 +9,23 @@ If you are new to programming, start with [seven short programs](learn/README.md
 Put a `.lua` file in `/owly/scripts` (a tool you run) or `/owly/apps` (a full screen in the
 gallery) from the web page, the card, or **Scripts > New script** on Owly. The calls are listed
 in the [user guide](USER_GUIDE.md#scripts-and-apps).
+
+Without a device, `python3 tools/simulate.py my-app.lua` runs a program against a drawing of the screen
+(`pip install -r tools/requirements.txt` first). `python3 tools/check.py` runs every file in `examples/` this way.
+
+## Change how Owly looks
+
+You need to build the firmware once ([README](../README.md#install)).
+
+| To add | Where |
+|---|---|
+| A theme | A line in the table in `firmware/src/ui/ui_kit.cpp`: one accent and neutrals. Run `python3 tools/design.py` afterwards |
+| An owl mood | Name it in `firmware/src/core/owl_mind.h`, draw it in `firmware/src/ui/owl_face.cpp`. The rules are tested in `firmware/test/host_tests.cpp`. [OWL.md](OWL.md) lists the existing ones |
+| A voice | The hoots are in `firmware/src/hal/owl_voice.cpp` |
+| A wallpaper | A picture in `firmware/assets/walls` |
+| Something for the owl to wear | `firmware/src/core/pet_rules.h` and `drawWear` in `firmware/src/ui/ui_kit.cpp` |
+| A screensaver | `firmware/src/ui/saver.cpp`: copy one of the five |
+| Emoji | `tools/make_emoji.py` |
 
 ## An app in the firmware
 
