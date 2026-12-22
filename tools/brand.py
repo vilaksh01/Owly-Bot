@@ -214,7 +214,7 @@ def header(title, line, colour, mood):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" font-family="{FONT}">'
             f'<style>{style}</style><rect width="1200" height="200" rx="28" fill="{INK}"/>'
             f'<rect x="28" y="24" width="232" height="152" rx="34" fill="{PANEL}" stroke="{RIM}" stroke-width="3"/>'
-            f'<g transform="translate(144 88) scale(.6)"><g class="bob">{face}</g></g>{dots}'
+            f'<g transform="translate(144 88) scale(.6)"><g class="bob">{face}</g></g>{dots}{wordmark(1052, 130, .62)}'
             f'<text x="300" y="100" font-size="54" font-weight="800" fill="{TEXT}" letter-spacing="-1">{title}</text>'
             f'<rect x="302" y="118" width="72" height="7" rx="3.5" fill="{accent}"/>'
             f'<text x="300" y="160" font-size="26" fill="{DIM}">{line}</text></svg>')
