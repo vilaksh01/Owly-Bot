@@ -61,6 +61,6 @@ Build label (Official release or Community build) under Settings > About. Settin
 a tenth of the time (they each took a second, because the size of the program was read back from flash every time), and any
 page that takes over 80 ms to build now says so over USB. The repository gained design files
 written from the firmware's own colours and grid, design guidelines, a feature list, a roadmap, a testing guide,
-a troubleshooting page, automation notes, contributor and showcase pages, an engineering handbook with eight decision
+a troubleshooting page, automation notes, a community page, a hardware page, a page on the owl's 23 moods, notes on how we work on the code with eight decision
 records, governance and support pages, a check that every source file carries its licence and copyright line, a check
 of the web page's script and of every link between the pages, and a Makefile.
