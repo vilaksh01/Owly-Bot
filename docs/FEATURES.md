@@ -1,4 +1,4 @@
-# Everything Owly does
+<h1 align="center"><img src="../docs/images/brand/pages/docs-features.svg" alt="Everything Owly does" width="100%"></h1>
 
 Status, as honestly as we can say it:
 
@@ -90,3 +90,7 @@ German, Portuguese, Filipino, Indonesian, Chinese, Japanese, Korean), a large-ke
 No accounts and no servers of ours. The microphone is off until you ask and keeps only a level. The
 web page needs a PIN. The bridge only runs actions you wrote. See [Privacy](USER_GUIDE.md#privacy) and
 [RELIABILITY.md](RELIABILITY.md) for how it stays up and what is unproven.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

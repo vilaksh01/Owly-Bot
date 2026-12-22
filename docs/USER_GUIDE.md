@@ -1,4 +1,4 @@
-# Owly user guide
+<h1 align="center"><img src="../docs/images/brand/pages/docs-user-guide.svg" alt="Owly user guide" width="100%"></h1>
 
 This guide covers everything Owly can do, roughly in the order you will need it. If you are new,
 read the [README](../README.md) first.
@@ -317,7 +317,7 @@ Owly by itself each time, and `owly.py doctor` says what is missing and how to f
 When your phone rings, including calls from apps such as WhatsApp, Owly shows **Decline** and
 **Accept** buttons, or **End call** during a call. The sound stays on the phone. Accessories like
 this one are not allowed to mute a call, switch to the speaker or reply to messages. Calls and
-notifications currently work with iPhones only.
+notifications arrive from an iPhone today. Android is planned.
 
 In the inbox, swipe a message sideways to remove it.
 
@@ -602,3 +602,7 @@ you turn on "Hide previews" in Settings, it shows only who sent a message until 
 cannot reply to messages from Owly, because phones do not allow it over this kind of connection.
 Owly's microphone is used only to record voice notes that you start, and, if you turn on **Follow the
 beat**, to find the beat of music while it plays. That keeps no sound.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

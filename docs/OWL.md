@@ -1,4 +1,4 @@
-# The owl
+<h1 align="center"><img src="../docs/images/brand/pages/docs-owl.svg" alt="The owl" width="100%"></h1>
 
 The owl on Owly's screens has 23 moods. It picks one from what is happening: your agents, your music, the battery, the time of
 day, how it is held, and how long it has been since you touched it. When nothing else is going on, it takes turns through the
@@ -57,3 +57,7 @@ With Owly on USB, `owl 0` to `owl 22` shows each one for thirty seconds. The pic
 Name it in `core/owl_mind.h`, give it a time in `owlMoodMs`, decide what brings it out in `owlNext` or `owlMoved`, and draw
 its eyes in `ui/owl_face.cpp`. The rules are plain C++ with no hardware, so a test in `firmware/test/host_tests.cpp` can check
 them on your computer. [EXTENDING.md](EXTENDING.md) lists the rest of what you can change.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

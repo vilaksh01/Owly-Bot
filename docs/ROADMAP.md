@@ -1,4 +1,4 @@
-# Roadmap
+<h1 align="center"><img src="../docs/images/brand/pages/docs-roadmap.svg" alt="Roadmap" width="100%"></h1>
 
 What we would like to build, roughly in the order we would build it. Nothing here is promised and nobody
 owns it. If you want one of these, open an issue and say so. A half-finished draft pull request is welcome too: it
@@ -19,6 +19,7 @@ phones and computers: [TESTING.md](TESTING.md).
 | A GPS unit on the Grove port | A live place without a phone | A small driver in `hal/` and an NMEA reader in `core/`, which can be tested on a computer |
 | A list of community apps | Finding and adding apps without hunting for links | `community/index.json` in this repository, and `owly.py market` to list and install from it, with the same "read it first" prompt as `owly.py add` |
 | Plugins for the bridge | Notify yourself when a build fails, show a number from your server, answer your own buttons | A folder of small Python files the bridge loads, with `on_agent`, `on_connect` and `every(seconds)` |
+| Accessories from Lua | Today a wired motor or sensor needs a firmware build | `owly.pin`, `owly.i2c` and `owly.servo`, limited to the Grove port so an app cannot upset the board, with the same calls in the simulator |
 | Blocks for children | A way in before Lua | Blockly in the web page, writing the same Lua |
 | Smaller builds | A build with fewer apps, for a kiosk or a classroom | Feature flags in `platformio.ini` |
 | A simulator | Trying Owly without a Core2 | See below |
@@ -36,6 +37,11 @@ phones and computers: [TESTING.md](TESTING.md).
    messages in [PROTOCOL.md](PROTOCOL.md).
 4. Compile the same code with Emscripten, so it runs in a browser.
 5. Point the `*_e2e.py` tests at it, so they run in CI without hardware.
+
+The aim is the real firmware in a browser, on a laptop or a phone, not a lookalike: a 3D Core2 to turn around, with its
+screen to touch, its three circles and side button, side lights that glow, sound, and sliders or the phone's own sensors for
+tilt, shake and battery. The same stand-ins are where a virtual body would go: legs, hands and motors you can watch move and
+program in Lua before any are soldered to a real Owly.
 
 The firmware cannot build without the board libraries yet, because `ui/` and `apps/` still reach into `hal/` and
 `net/`. [ARCHITECTURE.md](ARCHITECTURE.md) lists where. Each of those is a small change on its own, and a good way to start.
@@ -72,3 +78,7 @@ The firmware cannot build without the board libraries yet, because `ui/` and `ap
 
 Open an issue with the "Idea" template and say who it is for. If people want it and it fits the
 [design rules](DESIGN.md), it goes here and anyone can build it.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

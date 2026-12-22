@@ -1,4 +1,4 @@
-# Security
+<h1 align="center"><img src="docs/images/brand/pages/security.svg" alt="Security" width="100%"></h1>
 
 If you find a security problem, please report it privately using **Security > Report a
 vulnerability** on the project's GitHub page. Please do not open a public issue. Tell us what you
@@ -14,3 +14,7 @@ This is what Owly protects today, and where it falls short:
 - A paired computer running the bridge can send apps to Owly and run them, and so can any program on
   that computer.
 - Messages and notes are stored on the memory card without encryption.
+
+<!-- owly:footer -->
+<p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="README.md">Owly</a> &nbsp;·&nbsp; <a href="docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contribute</a></p>

@@ -1,8 +1,10 @@
-# Changes
+<h1 align="center"><img src="docs/images/brand/pages/changelog.svg" alt="Changes" width="100%"></h1>
 
 ## 1.1.0
 
-The first public version. It includes phone notifications (iPhone only for now), media controls, coding agent status and
+The README and the other pages have new animated art, and each says what works today.
+
+The first public version. It includes phone notifications (from an iPhone today, Android is planned), media controls, coding agent status and
 approvals, computer shortcuts, alarms and timers, a to-do list and notes that sync with a folder,
 voice notes, files, a calculator and a focus timer. You can write Lua programs and see changes live over Bluetooth or Wi-Fi, try them in a simulator,
 add other people's, stop or remove them, and have one start by itself. You can

@@ -1,4 +1,4 @@
-# Community
+<h1 align="center"><img src="../docs/images/brand/pages/docs-community.svg" alt="Community" width="100%"></h1>
 
 Owly is for anyone who likes making things. It does not matter whether you wrote your first line of code today or
 have been programming for years.
@@ -44,3 +44,7 @@ and leave other people's private details out.
 No question is too simple. To work on Owly itself, read [CONTRIBUTING.md](../CONTRIBUTING.md) and
 [Building on Owly](EXTENDING.md). The [roadmap](ROADMAP.md) lists things we would like to see built. Everyone follows the
 [code of conduct](../CODE_OF_CONDUCT.md).
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

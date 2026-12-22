@@ -1,4 +1,4 @@
-# Owly message protocol
+<h1 align="center"><img src="../docs/images/brand/pages/docs-protocol.svg" alt="Owly message protocol" width="100%"></h1>
 | `{"cmd":"halt","sid":"1"}` | Stop that session at its next step |
 | `{"cmd":"steer","sid":"1","text":"Run the tests"}` | Hand that session a message |
 
@@ -92,3 +92,7 @@ Icons: `ok stop mode play paste new copy undo save image list edit lock eye home
 
 **Treat the device as a remote control, not as an authority.** A computer should only ever run
 actions it defined itself; the device sends a number, never a command.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

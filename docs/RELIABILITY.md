@@ -1,4 +1,4 @@
-# Reliability
+<h1 align="center"><img src="../docs/images/brand/pages/docs-reliability.svg" alt="Reliability" width="100%"></h1>
 
 What keeps Owly from freezing, and the numbers behind it. `tasks` over USB prints the table below
 for the running device; the figures here were read on a Core2 with Bluetooth on, then with the
@@ -71,3 +71,7 @@ and Files each took about a second, and the side lights stopped while they did: 
 whole program back from flash to check it. The size is now read once for each build, kept in the device's settings,
 and asked for at start-up. The SD card's folders are counted a few entries at a time from the main loop, and a screen
 only ever reads the last complete count.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

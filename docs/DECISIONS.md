@@ -1,4 +1,4 @@
-# Decisions
+<h1 align="center"><img src="../docs/images/brand/pages/docs-decisions.svg" alt="Decisions" width="100%"></h1>
 
 The choices that shaped Owly, with the reason for each and what it costs. If you want to change one, read it first, then open an
 issue or a draft pull request saying what you would trade. A decision can be replaced: add a new section that says so, and mark the
@@ -91,3 +91,7 @@ fitted to the space, not translated.
 
 Ten languages work everywhere and a missing word is caught. The cost is that a new string means nine translations, and a name typed
 in a script the fonts do not have shows as a box on the screen, though the QR code still carries it.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

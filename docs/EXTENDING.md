@@ -1,4 +1,4 @@
-# Building on Owly
+<h1 align="center"><img src="../docs/images/brand/pages/docs-extending.svg" alt="Building on Owly" width="100%"></h1>
 
 There are four ways to add to Owly. The first needs no tools, and the last adds new hardware.
 
@@ -51,9 +51,33 @@ You need to build the firmware once ([README](../README.md#install)).
 Events from phones and computers arrive in `st` (`core/state.h`); set `live` (the last field) to
 have the screen redrawn when they change.
 
+## Accessories and peripherals
+
+Owly can be the screen and the face of something you build: a lamp, a door bell, a pan and tilt head, legs, a robot.
+
+| Way | How it works | State |
+|---|---|---|
+| Over Wi-Fi | Your accessory has its own small web server (another ESP32 will do). A Lua app talks to it with `owly.get` and `owly.post` | Works today |
+| Through your computer | A Lua app calls `owly.action("name")`, and the bridge runs the command you gave that name, which can drive anything plugged into the computer | Works today |
+| Wired to Owly | A driver in C++ for a chip on the Grove port or the pins, as below | You write it |
+| Wired, from Lua | Pins, I2C and servos straight from a Lua app, so an accessory needs no firmware build | Not built yet ([roadmap](ROADMAP.md)) |
+
+M5Stack makes many plug-in units for the Grove port: sensors, motors, relays and more. Owly has no drivers for them yet,
+and each one is a good first contribution.
+
+For example, a button on Owly that waves an arm on another board:
+
+    if owly.tapped() then owly.get("http://arm.local/wave") end
+
+If you make one, show it in [COMMUNITY.md](COMMUNITY.md), with the wiring and the app.
+
 ## A driver for new hardware
 
 Code that touches a pin or a chip goes in `firmware/src/hal/`, as a small header of plain
 functions (see `hal/power.h`) with no screen or app code in it. Anything that must not block is
 polled from `loop()` in `main.cpp`. Logic that needs no hardware goes in `core/`, with a test in
 `firmware/test/host_tests.cpp`.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

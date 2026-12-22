@@ -192,7 +192,7 @@ def doc_links():
         if rel.startswith(skip) or any(part in rel for part in skip):
             continue
         text = re.sub(r"```.*?```|`[^`\n]*`", "", page.read_text(encoding="utf-8"), flags=re.S)  # code is not a link
-        for target in re.findall(r"\]\(([^)\s]+)", text):
+        for target in re.findall(r"\]\(([^)\s]+)", text) + re.findall(r'(?:src|href)="([^"]+)"', text):
             target = target.split("#")[0]
             if not target or target.startswith(("http://", "https://", "mailto:")):
                 continue

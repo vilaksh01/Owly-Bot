@@ -1,4 +1,4 @@
-# Learn to program with Owly
+<h1 align="center"><img src="../../docs/images/brand/pages/docs-learn-readme.svg" alt="Learn to program with Owly" width="100%"></h1>
 
 These seven short programs take you from your first line of code to a small virtual pet. Each one
 runs on Owly's screen and teaches one new idea. You do not need any experience. They suit
@@ -73,3 +73,7 @@ Each of these is a few lines of Lua. The calls are in the [user guide](../USER_G
 | Today's weather | `owly.online()`, `owly.get()` |
 
 If you make one, add it to `examples/community/` ([COMMUNITY.md](../COMMUNITY.md)).
+
+<!-- owly:footer -->
+<p align="center"><img src="../../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../../README.md">Owly</a> &nbsp;·&nbsp; <a href="../../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../../CONTRIBUTING.md">Contribute</a></p>

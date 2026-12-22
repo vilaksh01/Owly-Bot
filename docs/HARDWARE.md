@@ -1,4 +1,4 @@
-# Hardware
+<h1 align="center"><img src="../docs/images/brand/pages/docs-hardware.svg" alt="Hardware" width="100%"></h1>
 
 Owly runs on an off-the-shelf M5Stack Core2. There is nothing to solder and no board of our own to make. This page says
 what to buy, what each part of the board does for Owly, and what has and has not been tried.
@@ -87,3 +87,7 @@ verifies and retries screenshots). Battery life off the cable has not been measu
 
 The specifications above are from M5Stack's own pages for the
 [Core2 for AWS](https://docs.m5stack.com/en/core/Core2_For_AWS) and the revisions linked in the table.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

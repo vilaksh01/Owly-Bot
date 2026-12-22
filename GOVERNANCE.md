@@ -1,4 +1,4 @@
-# How decisions are made
+<h1 align="center"><img src="docs/images/brand/pages/governance.svg" alt="How decisions are made" width="100%"></h1>
 
 Owly is started by Sumit ([vilaksh01](https://github.com/vilaksh01)) and built in the open. This page says how a change
 gets in and how people take on more of the project, so that nobody has to guess.
@@ -40,3 +40,7 @@ Tagged `vX.Y.Z` on `main`, built from a clean checkout by the release workflow, 
 
 Everyone follows the [code of conduct](CODE_OF_CONDUCT.md). Security problems are reported privately, as
 [SECURITY.md](SECURITY.md) says.
+
+<!-- owly:footer -->
+<p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="README.md">Owly</a> &nbsp;·&nbsp; <a href="docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contribute</a></p>

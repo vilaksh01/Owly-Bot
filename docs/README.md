@@ -1,4 +1,4 @@
-# Documentation
+<h1 align="center"><img src="../docs/images/brand/pages/docs-readme.svg" alt="Documentation" width="100%"></h1>
 
 | Read | When |
 |---|---|
@@ -23,3 +23,7 @@
 | [Release checklist](RELEASE.md) | You are publishing a version, or checking a download |
 | [Working with a coding agent](../AGENTS.md) | You use Claude Code, Copilot, Cursor or Codex on Owly |
 | [Contributing](../CONTRIBUTING.md), [governance](../GOVERNANCE.md), [support](../SUPPORT.md) | You want to help, or to know how decisions are made |
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

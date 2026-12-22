@@ -11,7 +11,8 @@ change you are making in the table below before you start. Most of the rules are
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - `bridge/owly.py` is the computer side. It is one file on purpose, because the device hands it out.
 - `test/` has the bridge tests, and `*_e2e.py` files that press a real device over USB.
-- `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py` and `simulate.py`.
+- `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `simulate.py`, and `brand.py` and
+  `web_shots.py` for the README's art and web pictures.
 - `design/` holds the colours, grid and type, written from the code by `tools/design.py`. Do not edit it by hand.
 - `docs/` has the documentation. The pictures in `docs/images` are captures from a device, made by `firmware/tools/screenshots.py`.
 

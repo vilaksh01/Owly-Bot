@@ -1,4 +1,4 @@
-# How we work on the code
+<h1 align="center"><img src="../docs/images/brand/pages/docs-engineering.svg" alt="How we work on the code" width="100%"></h1>
 
 Owly is meant to sit on a desk for years, and to be changed by many people. These are the rules that make that
 easier. Where a program can check a rule, `tools/check.py` does. The rest is what a reviewer looks for.
@@ -93,3 +93,7 @@ from the device only if it can be read in full there. Keys and tokens are scanne
 
 The change is small and reviewed, it has tests, `make check` passes, every screen it touches has passed `audit`, the user
 guide and the changelog say what a person needs to know, and there is a picture or a number that shows it works.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

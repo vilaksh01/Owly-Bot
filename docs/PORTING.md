@@ -1,4 +1,4 @@
-# Porting Owly to another board
+<h1 align="center"><img src="../docs/images/brand/pages/docs-porting.svg" alt="Porting Owly to another board" width="100%"></h1>
 
 The layout of this guide (contract first, then a bring-up order) follows the idea behind
 [QuotaFrame's porting guide](https://github.com/eMUQI/QuotaFrame/blob/main/docs/PORTING.md).
@@ -70,3 +70,7 @@ control an Owly from your own program.
 
 A port is a new `hal/` and a new pin table, nothing else, so the credit screens come along on their own. Add
 your name beside the others. See [CONTRIBUTING.md](../CONTRIBUTING.md#credit).
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

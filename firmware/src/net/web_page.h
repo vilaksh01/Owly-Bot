@@ -103,7 +103,7 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--
 <div class="tab" id="t-Cards"><section><h2>Cards</h2><p class="lead">QR codes to hold up for someone: a business card, a website, your token use, your owl.</p><div id="cardlist"></div>
 <div class="row" style="margin-top:12px"><select id="newkind" aria-label="Template"></select><button class="go" id="addcard">Add a card</button></div></section></div>
 <div class="tab" id="t-Scripts"><div class="ide">
-<section><div class="row"><h2 class="grow" style="margin:0">Code</h2><button class="quiet" id="newapp" title="New app">+ App</button><button class="quiet" id="new" title="New script">+ Script</button></div><div id="slist"></div></section>
+<section><h2>Code</h2><div class="row"><button class="quiet" id="newapp" title="New app">+ App</button><button class="quiet" id="new" title="New script">+ Script</button></div><div id="slist"></div></section>
 <section><div class="row"><input id="sname" class="grow" placeholder="name.lua"><label id="livebox" hidden><input type="checkbox" id="live" checked> Live</label><label id="bootbox" hidden><input type="checkbox" id="boot"> Run at start</label><button id="save">Save</button><button class="go" id="run">Run</button><button id="stop">Stop</button><button class="quiet" id="del">Delete</button></div>
 <div class="code"><pre id="nums">1</pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
 <div id="log">Output appears here.</div>
@@ -122,7 +122,7 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--
 <section><h2>Wi-Fi to join</h2><div class="row"><input id="ssid" class="grow" placeholder="Network name"><input id="pass" class="grow" type="password" placeholder="Password"><button class="go" id="wifi">Save</button></div><div id="nets"></div></section>
 <section><h2>Update Owly</h2><div class="row"><input type="file" id="fw" accept=".bin" class="grow"><button class="go" id="flash">Send</button></div><div id="bar"><i></i></div>
 <p class="hint">Then tap Install on Owly. Use a network you trust.</p></section></div>
-</main><footer class="hint" style="text-align:center;padding:18px 0">Owly is open source (Apache-2.0) · <a href="https://github.com/vilaksh01/Owly-Bot" target="_blank" rel="noopener">Source and contributors</a></footer></div>
+</main><footer class="hint" style="text-align:center;padding:18px 0">Owly is open source (Apache-2.0) · <a href="https://github.com/vilaksh01/Owly-Bot" target="_blank" rel="noopener" style="color:inherit">Source and contributors</a></footer></div>
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);let pin=localStorage.owlyPin||"",dir="/",open="",dirty=false,timer,watching;

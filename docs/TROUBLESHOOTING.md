@@ -1,4 +1,4 @@
-# When something does not work
+<h1 align="center"><img src="../docs/images/brand/pages/docs-troubleshooting.svg" alt="When something does not work" width="100%"></h1>
 
 Start with `python3 bridge/owly.py doctor`. It checks the bridge, the link to Owly and the agent hooks, and says
 how to fix each thing it finds. Then the list below.
@@ -21,3 +21,7 @@ how to fix each thing it finds. Then the list below.
 | **Everything is odd** | Settings > About > Factory reset starts again as new (the card is left alone unless you say so) |
 
 Still stuck? Open an issue with the **Bug** template and paste what `owly.py doctor` prints.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

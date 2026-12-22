@@ -1,4 +1,4 @@
-# Design guidelines
+<h1 align="center"><img src="../docs/images/brand/pages/docs-design.svg" alt="Design guidelines" width="100%"></h1>
 
 A 320 x 240 screen has no room for decoration, so Owly keeps its look small and strict, and everything is in the same place
 on every screen. This page is the contract. [`design/`](../design) holds the numbers, written from the firmware itself.
@@ -85,3 +85,7 @@ and you can always keep it in your own build.
 ## Credit
 
 Add your name where you made something ([CONTRIBUTING.md](../CONTRIBUTING.md#credit)).
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

@@ -1,4 +1,4 @@
-# Languages
+<h1 align="center"><img src="../docs/images/brand/pages/docs-languages.svg" alt="Languages" width="100%"></h1>
 
 Owly's screens come in English, Spanish, French, German, Portuguese, Filipino, Indonesian,
 Chinese (simplified), Japanese and Korean. Pick one in **Settings, Language**. It applies at once,
@@ -62,3 +62,7 @@ Owly draws emoji as small pictures: 77 of the most used, cut from
 [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Apache-2.0) at 20 pixels, in
 `firmware/assets/emoji.bin`. `tools/make_emoji.py` builds that file. Every font ends its chain with
 them, so a message with an emoji shows it, and the keypad has an emoji page.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

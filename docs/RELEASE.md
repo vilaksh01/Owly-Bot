@@ -1,4 +1,4 @@
-# Before Owly is sold or published
+<h1 align="center"><img src="../docs/images/brand/pages/docs-release.svg" alt="Before Owly is sold or published" width="100%"></h1>
 
 ## Must do
 
@@ -60,3 +60,7 @@ looks against the layout audit, the Expenses flow, and a random-tap run.
 - A real incoming and outgoing call
 - The power button, and battery percentage off the cable
 - One unexplained freeze was seen during development; `/owly/crashes.txt` records any repeat
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

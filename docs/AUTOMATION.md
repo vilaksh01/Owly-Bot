@@ -1,4 +1,4 @@
-# Automation
+<h1 align="center"><img src="../docs/images/brand/pages/docs-automation.svg" alt="Automation" width="100%"></h1>
 
 Ways to make something happen on Owly, and to make Owly make something happen. Nothing here needs an account.
 Where we have not tried a path on a particular phone or system, it says so.
@@ -62,3 +62,7 @@ draw with `owly.text` and `owly.box`, and ring with `owly.tone` when something i
 
 Plugins for the bridge (a folder of Python files with hooks such as `on_agent` and `every(seconds)`), a
 community app index, and block programming are on the [roadmap](ROADMAP.md).
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

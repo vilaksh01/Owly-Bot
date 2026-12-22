@@ -1,4 +1,4 @@
-# How the firmware is laid out
+<h1 align="center"><img src="../docs/images/brand/pages/docs-architecture.svg" alt="How the firmware is laid out" width="100%"></h1>
 
 The code in `firmware/src` is arranged in layers, listed here from the bottom up. Include paths
 start at `src`, for example `#include "core/state.h"`.
@@ -51,3 +51,7 @@ and that list may only get shorter.
 ## Tests
 
 `test/run.sh` tests the parts that do not need the hardware, on your computer.
+
+<!-- owly:footer -->
+<p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

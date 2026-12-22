@@ -1,4 +1,4 @@
-# Helping with Owly
+<h1 align="center"><img src="docs/images/brand/pages/contributing.svg" alt="Helping with Owly" width="100%"></h1>
 
 You are welcome here, whether this is your first pull request or your five-hundredth. You do not need the hardware for
 most of it. Change things, break them, make something odd. You are credited for what you make (see [Credit](#credit)).
@@ -111,3 +111,7 @@ from mixing the two up, and a line saying "based on Owly" is kind.
 
 Be kind. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) says the rest. Security problems go to [SECURITY.md](SECURITY.md), not to a
 public issue.
+
+<!-- owly:footer -->
+<p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
+<p align="center"><a href="README.md">Owly</a> &nbsp;·&nbsp; <a href="docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contribute</a></p>
