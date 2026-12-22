@@ -1,5 +1,8 @@
 name: build
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:   # a branch in this repository is built once, by its pull request
 jobs:
   check:
     runs-on: ubuntu-latest

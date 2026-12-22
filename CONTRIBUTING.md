@@ -32,6 +32,27 @@ committed. GitHub runs the same command on every pull request.
 - The tests ending in `_e2e.py` press buttons on a real device over USB. Stop the bridge first and do
   not touch the screen while they run.
 
+## How a change gets in
+
+`main` is always something that could be released, and nobody pushes to it directly, maintainers
+included. Every change arrives as a pull request:
+
+1. Fork the repository (a maintainer branches in it) and start from the latest `main`.
+2. Name the branch for the change: `fix/bridge-windows-path`, `feature/weather-hours`,
+   `docs/install-android`.
+3. Commit in small steps. The first line says what changed, in about 70 characters
+   ("Fix the shuffle key on Android"); the lines after it say why.
+4. Run `python3 tools/check.py`, then open a pull request against `main`. The template asks what you
+   tried it on.
+5. CI runs the same checks on macOS, Windows and Linux. A red check comes first: if it is not clear
+   why, ask in the pull request.
+6. A maintainer reviews. Answer comments by pushing more commits to the same branch.
+7. When it is approved and green, it is squash-merged so `main` keeps one commit per change, and the
+   branch is deleted. A change that is several steps worth keeping is merged as they are.
+
+A change that users will notice also adds a line to [CHANGELOG.md](CHANGELOG.md) in the same pull
+request. The version number is changed only by a maintainer, when releasing.
+
 ## Where things are
 
 | You want to | Look in |

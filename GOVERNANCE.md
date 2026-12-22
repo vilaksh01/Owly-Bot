@@ -19,9 +19,21 @@ A maintainer reviews and merges. Anyone who has made several good changes, revie
 doing it is invited to become one; ask in an issue if you would like to. The people are listed in
 [CONTRIBUTORS.md](CONTRIBUTORS.md), and what each did is the record of who is trusted with what.
 
+## Branches
+
+- `main` is always releasable. Nobody pushes to it directly; changes arrive as pull requests that are
+  reviewed, up to date with `main`, and pass the `check` and `bridge` jobs in CI.
+- Work happens on short branches named for the change (`fix/`, `feature/`, `docs/`), taken from `main` and
+  deleted after the merge. Pull requests are squash-merged unless each of their commits is worth keeping.
+- A fix to an older release goes in a `release/X.Y` branch, started from that release's tag, and is
+  also made on `main`.
+- The settings that hold this in place are on the repository's Settings page: branch protection on
+  `main` (pull request, passing checks, no force-pushes), squash merging, and deleting branches after
+  they are merged.
+
 ## Releases
 
-Tagged from a clean checkout by the release workflow, with checksums and a build attestation
+Tagged `vX.Y.Z` on `main`, built from a clean checkout by the release workflow, with checksums and a build attestation
 ([docs/ATTRIBUTION.md](docs/ATTRIBUTION.md)), and a changelog entry for everything a person would notice.
 
 ## Conduct and security
