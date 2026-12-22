@@ -18,6 +18,15 @@
       writes (large web uploads fail, small files work), so the update-from-card path has only
       been tried with web uploads of up to 70 KB.
 
+## Refreshing a release
+
+If the files on a release are out of date and the version number has not changed, move the tag to the newer commit and push
+it again. The release workflow builds from that commit and replaces the files and the text of the existing release:
+
+    git tag -f -a v1.1.0 -m "Owly 1.1.0" && git push -f origin v1.1.0
+
+Only do this before people depend on the files. After that, change the version.
+
 ## Check a download
 
 Settings > About > Build says **Official release** for a build made by this repository's own release workflow, and

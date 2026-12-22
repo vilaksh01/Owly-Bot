@@ -1,5 +1,6 @@
 # Push a tag such as v1.2.0 and the full image (new units), firmware.bin (updates) and the computer installers
-# with their checksum are attached to a release.
+# with their checksum are attached to a release. Push the same tag again, moved to a newer commit, and the files and
+# text of that release are replaced, which is how a version is refreshed before its number changes.
 name: release
 on:
   push:
@@ -36,10 +37,23 @@ jobs:
             firmware/.pio/build/core2/owly-core2-full.bin
             firmware/.pio/build/core2/firmware.bin
             release-files/owly.py
-      - run: >
-          gh release create "$GITHUB_REF_NAME" --generate-notes
-          firmware/.pio/build/core2/owly-core2-full.bin firmware/.pio/build/core2/firmware.bin
-          release-files/owly.py release-files/owly.py.sha256 release-files/images.sha256 release-files/install-owly.sh release-files/install-owly.cmd
-          LICENSE NOTICE THIRD_PARTY_NOTICES.md
+      - name: Publish the release, or refresh it when the tag was moved
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # The changelog's section for this version is the text of the release.
+          awk -v v="$version" '$0 == "## " v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Owly $version" > notes.md
+          files=(
+            firmware/.pio/build/core2/owly-core2-full.bin firmware/.pio/build/core2/firmware.bin
+            release-files/owly.py release-files/owly.py.sha256 release-files/images.sha256
+            release-files/install-owly.sh release-files/install-owly.cmd
+            LICENSE NOTICE THIRD_PARTY_NOTICES.md
+          )
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" --notes-file notes.md "${files[@]}"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
