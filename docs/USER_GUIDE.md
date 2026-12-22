@@ -27,7 +27,7 @@ read the [README](../README.md) first.
 The owl is a small pet that lives on the device. You will see it on the home screen and in the
 Night owl screensaver, and it reacts to what is going on around it.
 
-![The owl's moods](images/owl.png)
+![Every face the owl makes](images/owl-faces.png)
 
 | When | The owl |
 |---|---|
