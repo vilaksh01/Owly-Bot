@@ -1,0 +1,64 @@
+# Automation
+
+Ways to make something happen on Owly, and to make Owly make something happen. Nothing here needs an account.
+Where we have not tried a path on a particular phone or system, it says so.
+
+## Tell Owly something
+
+| From | How |
+|---|---|
+| A shell script, cron, a build | `owly.py notify --app CI --title "Build" --body "passed"` puts a message in the inbox (the bridge must be running) |
+| Any command line tool | `owly.py send --agent mytool --state waiting --msg "needs you"` shows it on Agents; `owly.py wrap --agent aider -- aider` does it for you |
+| Anything on the same network | The web API with the PIN: `curl -H "X-Pin: 123456" -d "title=Build&body=passed" http://owly-60a0.local/api/message`. The page, a script, Home Assistant and a phone's automation app all use these calls ([PROTOCOL.md](PROTOCOL.md#web-page-calls)) |
+| Your own program, over Bluetooth | The [message protocol](PROTOCOL.md): one JSON object per line on a Bluetooth UART service |
+| A coding agent | Hooks ([the user guide](USER_GUIDE.md#agents)); `owly.py install claude` adds them and `owly.py doctor` checks them |
+
+On a phone, an automation app can make the same web calls when Owly's Wi-Fi is on and the phone can reach it
+(iOS Shortcuts "Get contents of URL", Android's HTTP Shortcuts or Tasker). This should work; we have not
+tried it on every phone yet.
+
+## Make something happen on your computer
+
+A tile on Owly, or a call from a Lua app, can press keys, open an app or run a command, only ones that **you**
+wrote in `~/.owly/actions.json`. Owly sends a number, never a command, so a stranger's Bluetooth cannot run
+anything.
+
+    { "label": "Deploy", "icon": "play", "run": ["sh", "-c", "cd ~/site && ./deploy.sh"] }
+    { "label": "New chat", "icon": "new", "when": [
+        { "app": "Code|Cursor", "keys": "mod+shift+esc" },
+        { "app": "Terminal|iTerm", "type": "/clear" } ] }
+
+The first run writes a starter file. `when` lets one key mean different things in an editor and a terminal.
+
+## Make something happen from Owly, over Wi-Fi
+
+A Lua app is a button, a screen and a web call:
+
+```lua
+-- by: you
+-- icon: bell
+while true do
+  owly.cls(0x000000)
+  owly.text(160, 100, "Tap to ring", 0xFFFFFF, 2, true)
+  owly.flip()
+  if owly.tapped() and owly.online() then
+    owly.post("http://homeassistant.local:8123/api/webhook/doorbell", "{}")
+    owly.tone(880, 120)
+  end
+end
+```
+
+`owly.get` and `owly.post` reach your home server or any webhook (HTTPS certificates are not checked, so keep
+secrets out of them). `owly.action("name")`, `owly.media("play")` and `owly.clipboard(text)` go over Bluetooth to
+the bridge on your computer.
+
+## Check on things, and draw them
+
+A script that polls a page and shows the result is a remote monitor in a dozen lines: fetch with `owly.get`,
+draw with `owly.text` and `owly.box`, and ring with `owly.tone` when something is wrong. Keep it as an app in
+`/owly/apps` and it appears with the others. The [seven sketches](learn/README.md) build up to it.
+
+## Not built yet
+
+Plugins for the bridge (a folder of Python files with hooks such as `on_agent` and `every(seconds)`), a
+community app index, and block programming are on the [roadmap](ROADMAP.md).

@@ -63,3 +63,8 @@ tried on one.
 
 You can also use the [protocol](PROTOCOL.md) to connect your own device to the Owly bridge, or to
 control an Owly from your own program.
+
+## Credit
+
+A port is a new `hal/` and a new pin table, nothing else, so the credit screens come along on their own. Add
+your name beside the others. See [ATTRIBUTION.md](ATTRIBUTION.md).

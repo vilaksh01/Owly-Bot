@@ -1,0 +1,92 @@
+# Everything Owly does
+
+Status, as honestly as we can say it:
+
+- **Works**: built, and the author has used it on a Core2 with an iPhone and a Mac.
+- **Try it**: built and checked on a computer or the device alone, but not yet tried on the phone or
+  computer named. Please try it and [tell us](TESTING.md).
+- **Planned**: not built. See the [roadmap](ROADMAP.md).
+
+## Coding agents
+
+| | Status |
+|---|---|
+| See what Claude Code is doing: running, waiting for you, finished, stopped; the project, the model, the context, the last thing it said | Works |
+| Approve or deny from the device, with the full request shown; a long or unreadable request is left to the computer | Works |
+| Stop a run, send it a message, answer its multiple-choice questions | Works |
+| Helpers, compaction, errors and an interrupt with Esc are noticed | Works |
+| Limits and token use in the last 5 hours and 7 days, for several accounts | Works |
+| Codex, Aider and any command line tool: `owly.py send`, `owly.py wrap` | Try it |
+| What changed in the project, the steps it took, the last commits | Works |
+| A deck of keys for the editor in front: Accept, New chat, Terminal and your own | Works on Mac; Try it on Windows and Linux |
+
+## Phone and computer
+
+| | Status |
+|---|---|
+| iPhone notifications and calls, answer or decline, clear | Works |
+| Music on the iPhone: title, artist, time, play, skip, volume, shuffle and repeat where the app allows | Works |
+| Android, Windows, Linux and Mac as a media remote (play, skip, volume, mute) | Try it on Android, Windows, Linux |
+| The bridge for Mac, Windows and Linux: titles, seek, lock, clipboard, shortcuts, presence | Works on Mac; Try it elsewhere |
+| Up to four devices connected at once; keys and media follow the computer you are using | Works |
+| Windows offers to connect (Swift Pair) while **Pair a device** is open | Try it |
+| Phone keys: Home, Back, Browser, Mail, Calculator as media-keyboard keys | Try it |
+
+## Music and the owl
+
+| | Status |
+|---|---|
+| The player: play, pause, skip, volume, a bar to seek, shuffle, repeat | Works |
+| Side lights that follow the song's colour; **Follow the beat** with the microphone (off until you turn it on, nothing recorded) | Works; real music Try it |
+| The owl: moods that follow what is happening, a bedtime, learning when you come back | Works |
+| Feed it, dress it, level up, meet other Owlys nearby | Works |
+
+## Everyday
+
+Alarms and timers, a to-do list with reminders, notes in Markdown (kept in step with a folder or
+Obsidian), voice notes, expenses (also a CSV for your spreadsheet), a calculator, a focus timer, a
+clock, **Weather** and a map (set your place once), **Cards** (below), Files for the card and the
+inside, screenshots, Storage like a phone's. All **Works**; the weather needs a place and the
+internet through the bridge or the web page.
+
+## Cards
+
+QR codes to hold up for someone: a business card (a standard vCard), a website, an email address, a note, your
+**token use** (real numbers from your agents), your **owl** and your **top tracks** (counted while music really
+plays, kept only on Owly, off in Settings). Up to eight. **Quick card** makes one in seconds. Over forty templates by
+occasion (work, events, personal, kids), a search, and every part editable on Owly or on the web page: layout, design,
+text size, nine colours in two tones, decor, name order. The code is always dark on light and as big as the screen
+allows, so it scans, and numbers and addresses are never broken in the middle. **Works.**
+
+## Make things
+
+| | Status |
+|---|---|
+| Lua programs and full-screen apps, live from your browser, your editor, or Owly | Works |
+| A simulator for your computer | Works for apps; a whole-device one is Planned |
+| Add other people's apps after reading them | Works |
+| A program that starts with Owly | Works |
+| Trigger things on your computer or over Wi-Fi (`owly.action`, `owly.get`, `owly.post`) | Works |
+
+## Play mode
+
+Owly restarts as a separate Bluetooth device, "Owly Play", which is a game pad, a keyboard, a swipe
+maker or a **mouse** (lean to move, a key to click, the other to right-click, a finger on the screen
+to scroll). Its pairings are kept apart from your usual ones. **Try it** on every host: it is built
+and its maths is tested, but it needs trying with a game, a phone and a computer.
+
+## Connect
+
+Bluetooth, a Wi-Fi hotspot or your network, a web page with a PIN (files, scripts, cards, place,
+settings, updates), an open [message protocol](PROTOCOL.md), USB. No account and no cloud.
+
+## Look and language
+
+Eleven themes including e-paper, wallpapers, screensavers, ten languages (English, Spanish, French,
+German, Portuguese, Filipino, Indonesian, Chinese, Japanese, Korean), a large-key keyboard and emoji.
+
+## Trust
+
+No accounts and no servers of ours. The microphone is off until you ask and keeps only a level. The
+web page needs a PIN. The bridge only runs actions you wrote. See [Privacy](USER_GUIDE.md#privacy) and
+[RELIABILITY.md](RELIABILITY.md) for how it stays up and what is unproven.

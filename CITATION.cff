@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use Owly in your work, please cite it like this."
+title: "Owly: a pocket companion for people who build"
+type: software
+authors:
+  - given-names: "Sumit"
+    alias: "vilaksh01"
+    website: "https://github.com/vilaksh01"
+repository-code: "https://github.com/vilaksh01/Owly-Bot"
+license: Apache-2.0
+version: "1.1.0"

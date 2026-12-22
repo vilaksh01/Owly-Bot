@@ -5,15 +5,25 @@ start at `src`, for example `#include "core/state.h"`.
 
 | Folder | Holds | May use |
 | --- | --- | --- |
-| `core/` | State, settings, storage (`storeRead`, `storeWrite`), lists, notes, text rules, calculator: no screen, no radio | `core` |
-| `hal/` | The board: power, speaker, lights, vibration, microphone, updates | `core` |
+| `core/` | State, settings, storage (`storeRead`, `storeWrite`), lists, notes, text rules, calculator, translations, the owl's mind, the weather and place, cards, tilt-to-pointer maths, beat detection, PNG writing: no screen, no radio. Whatever needs no hardware lives here so `firmware/test/run.sh` can test it on a computer | `core` |
+| `hal/` | The board: power, speaker, lights, vibration, microphone (and the beat listener), storage volumes, updates. **A port changes this folder and a pin table** ([PORTING.md](PORTING.md)) | `core` |
 | `net/` | Bluetooth, Wi-Fi, the web page | `core`, `hal` |
-| `services/` | Message handling, alarms and reminders, folder sync, apps sent from a computer: turns events into changes | `core`, `hal`, `net`, `ui`, `script` |
+| `services/` | Message handling, alarms and reminders, folder sync, apps sent from a computer, screenshots, Play mode: turns events into changes | `core`, `hal`, `net`, `ui`, `script` |
 | `ui/` | Screens' shared parts: widgets, fonts, header, popups, finger paging, screensaver, wallpaper | `core`, `hal`, `net`, `services` |
 | `apps/` | One file per app, named after it | everything above |
 | `script/` | Lua and what scripts may reach | `core`, `hal`, `net` |
 
 `main.cpp` only starts things and runs the loop (plus the USB test console).
+
+## Adding a feature, in order
+
+1. The rules and the words that need no hardware go in `core/`, with a test in `firmware/test/host_tests.cpp`
+   (see `core/cards.cpp` and its tests for an example).
+2. Anything that touches a pin or a chip goes in `hal/`, as plain functions.
+3. The screen goes in `apps/` (an app) or `ui/` (a shared part), using `pal` and the grid in `ui/ui_kit.h`
+   ([DESIGN.md](DESIGN.md)).
+4. New words go through `core/lang.cpp` with their nine translations ([LANGUAGES.md](LANGUAGES.md)).
+5. `make check` before you open the pull request.
 
 ## Adding an app
 

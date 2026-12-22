@@ -21,8 +21,10 @@ Owly's own code is Apache-2.0. These keep their own licences.
 |---|---|
 | Montserrat (`firmware/src/ui/fonts`, and LVGL's) | SIL OFL 1.1, text in `firmware/src/ui/fonts/OFL.txt` |
 | Source Han Sans (LVGL's Chinese font) | SIL OFL 1.1 |
+| Noto Sans CJK (the Chinese, Japanese and Korean letters in `firmware/src/ui/fonts`, cut down by `tools/make_fonts.py`) | SIL OFL 1.1, text in `firmware/src/ui/fonts/OFL-Noto-CJK.txt` |
 | DejaVu (Arabic, Persian and Hebrew; screensaver text) | DejaVu Fonts licence |
 | Font Awesome Free symbols (LVGL's icons) | SIL OFL 1.1 (font), CC BY 4.0 (icons) |
+| Noto Emoji pictures (`firmware/assets/emoji.bin`, from <https://github.com/googlefonts/noto-emoji>) | Apache-2.0 |
 | UNSCII | Public domain |
 | Wallpaper photographs (NASA) | Public domain in the US; see `firmware/assets/walls/CREDITS.md` |
 

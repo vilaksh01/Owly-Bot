@@ -1,0 +1,72 @@
+# Reliability
+
+What keeps Owly from freezing, and the numbers behind it. `tasks` over USB prints the table below
+for the running device; the figures here were read on a Core2 with Bluetooth on, then with the
+Wi-Fi hotspot on.
+
+## Tasks
+
+| Task | Priority | Core | Stack left (idle / Wi-Fi on) | Notes |
+|---|---|---|---|---|
+| `loopTask` (screen, input, apps) | 1 | 1 | 2.9 KB / 2.5 KB of 8 KB | Fed by the loop watchdog (5 s) |
+| `ble-worker` (long Bluetooth jobs) | 1 | 0 | 4.3 KB of 6 KB | Work is queued by the radio callbacks |
+| `lua` (one script at a time) | 1 | 0 | measured when it ends, see below | Memory cap; yields every 40 ms; can be stopped |
+| `rec` (microphone) | 4 | 0 | not running when idle | Above the app tasks so no samples are lost |
+| `nimble_host` (Bluetooth) | 21 | 0 | 1.4 KB | Owned by the library |
+| `btController`, `wifi` | 23 | 0 | 2.0 KB, 4.9 KB | Owned by the libraries |
+| `tiT`, `sys_evt`, `esp_timer` | 18, 20, 22 | 0 | 1.8, 1.6, 2.5 KB | Owned by the libraries |
+
+The radio stacks sit above everything Owly runs, and the work Owly does for them is queued, so a
+slow screen cannot starve a connection. The one task with a higher priority than the loop that
+Owly starts is the microphone, which only copies samples. A script's end prints
+`script: NAME ended, N bytes of stack never used`; read it over USB after running yours.
+
+## Rules the code follows
+
+- **No interrupt handlers of our own.** Everything hardware-timed goes through the drivers. Nothing
+  here runs in interrupt context, so there is no shared state to protect against one.
+- **Between the two cores**: queues (events, jobs, sound effects), mutexes (the script's frame and
+  log), and atomics (the script's flags, the recorder's ring). Plain `volatile` is not used to
+  publish data. The recorder was moved off it.
+- **Queue sends from callbacks never wait long**: zero ticks, or 50 ms from the Bluetooth host, and a
+  full queue drops the newest item rather than blocking the radio.
+- **A stuck loop restarts the device**, and the next start records which task was stuck in
+  `/owly/crashes.txt`. A new version that does not stay up is rolled back.
+- **Memory**: anything over 16 bytes goes to external RAM, and starting Wi-Fi is refused below
+  52 KB of internal RAM, because the driver crashes instead of failing. Buffers that are only
+  needed now and then (the microphone's, the recorder's, the screenshot's) are made when used and
+  given back. Read on a Core2: 105 KB of internal RAM free at rest, 66 KB with the hotspot on, 92 KB
+  once it is off again. Three laps of sixteen screens, three hotspot cycles and two of the beat
+  listener left it where it began, to within about 150 bytes per hotspot cycle, with no restart.
+- **One microphone**: it shares wires with the speaker. The beat listener lets go before the
+  speaker starts, before a voice note is recorded or played, and waits 2.5 s after any of them.
+- **Input**: the bridge, the web page and the USB commands are parsed with a length limit and range
+  checks. A test sent 149 malformed commands and a 100 KB line over USB without a restart.
+
+## What has not been proven
+
+- There is no worst-case execution time analysis. Timing is measured, not proven: a full screen
+  takes 51 to 60 ms and a page opens in 60 to 165 ms (`bench`).
+- The two library stacks with the least room are `nimble_host` (1.4 KB) and `loopTask` (2.5 KB).
+  Both have held under every flow tried, but the margin is a measured one.
+- Serving a large file over the web page blocks the loop for as long as it takes, with the loop
+  watchdog switched off for that time. The screen does not redraw meanwhile.
+- No MISRA-style static rules are checked. `cppcheck` and the compiler's `-Werror` are.
+
+## Screenshots and the card
+
+The SD card shares a bus with the screen, and a write now and then is refused or comes back short. A screenshot is
+therefore written from a copy in internal RAM after waiting for the display to finish, read back, and checked chunk by
+chunk against its checksums; if anything is wrong it is removed and tried again, up to three times. In testing
+(about a dozen pictures) roughly one in three needed a second try, and none was kept damaged. The reason is still
+not understood, which is why the check exists: Owly says **No screenshot** rather than keep a bad file. A picture
+of a flat screen is a few KB, a busy one up to about 50 KB.
+
+## Page build times
+
+Every page is built in under about 110 ms (measured on a Core2, 17 screens). A page that takes more than 80 ms prints
+`ui: page N took M ms to build` over USB, so a regression shows up the day it is made. The first version of Settings, Storage
+and Files each took about a second, and the side lights stopped while they did: Arduino's `getSketchSize()` reads the
+whole program back from flash to check it. The size is now read once for each build, kept in the device's settings,
+and asked for at start-up. The SD card's folders are counted a few entries at a time from the main loop, and a screen
+only ever reads the last complete count.

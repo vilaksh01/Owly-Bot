@@ -7,10 +7,10 @@ code today or have been programming for years.
 
 1. Save your program in `examples/community/` with a short name, for example `rain.lua`.
 2. At the top, add two comments saying what it does and what we should call you. A nickname is
-   fine.
+   fine. Owly shows the `by:` line under your app in Settings > Apps.
 
        -- Rain that falls the way you tilt the screen.
-       -- By: nightjar
+       -- by: nightjar
 
 3. In your pull request, say whether you have run it on a real Owly.
 4. Open the pull request. Shared programs use the same Apache-2.0 licence as the rest of the
