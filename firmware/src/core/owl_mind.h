@@ -57,6 +57,14 @@ inline bool owlAsleepAt(int hour, int bedChoice, int hoursChoice) {
   return hour >= 0 && hour < 24 && (hour - owlBedHour(bedChoice) + 24) % 24 < owlSleepHours(hoursChoice);
 }
 
+// ---- the heat: when the board is warm enough for the owl to look hot ----
+const float OWL_HOT_AT = 62;  // degrees at the power chip. Warm from charging is about 45
+// Hot above 62 degrees, and until it has cooled to 58. A reading below 0 (the chip cannot say) or of 120 or more is not
+// believed.
+inline bool owlHot(bool was, float degrees) {
+  return degrees >= 0 && degrees < 120 && degrees > (was ? OWL_HOT_AT - 4 : OWL_HOT_AT);
+}
+
 // ---- the body: what the motion sensor says ----
 enum class Moved : uint8_t { No, Lifted, Shaken };
 struct Motion {

@@ -13,7 +13,13 @@ const char* unitTag() {
   return tag;
 }
 
-// Core2 v1.0 and v1.1 have different power chips: writing to the wrong one is not harmless.
+// Core2 v1.1 has a different power chip (AXP2101) at the same I2C address as the others' AXP192, so reading the wrong one
+// gives nonsense, and writing to it is not harmless.
+float chipTemperature() {
+  if (M5.Power.getType() != m5::Power_Class::pmic_axp192) return -1;
+  return M5.Power.Axp192.getInternalTemperature();
+}
+
 void powerOff() {
   if (M5.Power.getType() == m5::Power_Class::pmic_axp2101) M5.Power.Axp2101.powerOff();
   else M5.Power.Axp192.powerOff();

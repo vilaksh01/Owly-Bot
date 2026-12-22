@@ -193,6 +193,15 @@ def doc_links():
     return not broken
 
 
+def lint():
+    """Python that would fail when it runs: syntax errors, undefined names, unused imports and variables (see ruff.toml)."""
+    ruff = shutil.which("ruff")
+    if not ruff:
+        print("skipped: python lint (pip install -r tools/requirements.txt)")
+        return True
+    return run(ruff, "check", "--no-cache", "bridge", "tools", "test", "firmware/tools")
+
+
 def design():
     """design/ is written from the firmware's own colours and grid; it must match them."""
     return run(sys.executable, "tools/design.py", "--check")
@@ -206,7 +215,7 @@ def main():
     quick = "--quick" in sys.argv[1:]
     python = sys.executable
     steps = [("layers", layers), ("no keys or tokens", secrets), ("language fonts", fonts), ("authorship", authorship), ("file headers", headers),
-             ("design files", design), ("links in the docs", doc_links),
+             ("design files", design), ("links in the docs", doc_links), ("python lint", lint),
              ("web page", web_page)]
     if shutil.which("sh") and shutil.which("c++"):
         steps.append(("logic tests", lambda: run("sh", "firmware/test/run.sh")))

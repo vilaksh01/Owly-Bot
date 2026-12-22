@@ -9,6 +9,7 @@
 #include "core/owl_mind.h"
 #include "core/state.h"
 #include "hal/beat.h"
+#include "hal/board.h"
 #include "hal/fx.h"
 #include "core/lang.h"
 #include "core/media.h"
@@ -16,7 +17,6 @@
 #include "hal/power.h"
 #include "ui/ui_kit.h"
 
-static const float HOT_AT = 62;  // degrees at the power chip: warm on charge is about 45
 
 static Motion body;
 static float swing = 0;  // how far a push sideways has moved the eyes, fading back to nothing
@@ -213,8 +213,7 @@ void owlPoll() {
   }
   if (now - warmedAt > 5000) {
     warmedAt = now;
-    float heat = M5.Power.Axp192.getInternalTemperature();
-    hot = heat > (hot ? HOT_AT - 4 : HOT_AT) && heat < 120;
+    hot = owlHot(hot, board::chipTemperature());
   }
   notice(now);
   notePosture(now);

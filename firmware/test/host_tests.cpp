@@ -259,6 +259,9 @@ static void moodsOfTheBody() {
   Mood m = owlNext(mind, a);
   CHECK(m == OWL_CURIOUS || m == OWL_SURPRISED);  // an agent that needs you comes first
   for (int i = 0; i < OWL_MOODS; i++) CHECK(owlMoodMs((Mood)i) >= 600);  // every mood has a length of its own
+  CHECK(!owlHot(false, 45) && !owlHot(false, 62) && owlHot(false, 63));  // warm from charging is not hot
+  CHECK(owlHot(true, 59) && !owlHot(true, 57));                          // once hot, it stays hot until it has cooled
+  CHECK(!owlHot(false, -1) && !owlHot(true, -1) && !owlHot(true, 130));  // no reading, or nonsense, is not believed
   CHECK(owlMoodMs(OWL_FULL) > 0 && owlMoodMs(OWL_LOW) > 0 && owlMoodMs(OWL_CHARGING) > 0);
 }
 

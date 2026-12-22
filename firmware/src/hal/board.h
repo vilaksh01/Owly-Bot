@@ -15,6 +15,9 @@ const int BATTERY_MAH = 500;  // Core2 AWS; the plain Core2 has 390
 // the Bluetooth and hotspot names, so two Owlys in one room are never confused.
 const char* unitTag();
 
+// The power chip's own temperature in degrees Celsius, or -1 when this board's chip cannot say.
+float chipTemperature();
+
 // Cuts the power. Returns if the board stays alive anyway, as it does on the USB cable.
 void powerOff();
 

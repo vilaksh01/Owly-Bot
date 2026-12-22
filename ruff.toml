@@ -1,0 +1,12 @@
+# Python that would fail when it runs: syntax errors, and pyflakes (undefined names, unused imports and variables).
+# `python3 tools/check.py` runs it when ruff is installed (pip install -r tools/requirements.txt).
+line-length = 120
+target-version = "py39"
+
+[lint]
+select = ["E9", "F"]
+
+[lint.per-file-ignores]
+# PlatformIO runs these inside SCons, which supplies Import and env.
+"firmware/tools/fast_bidi.py" = ["F821"]
+"firmware/tools/slim_iram.py" = ["F821"]
