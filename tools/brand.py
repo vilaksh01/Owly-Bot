@@ -14,6 +14,8 @@ import base64
 import re
 from pathlib import Path
 
+import owlhand
+
 ROOT = Path(__file__).resolve().parent.parent
 IMAGES = ROOT / "docs" / "images"
 OUT = IMAGES / "brand"
@@ -21,7 +23,6 @@ OUT = IMAGES / "brand"
 THEMES = [("Signal", "#F0342B"), ("Tangerine", "#FF7A1A"), ("Ocean", "#1E8BFF"), ("Violet", "#8B5CF6"),
           ("Sakura", "#E0457B"), ("Forest", "#4CC38A")]
 PAPER, INK, DIM = "#F5F5F7", "#1D1D1F", "#6E6E73"
-FONT = "ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, -apple-system, sans-serif"
 
 
 # The word as the boot animation writes it: the same points as firmware/src/ui/splash.cpp, one stroke weight.
@@ -34,14 +35,16 @@ LETTERS = (
 )
 
 
-def wordmark(x, y, scale):
-    """"Owly" written by hand, letter after letter, again every few seconds."""
+def wordmark(x, y, scale, still=False):
+    """"Owly" written by hand: already there, then again letter after letter every few seconds."""
     style = "".join(
         f"@keyframes w{i}{{0%,{start / 12 * 100:.2f}%{{stroke-dashoffset:1;opacity:0}}{start / 12 * 100 + .1:.2f}%{{opacity:1}}"
         f"{(start + lasts) / 12 * 100:.2f}%,96%{{stroke-dashoffset:0;opacity:1}}100%{{stroke-dashoffset:0;opacity:0}}}}"
-        f".w{i}{{animation:w{i} 12s ease-in-out infinite}}" for i, (_, start, lasts) in enumerate(LETTERS))
+        f".w{i}{{animation:w{i} 12s ease-in-out -4s infinite}}" for i, (_, start, lasts) in enumerate(LETTERS))
     strokes = "".join(f'<path class="w{i}" d="{d}" pathLength="1" stroke-dasharray="1 1"/>'
                       for i, (d, _, _) in enumerate(LETTERS))
+    if still:
+        style, strokes = "", "".join(f'<path d="{d}"/>' for d, _, _ in LETTERS)
     return (f'<style>{style}</style><g transform="translate({x} {y}) scale({scale}) translate(-62 -76)" fill="none" '
             f'stroke="{INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>')
 
@@ -61,13 +64,33 @@ def hero():
     w, h = 1200, 420
     dots = "".join(f'<circle cx="{640 + i * 34}" cy="376" r="11" fill="{c}"/>' for i, (_, c) in enumerate(THEMES))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
-            f'aria-label="Owly, a desk pet that works with you" font-family="{FONT}">'
+            f'aria-label="Owly, a desk pet that works with you">'
             f'<style>{BOB}</style><rect width="{w}" height="{h}" rx="32" fill="{PAPER}"/>'
             f'{picture("banner", 90, 8, 404)}{wordmark(636, 46, 2.2)}'
             f'<rect x="632" y="248" width="96" height="9" rx="4.5" fill="{THEMES[0][1]}"/>'
-            f'<text x="630" y="300" font-size="31" font-weight="600" fill="{INK}">A desk pet that works with you</text>'
-            f'<text x="630" y="340" font-size="23" fill="{DIM}">Coding agents · Phone · Music · Cards · A pet that reacts</text>'
+            f'{owlhand.write("A desk pet that works with you", 632, 302, min(26, 26 * 530 / owlhand.width("A desk pet that works with you", 26)), INK)}'
+            f'{owlhand.write("Agents, phone, music, cards and a pet", 632, 342, 18, DIM)}'
             f'{dots}</svg>')
+
+
+# The headings of the web page (docs/index.html), each a picture of the words with the words as its description.
+HEADINGS = ("See it, approve it, steer it", "A pet with moods", "Plug your world into it", "Your phone, your music, your cards",
+            "All on board", "Questions", "Build one")
+
+
+def heading(text, cap):
+    wide, high = owlhand.width(text, cap) + cap * 0.4, cap * 1.75
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide:.0f} {high:.0f}" width="{wide:.0f}" height="{high:.0f}">'
+            f'{owlhand.write(text, cap * 0.2, cap * 1.22, cap, INK)}</svg>')
+
+
+def title():
+    """"Owly" alone is always the boot animation's four strokes."""
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 98" width="297" height="147">{wordmark(7, 6, 1, still=True)}</svg>'
+
+
+def slug(text):
+    return re.sub(r"[^a-z]+", "-", text.lower()).strip("-")
 
 
 def divider():
@@ -118,12 +141,12 @@ FOOTER = "<!-- owly:footer -->"
 def header(title, line, colour, mood):
     accent = THEMES[colour][1]
     dots = "".join(f'<circle cx="{1150 - i * 26}" cy="34" r="7" fill="{c}"/>' for i, (_, c) in enumerate(reversed(THEMES)))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" font-family="{FONT}">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" role="img" aria-label="{title}">'
             f'<style>{BOB}</style><rect width="1200" height="200" rx="28" fill="{PAPER}"/>'
             f'{picture(mood, 56, 14, 172)}{dots}{wordmark(1052, 130, .62)}'
-            f'<text x="300" y="100" font-size="54" font-weight="800" fill="{INK}" letter-spacing="-1">{title}</text>'
+            f'{owlhand.write(title, 304, 98, min(46, 46 * 640 / owlhand.width(title, 46)), INK)}'
             f'<rect x="302" y="118" width="72" height="7" rx="3.5" fill="{accent}"/>'
-            f'<text x="300" y="160" font-size="26" fill="{DIM}">{line}</text></svg>')
+            f'{owlhand.write(line, 304, 160, min(21, 21 * 800 / owlhand.width(line, 21)), DIM)}</svg>')
 
 
 def dress(path, line, colour, mood):
@@ -152,6 +175,10 @@ def main():
     (OUT / "pages").mkdir(parents=True, exist_ok=True)
     for path, look in PAGES.items():
         dress(path, *look)
+    (OUT / "words").mkdir(exist_ok=True)
+    (OUT / "words" / "owly.svg").write_text(title() + "\n", encoding="utf-8")
+    for text in HEADINGS:
+        (OUT / "words" / f"{slug(text)}.svg").write_text(heading(text, 24) + "\n", encoding="utf-8")
     for name, svg in (("hero", hero()), ("divider", divider())):
         (OUT / f"{name}.svg").write_text(svg + "\n", encoding="utf-8")
         print(f"wrote docs/images/brand/{name}.svg ({len(svg) // 1024} KB)")

@@ -26,8 +26,9 @@
 <style>
   body{margin:0;background:#f5f5f7;color:#1d1d1f;font:18px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   main{max-width:960px;margin:0 auto;padding:48px 20px 80px}
-  h1{font-size:clamp(36px,7vw,64px);line-height:1.08;margin:0 0 12px;text-align:center}
-  h2{margin:56px 0 12px;font-size:28px}
+  h1{margin:0 0 12px;text-align:center;line-height:0}
+  h2{margin:56px 0 12px;line-height:0}
+  h1 img,h2 img{width:auto;max-width:100%;height:auto;border-radius:0}
   h3{margin:24px 0 4px;font-size:19px}
   ul.cols{columns:2 280px;padding-left:20px}
   .lead{text-align:center;color:#6e6e73;font-size:21px;margin:0 auto 24px;max-width:640px}
@@ -42,30 +43,30 @@
 </head>
 <body>
 <main>
-  <h1>Owly</h1>
-  <p class="lead">A desk pet with an owl's face. It keeps an eye on your coding agent, your phone and your music. Open source, for the M5Stack Core2.</p>
+  <h1><img src="images/brand/words/owly.svg" alt="Owly" width="297" height="147"></h1>
+  <p class="lead">A little owl that lives on your desk. It blinks, naps and dances, and it tells you when something needs you. You can teach it new tricks yourself.</p>
   <img src="images/renders/hero.jpg" alt="Three Owlys: approving a coding agent, the home screen and the pet" width="1800" height="699">
   <p class="go"><a href="https://github.com/vilaksh01/Owly-Bot">Get it on GitHub</a><a href="https://github.com/vilaksh01/Owly-Bot/blob/main/docs/USER_GUIDE.md">User guide</a></p>
 
-  <h2>See it, approve it, steer it</h2>
-  <p>Every Claude Code session on one screen: working, waiting for you, finished or stopped. Approve or deny a request, answer a question, send a message or stop the run. Other command line tools can report too.</p>
+  <h2><img src="images/brand/words/see-it-approve-it-steer-it.svg" alt="See it, approve it, steer it"></h2>
+  <p>Ask Claude Code to fix a bug and go make tea. When it needs a yes or no, Owly hoots. Read the question on the little screen and tap your answer.</p>
   <img src="images/renders/agents.jpg" alt="An agent's steps, a permission request and usage limits" loading="lazy" width="1800" height="699">
 
-  <h2>A pet with moods</h2>
-  <p>It sleeps at bedtime, gets dizzy when shaken, dances to your music and meets other Owlys nearby.</p>
+  <h2><img src="images/brand/words/a-pet-with-moods.svg" alt="A pet with moods"></h2>
+  <p>Shake it and it gets dizzy. Play music and it puts on headphones. Come back after a few days and it tells you it missed you.</p>
   <img src="images/renders/pet.jpg" alt="The owl, another owl nearby and the home screen" loading="lazy" width="1800" height="699">
 
-  <h2>Plug your world into it</h2>
-  <p>Notify it from builds and scripts, call its web API, give it your own shortcut keys, or write a Lua app that restarts on the device as you save. No account and no cloud.</p>
+  <h2><img src="images/brand/words/plug-your-world-into-it.svg" alt="Plug your world into it"></h2>
+  <p>Write a few lines and Owly runs them a second later. Make it show when your program has finished, press keys on your computer, or switch on a lamp. You don't need an account.</p>
   <img src="images/renders/yours.jpg" alt="Apps, settings and Play mode" loading="lazy" width="1800" height="699">
 
-  <h2>Your phone, your music, your cards</h2>
-  <p>Notifications and calls from an iPhone, music controls from a phone or a computer, and cards with a QR code to hold up.</p>
+  <h2><img src="images/brand/words/your-phone-your-music-your-cards.svg" alt="Your phone, your music, your cards"></h2>
+  <p>Skip songs from your desk. See who is calling, if you have an iPhone. And when you meet someone, hold up your card for their camera.</p>
   <img src="images/renders/phone.jpg" alt="Notifications, the home screen and the weather" loading="lazy" width="1800" height="699">
   <p></p>
   <img src="images/renders/cards.jpg" alt="Card templates and a finished card with its QR code" loading="lazy" width="1800" height="699">
 
-  <h2>All on board</h2>
+  <h2><img src="images/brand/words/all-on-board.svg" alt="All on board"></h2>
   <ul class="cols">
     <li>Approve, answer, steer or stop a coding agent</li>
     <li>Usage limits, changed files and commits</li>
@@ -78,7 +79,7 @@
   </ul>
   <p><a href="https://github.com/vilaksh01/Owly-Bot/blob/main/docs/FEATURES.md">Every feature, and what has been tried</a></p>
 
-  <h2>Questions</h2>
+  <h2><img src="images/brand/words/questions.svg" alt="Questions"></h2>
   <h3>What do I need?</h3>
   <p>An M5Stack Core2. The AWS edition also has the side lights. A microSD card is optional.</p>
   <h3>Which coding agents work?</h3>
@@ -88,7 +89,7 @@
   <h3>Can I change it?</h3>
   <p>Yes. It is Apache-2.0. Write a <a href="https://github.com/vilaksh01/Owly-Bot/blob/main/docs/learn/README.md">Lua app</a>, or <a href="https://github.com/vilaksh01/Owly-Bot/blob/main/CONTRIBUTING.md">contribute</a> to the firmware.</p>
 
-  <h2>Build one</h2>
+  <h2><img src="images/brand/words/build-one.svg" alt="Build one"></h2>
   <p>You need an M5Stack Core2, a USB-C cable and <a href="https://platformio.org/install/cli">PlatformIO</a>.</p>
   <pre><code>git clone https://github.com/vilaksh01/Owly-Bot &amp;&amp; cd Owly-Bot/firmware
 pio run -t upload</code></pre>
