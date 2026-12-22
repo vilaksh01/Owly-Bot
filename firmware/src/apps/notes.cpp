@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Notes: short Markdown files. Read them whole, change them a line at a time.
 #include <time.h>
 
@@ -9,6 +10,8 @@
 #include "core/store.h"
 #include "ui/fonts.h"
 #include "ui/ui_kit.h"
+#include "core/lang.h"
+#include "core/settings.h"
 
 namespace {
 
@@ -111,7 +114,7 @@ void notes(lv_obj_t* scr) {
       localtime_r(&t, &local);
       if (local.tm_year > 100) {
         char date[12];
-        strftime(date, sizeof(date), "%d %b", &local);
+        dateText(date, sizeof(date), DATE_SHORT, local.tm_wday, local.tm_mday, local.tm_mon, cfg.lang);
         when = String(date) + "  " + timeOfDay(local.tm_hour, local.tm_min);
       }
     }

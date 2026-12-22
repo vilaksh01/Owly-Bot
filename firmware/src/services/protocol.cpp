@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/protocol.h"
+#include "core/place.h"
 #include "core/settings.h"
 #include "services/sync.h"
 #include "net/net.h"
@@ -11,6 +13,7 @@
 #include "net/ble.h"
 #include "hal/fx.h"
 #include "apps/pet.h"
+#include "services/owl.h"
 #include "core/state.h"
 #include "ui/ui_kit.h"
 #include "core/store.h"
@@ -165,6 +168,9 @@ void protocolLine(uint16_t conn, const String& line) {
     n.app = plain(d["app"] | "", 16);
     n.duration = d["dur"] | 0.0f;
     n.elapsed = d["pos"] | 0.0f;
+    n.repeat = min(2, d["rep"] | 0);
+    n.shuffle = (d["shuf"] | 0) != 0;
+    n.modes = d["rep"].is<int>() || d["shuf"].is<int>();
     n.atMs = n.changedMs = millis();
     bool started = n.playing && !wasPlaying[conn & 7];
     wasPlaying[conn & 7] = n.playing;
@@ -283,12 +289,26 @@ void protocolLine(uint16_t conn, const String& line) {
       commit.ref = plain(row[3] | "", 16);
     }
     st.dirty = true;
+  } else if (cmd == "place") {  // where you are, chosen on a computer
+    String name = plain(String(d["name"] | ""), 23);
+    float lat = d["lat"] | 0.0f, lon = d["lon"] | 0.0f;
+    if (d["off"] | false) weatherForget();
+    else weatherSetPlace(name.c_str(), lat, lon);
+  } else if (cmd == "weather") {  // the readings for it
+    Weather w;
+    w.valid = true;
+    w.tenths = constrain((int)(d["t"] | 0), -900, 700);
+    w.code = constrain((int)(d["code"] | 0), 0, 99);
+    w.day = (d["day"] | 1) != 0;
+    w.high = constrain((int)(d["hi"] | 0), -90, 70), w.low = constrain((int)(d["lo"] | 0), -90, 70);
+    w.rain = constrain((int)(d["rain"] | 0), 0, 100), w.wind = constrain((int)(d["wind"] | 0), 0, 255);
+    if (weatherPlace().set) weatherSet(w);
   } else if (cmd == "presence") {  // seconds since you last touched that computer
     bleActivity(conn, d["idle"] | 0u);
-  } else if (cmd == "did") {  // the answer to "copy" or "open"
+  } else if (cmd == "did") {  // the answer to "copy", "open" or "mode"
     String what = d["what"] | "", problem = plain(d["problem"] | "", 60), host = deviceName(d["host"] | "computer");
     if (problem.length()) {
-      toast(what == "copy" ? "Not copied" : "Not opened", problem, SIGNAL);
+      toast(what == "copy" ? "Not copied" : what == "mode" ? "Not changed" : what == "place" ? "Weather" : "Not opened", problem, SIGNAL);
       alert(Alert::Soft);
     } else {
       toast(what == "copy" ? "Reply copied" : "Project opened", "On " + host, SIGNAL);
@@ -338,6 +358,7 @@ void protocolLine(uint16_t conn, const String& line) {
     data["bat"]["usb"] = M5.Power.isCharging() == m5::Power_Class::is_charging;
     data["sys"]["up"] = millis() / 1000;
     data["sys"]["heap"] = ESP.getFreeHeap();
+    data["pose"] = owlPosture();
     String out;
     serializeJson(r, out);
     bleSend(conn, out);

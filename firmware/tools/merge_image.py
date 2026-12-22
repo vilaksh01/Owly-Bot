@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 # After each build, puts the bootloader, partition table and program into one file,
 # owly-core2-full.bin, which a flashing tool writes at address 0 on a new Core2. It needs no
 # PlatformIO to install. It also clears saved settings and pairings, so it is for new units

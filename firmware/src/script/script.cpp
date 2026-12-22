@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "script/script.h"
 
 #include <HTTPClient.h>
@@ -476,6 +477,7 @@ static void task(void*) {
     say("Not enough memory");
   }
   code = "";
+  Serial.printf("script: %s ended, %u bytes of stack never used\n", name.c_str(), (unsigned)uxTaskGetStackHighWaterMark(nullptr));
   if (background && !gaveWay) startupDone = true;
   running = false;
   vTaskDelete(nullptr);

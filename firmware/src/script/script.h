@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Lua scripts from /owly/scripts, run in their own task on the second core.
 // A script can only reach the device through the `owly` table; anything that touches the
 // screen, the card or Bluetooth is handed to loop() and done there.

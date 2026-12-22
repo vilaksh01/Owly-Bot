@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Turns the battery's live voltage into a percentage that does not jump about.
 //
 // The voltage alone is a poor guide: it sags when the screen, lights or radios draw current and

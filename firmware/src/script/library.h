@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The scripts on the card: reading and changing the files. Call from loop() only.
 #pragma once
 #include <Arduino.h>

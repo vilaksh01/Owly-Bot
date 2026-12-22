@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Clock: alarms, timers, stopwatch, and the way to the focus timer.
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
+// Clock: alarms, timers and a stopwatch. The focus timer is an app of its own.
 #include <time.h>
 
 #include "services/alarms.h"
@@ -9,7 +10,7 @@
 #include "core/state.h"
 #include "ui/ui_kit.h"
 
-enum Tab : uint8_t { ALARMS, TIMERS, STOPWATCH, FOCUS_TAB };
+enum Tab : uint8_t { ALARMS, TIMERS, STOPWATCH };
 static int tab = ALARMS;
 static int editing = -1;   // which alarm, -1 = the list
 static Alarm draft;
@@ -341,7 +342,6 @@ static void stopwatchView(lv_obj_t* scr) {
 // ---------------------------------------------------------------- the screen
 static void onTab(lv_event_t* e) {
   int wanted = (int)(intptr_t)lv_event_get_user_data(e);
-  if (wanted == FOCUS_TAB) return openPage(FOCUS);
   tab = wanted;
   choosing = false;
   rebuildPage();
@@ -355,8 +355,8 @@ static void build(lv_obj_t* scr) {
   if (tab == TIMERS) timerList(scr);
   else if (tab == STOPWATCH) stopwatchView(scr);
   else alarmList(scr);
-  static const char* const names[] = {"Alarm", "Timer", "Watch", "Focus"};
-  bottomTabs(scr, names, 4, tab, onTab);
+  static const char* const names[] = {"Alarm", "Timer", "Watch"};
+  bottomTabs(scr, names, 3, tab, onTab);
 }
 
 static void tick(uint32_t now) {

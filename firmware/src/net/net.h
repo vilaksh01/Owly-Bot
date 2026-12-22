@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Wi-Fi: join a network or make a hotspot, and serve a small control page on it.
 // The page needs the PIN shown on the device. Wi-Fi is off until you turn it on.
 #pragma once

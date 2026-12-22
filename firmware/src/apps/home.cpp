@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Home (a glance, plus three apps you choose) and the app gallery.
 #include <M5Unified.h>
+#include <Preferences.h>
 #include <time.h>
 
 #include "services/alarms.h"
 #include "ui/app_icons.h"
 #include "apps/apps.h"
+#include "core/folders.h"
 #include "core/lists.h"
+#include "core/store.h"
 #include "core/media.h"
 #include "net/ble.h"
 #include "hal/fx.h"
@@ -20,6 +24,7 @@
 #include "ui/ui_kit.h"
 #include "ui/wallpaper.h"
 #include "ui/fonts.h"
+#include "core/lang.h"
 
 struct Launcher {
   Page page;
@@ -37,8 +42,10 @@ static const Launcher LAUNCHERS[] = {
     {WIFI, "Wi-Fi", Icon::Wifi, false},         {CLOCKAPP, "Clock", Icon::Clock, false},
     {TODO, "To-do", Icon::Check, false},        {NOTES, "Notes", Icon::Pencil, false},
     {SPEND, "Expenses", Icon::Wallet, false},
+    {WEATHER, "Weather", Icon::Partly, false},
+    {CARDS, "Cards", Icon::Qr, false},
 };  // the saved Home dock refers to these by position: only add at the end
-static const int CHOICES = 17, ALL_APPS = 8;
+static const int CHOICES = 19, ALL_APPS = 8;
 
 const char* launcherName(int choice) { return LAUNCHERS[choice < CHOICES ? choice : ALL_APPS].name; }
 int launcherCount() { return CHOICES; }
@@ -210,10 +217,10 @@ static void buildHome(lv_obj_t* scr) {
       localtime_r(&now, &t);
       char date[24];
       String alarm = alarmNext();
-      strftime(date, sizeof(date), alarm.length() ? "%a %d %b" : "%A, %d %B", &t);  // room for both
+      dateText(date, sizeof(date), alarm.length() ? DATE_WEEKDAY_SHORT : DATE_LONG, t.tm_wday, t.tm_mday, t.tm_mon, cfg.lang);  // room for both
       sub = date;
-      if (alarm.length()) sub += "  -  alarm " + alarm;
-      if (todoOpen()) sub += "  -  " + String(todoOpen()) + " to do";
+      if (alarm.length()) sub += "  -  " + T("Alarm") + " " + alarm;
+      if (todoOpen()) sub += "  -  " + String(todoOpen()) + " " + T("To-do");
     }
     tileMode = TILE_CLOCK;
   }
@@ -289,15 +296,80 @@ static void enterHome() { picking = -1; }
 const App homeApp = {"Home", buildHome, tickHome, toggleQuiet, backHome, enterHome, true};
 
 // ---------------------------------------------------------------- gallery
-// Pages of large round icons, the everyday ones first; -1 is an empty place. Apps from the card follow.
-static const int BUILT_IN = 3;
-static const int8_t PAGES[BUILT_IN][6] = {{0, 1, 2, 13, 14, 7}, {15, 16, 9, 3, 4, 6}, {10, 5, 11, 12, -1, -1}};
-static int shelf = 0;
+// One list of places, six to a page: the apps on the shelf, then the folders, then the apps from the
+// card. A folder that grows past six pages the same way. Hold an app and drag it onto a folder, or
+// onto another app to make a new folder of the two. Inside a folder, drag it to the strip at the
+// bottom to take it out. Touch a folder's name to rename it.
+enum Kind : uint8_t { APP, CARD, FOLDER };
+struct Spot {
+  Kind kind;
+  int8_t index;  // a number in LAUNCHERS, in cardApps, or a folder number
+};
+static const int PER_PAGE = 6, MOST = CHOICES + Folders::MAX + APP_ICON_SLOTS;
+static int shelf = 0, openGroup = -1, shelfBeforeGroup = 0;
 static String cardApps[APP_ICON_SLOTS];
 static int cardCount = 0;
-static int shelves() { return BUILT_IN + (cardCount + 5) / 6; }
+
+static Folders layout;
+static bool layoutRead = false;
+static void readLayout() {
+  if (layoutRead) return;
+  layoutRead = true;
+  Preferences p;
+  p.begin("owly", true);
+  bool saved = p.isKey("folders");
+  String text = saved ? p.getString("folders", "") : String();
+  p.end();
+  if (saved) layout.load(text.c_str());
+  else foldersShipped(layout);
+}
+static void saveLayout() {
+  Preferences p;
+  p.begin("owly", false);
+  p.putString("folders", layout.save().c_str());
+  p.end();
+}
+static std::string keyOf(Spot s);
+// An app taken off the card leaves its folder. Only with the card in: no card also means no apps.
+static void pruneCards() {
+  bool changed = false;
+  for (const std::string& key : layout.keys()) {
+    if (key[0] != 'C') continue;
+    bool there = false;
+    for (int c = 0; c < cardCount; c++) there |= keyOf({CARD, (int8_t)c}) == key;
+    if (!there) layout.forget(key), changed = true;
+  }
+  if (changed) layout.tidy(), saveLayout();
+}
+static std::string keyOf(Spot s) {
+  return s.kind == APP ? "L" + std::to_string(s.index) : std::string("C") + cardApps[s.index].c_str();
+}
+static bool same(Spot a, Spot b) { return a.kind == b.kind && a.index == b.index; }
+
+// What is in a folder, or on the shelf (-1): built-in apps, then folders (on the shelf), then card apps.
+static int spots(int folder, Spot* out) {
+  int n = 0;
+  for (int i = 0; i < CHOICES; i++)
+    if (i != ALL_APPS && layout.where(keyOf({APP, (int8_t)i})) == folder) out[n++] = {APP, (int8_t)i};
+  if (folder < 0)
+    for (int f = 0; f < Folders::MAX; f++)
+      if (layout.exists(f)) out[n++] = {FOLDER, (int8_t)f};
+  for (int c = 0; c < cardCount; c++)
+    if (layout.where(keyOf({CARD, (int8_t)c})) == folder) out[n++] = {CARD, (int8_t)c};
+  return n;
+}
+static int shelves() {
+  Spot all[MOST];
+  return max(1, (spots(openGroup, all) + PER_PAGE - 1) / PER_PAGE);
+}
 
 static void onCardApp(lv_event_t* e) { runnerOpen(cardApps[(intptr_t)lv_event_get_user_data(e)]); }
+static void onGroup(lv_event_t* e) {
+  openGroup = (int)(intptr_t)lv_event_get_user_data(e);
+  shelfBeforeGroup = shelf;
+  shelf = 0;
+  rebuildPage();
+}
 
 static bool turn(int direction) {
   int next = shelf + direction;
@@ -305,36 +377,191 @@ static bool turn(int direction) {
   shelf = next;
   return true;
 }
+static bool backApps() {
+  if (openGroup < 0) return false;
+  openGroup = -1;
+  shelf = shelfBeforeGroup;
+  return true;
+}
 static void onDots(lv_event_t*) {
   shelf = (shelf + 1) % shelves();
   rebuildPage();
 }
 
-static void buildApps(lv_obj_t* scr) {
-  if (shelf >= shelves()) shelf = 0;
-  for (int i = 0; i < 6 && shelf >= BUILT_IN; i++) {  // apps from the card
-    int n = (shelf - BUILT_IN) * 6 + i;
-    if (n >= cardCount) break;
-    lv_obj_t* cell = box(scr, 4 + (i % 3) * 104, 31 + (i / 3) * 98, 104, 94, pal->bg, 18);
-    lv_obj_set_style_bg_color(cell, hex(pal->card), LV_STATE_PRESSED);
-    see_through(cell);
-    appIconTile(cell, 19, 4, n, cardApps[n]);
-    lv_obj_t* name = label(cell, appTitle(cardApps[n]), &owlyFont14, pal->text, 0, 0, 100);
-    lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -3);
-    pressable(cell, onCardApp, n);
+// ---- naming a folder
+static int naming = -1;
+static void onNamed(const String& name) {
+  if (naming >= 0 && name.length()) {
+    layout.rename(naming, name.c_str());
+    saveLayout();
   }
-  for (int i = 0; i < 6 && shelf < BUILT_IN; i++) {
-    if (PAGES[shelf][i] < 0) continue;
-    const Launcher& a = LAUNCHERS[PAGES[shelf][i]];
-    lv_obj_t* cell = box(scr, 4 + (i % 3) * 104, 31 + (i / 3) * 98, 104, 94, pal->bg, 18);
-    lv_obj_set_style_bg_color(cell, hex(pal->card), LV_STATE_PRESSED);
-    see_through(cell);
-    iconTile(cell, 19, 4, 66, tileColour(a), a.icon);
-    lv_obj_align(label(cell, a.name, &owlyFont14, pal->text, 0, 0), LV_ALIGN_BOTTOM_MID, 0, -3);
-    badge(cell, 72, 2, badgeFor(a.page));
-    pressable(cell, onOpen, a.page);
+  naming = -1;
+  rebuildPage();
+}
+static void nameFolder(int folder) {
+  naming = folder;
+  typeText("Folder name", layout.name(folder).c_str(), Folders::NAME, onNamed);
+}
+static void onRename(lv_event_t*) {
+  if (openGroup >= 0) nameFolder(openGroup);
+}
+
+// ---- moving an app: hold it, drag it, let go
+struct Target {
+  lv_obj_t* obj;
+  Spot spot;
+};
+static Target targets[PER_PAGE];
+static int targetCount = 0, hovered = -1;
+static bool lifting = false;
+static Spot lifted;
+static lv_obj_t *ghost = nullptr, *strip = nullptr;
+bool appsLifting() { return lifting; }
+
+static void endLift() {
+  lifting = false;
+  hovered = -1;
+  if (ghost) lv_obj_delete(ghost);
+  if (strip) lv_obj_delete(strip);
+  ghost = strip = nullptr;
+}
+static bool over(lv_obj_t* o, const lv_point_t& p) {
+  lv_area_t a;
+  lv_obj_get_coords(o, &a);
+  return p.x >= a.x1 && p.x <= a.x2 && p.y >= a.y1 && p.y <= a.y2;
+}
+static int targetAt(const lv_point_t& p) {
+  for (int i = 0; i < targetCount; i++)
+    if (!same(targets[i].spot, lifted) && over(targets[i].obj, p)) return i;
+  return -1;
+}
+static void glow(int i, bool on) {  // the place it would go to
+  if (i < 0) return;
+  lv_obj_t* o = targets[i].obj;
+  if (targets[i].spot.kind == FOLDER) {
+    lv_obj_set_style_bg_color(o, hex(on ? SIGNAL : pal->raised), 0);
+  } else {
+    lv_obj_set_style_bg_color(o, hex(on ? SIGNAL : pal->bg), 0);
+    lv_obj_set_style_bg_opa(o, on ? LV_OPA_40 : wallBackdrop() ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
   }
+}
+static void onMove(lv_event_t*);
+static void onLift(lv_event_t* e) {
+  endLift();
+  intptr_t v = (intptr_t)lv_event_get_user_data(e);
+  lifted = {(Kind)(v / 100), (int8_t)(v % 100)};
+  lifting = true;
+  if (lifted.kind == APP) {
+    ghost = iconTile(lv_layer_top(), 0, 0, 56, tileColour(LAUNCHERS[lifted.index]), LAUNCHERS[lifted.index].icon);
+  } else {
+    ghost = box(lv_layer_top(), 0, 0, 56, 56, pal->raised, 14);
+    appIconTile(ghost, -5, -5, lifted.index, cardApps[lifted.index], 66);
+  }
+  lv_obj_set_clickable(ghost, false);
+  if (openGroup >= 0) {
+    strip = box(lv_layer_top(), 8, 190, 304, 36, pal->raised, 14);
+    lv_obj_set_clickable(strip, false);
+    lv_obj_center(label(strip, "Take out", &owlyFont14, pal->text, 0, 0));
+  }
+  onMove(nullptr);
+}
+static void onMove(lv_event_t*) {
+  if (!lifting || !lv_indev_active()) return;
+  lv_point_t p;
+  lv_indev_get_point(lv_indev_active(), &p);
+  lv_obj_set_pos(ghost, constrain(p.x - 28, 0, 320 - 56), constrain(p.y - 28, 0, 240 - 56));
+  int now = openGroup < 0 ? targetAt(p) : -1;
+  if (now != hovered) glow(hovered, false), glow(now, true), hovered = now;
+  if (strip) lv_obj_set_style_bg_color(strip, hex(p.y >= 180 ? SIGNAL : pal->raised), 0);
+}
+static void onDrop(lv_event_t*) {
+  if (!lifting) return;
+  lv_point_t p = {-1, -1};
+  if (lv_indev_active()) lv_indev_get_point(lv_indev_active(), &p);
+  Spot moving = lifted;
+  int onto = openGroup < 0 ? targetAt(p) : -1;
+  bool out = openGroup >= 0 && p.y >= 180;
+  Spot to = onto >= 0 ? targets[onto].spot : Spot{APP, -1};
+  endLift();
+  int made = -1;
+  if (out) {
+    layout.put(keyOf(moving), -1);
+  } else if (onto >= 0 && to.kind == FOLDER) {
+    layout.put(keyOf(moving), to.index);
+  } else if (onto >= 0) {  // dropped on another app: the two make a folder
+    made = layout.make("Folder");
+    if (made >= 0) layout.put(keyOf(to), made), layout.put(keyOf(moving), made);
+  } else {
+    return rebuildPage();  // let go over nothing: it stays where it was
+  }
+  saveLayout();
+  fxPage(1);
+  if (openGroup >= 0 && !layout.exists(openGroup)) backApps();  // the last one left
+  if (made >= 0) {  // open the new folder and ask what to call it
+    shelfBeforeGroup = shelf;
+    openGroup = made;
+    shelf = 0;
+    rebuildPage();
+    nameFolder(made);
+    return;
+  }
+  rebuildPage();
+}
+static void draggable(lv_obj_t* cell, Spot s) {
+  holdable(cell, onLift, s.kind * 100 + s.index);
+  lv_obj_add_event_cb(cell, onMove, LV_EVENT_PRESSING, nullptr);
+  lv_obj_add_event_cb(cell, onDrop, LV_EVENT_RELEASED, nullptr);
+  lv_obj_add_event_cb(cell, onDrop, LV_EVENT_PRESS_LOST, nullptr);
+  if (targetCount < PER_PAGE) targets[targetCount++] = {cell, s};
+}
+
+static lv_obj_t* appCell(lv_obj_t* scr, int place, int top, int height) {
+  lv_obj_t* cell = box(scr, 4 + (place % 3) * 104, top + (place / 3) * height, 104, height - 4, pal->bg, 18);
+  lv_obj_set_style_bg_color(cell, hex(pal->card), LV_STATE_PRESSED);
+  see_through(cell);
+  return cell;
+}
+
+static void launcherCell(lv_obj_t* scr, int app, int place, int top, int height, int size) {
+  const Launcher& a = LAUNCHERS[app];
+  lv_obj_t* cell = appCell(scr, place, top, height);
+  iconTile(cell, (104 - size) / 2, 4, size, tileColour(a), a.icon);
+  lv_obj_align(label(cell, a.name, &owlyFont14, pal->text, 0, 0), LV_ALIGN_BOTTOM_MID, 0, -3);
+  badge(cell, 72, 2, badgeFor(a.page));
+  pressable(cell, onOpen, a.page);
+  draggable(cell, {APP, (int8_t)app});
+}
+
+static void cardCell(lv_obj_t* scr, int n, int place, int top, int height, int size) {
+  lv_obj_t* cell = appCell(scr, place, top, height);
+  appIconTile(cell, (104 - size) / 2, 4, n, cardApps[n], size);
+  lv_obj_t* name = label(cell, appTitle(cardApps[n]), &owlyFont14, pal->text, 0, 0, 100);
+  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -3);
+  pressable(cell, onCardApp, n);
+  draggable(cell, {CARD, (int8_t)n});
+}
+
+// A folder looks like one: a rounded square with its first four apps inside.
+static void groupCell(lv_obj_t* scr, int place, int group) {
+  lv_obj_t* cell = appCell(scr, place, 31, 98);
+  lv_obj_t* folder = box(cell, 19, 4, 66, 66, pal->raised, 18);
+  Spot inside[MOST];
+  int n = 0, all = spots(group, inside);
+  for (int i = 0; i < all && n < 4; i++, n++) {
+    int x = 6 + n % 2 * 30, y = 6 + n / 2 * 30;
+    if (inside[i].kind == APP) iconTile(folder, x, y, 24, tileColour(LAUNCHERS[inside[i].index]), LAUNCHERS[inside[i].index].icon);
+    else appIconTile(folder, x, y, inside[i].index, cardApps[inside[i].index], 24);
+  }
+  lv_obj_t* name = label(cell, layout.name(group).c_str(), &owlyFont14, pal->text, 0, 0, 100);
+  lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);  // under the middle of the folder
+  lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -3);
+  pressable(cell, onGroup, group);
+  if (targetCount < PER_PAGE) targets[targetCount++] = {folder, {FOLDER, (int8_t)group}};
+}
+
+static void pageDots(lv_obj_t* scr) {
+  if (shelves() < 2) return;  // one page needs no dots
   lv_obj_t* dots = box(scr, 80, 226, 160, 14, pal->bg, 0);
   if (wallBackdrop()) lv_obj_set_style_bg_opa(dots, LV_OPA_TRANSP, 0);
   for (int i = 0, x = 80 - (shelves() * 12 + 2) / 2; i < shelves(); i++) {
@@ -345,10 +572,38 @@ static void buildApps(lv_obj_t* scr) {
   pressable(dots, onDots);
 }
 
+static void buildApps(lv_obj_t* scr) {
+  endLift();  // whatever was being dragged belonged to the screen that is gone
+  targetCount = 0;
+  readLayout();
+  if (shelf >= shelves()) shelf = 0;
+  Spot all[MOST];
+  int count = spots(openGroup, all);
+  bool inFolder = openGroup >= 0;
+  if (inFolder) {
+    lv_obj_t* title = box(scr, 8, 28, 304, 30, pal->bg, 10);
+    see_through(title);
+    label(title, layout.name(openGroup).c_str(), &owlyFont20, pal->text, 6, 2);
+    lv_obj_align(label(title, "Rename", &owlyFont14, pal->dim, 0, 0), LV_ALIGN_RIGHT_MID, -8, 0);
+    pressable(title, onRename);
+  }
+  for (int i = 0, n = shelf * PER_PAGE; i < PER_PAGE && n < count; i++, n++) {
+    int top = inFolder ? 62 : 31, height = inFolder ? 84 : 98, size = inFolder ? 52 : 66;
+    if (all[n].kind == APP) launcherCell(scr, all[n].index, i, top, height, size);
+    else if (all[n].kind == CARD) cardCell(scr, all[n].index, i, top, height, size);
+    else groupCell(scr, i, all[n].index);
+  }
+  pageDots(scr);
+}
+
 static void enterApps() {
+  endLift();
+  readLayout();
   shelf = 0;
+  openGroup = -1;
   cardCount = scriptApps(cardApps, APP_ICON_SLOTS);
+  if (storeReady()) pruneCards();
   appIconsForget();
 }
 
-const App appsApp = {"Apps", buildApps, nullptr, nullptr, nullptr, enterApps, true, turn, true};
+const App appsApp = {"Apps", buildApps, nullptr, nullptr, backApps, enterApps, true, turn, true};

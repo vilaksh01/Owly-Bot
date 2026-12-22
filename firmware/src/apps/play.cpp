@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Play: the launch page in everyday mode, and the controller screen in Play mode.
 #include <M5Unified.h>
 
@@ -96,6 +97,15 @@ static void drawObject(lv_layer_t* l, PlayObject object, float cx, float cy, con
         triangle(l, cx + x + ux * 9, cy + y + uy * 9, cx + x - uy * 8 - ux * 4, cy + y - ux * 8 - uy * 4,
                  cx + x + uy * 8 - ux * 4, cy + y + ux * 8 - uy * 4, ink);
       }
+      break;
+    }
+    case PlayObject::Mouse: {
+      float ox = s.steer * 16, oy = -s.tilt * 12;  // the picture follows the lean
+      Turn t = {cx + ox, cy + oy, 0, 1, 1};
+      shape(l, t.cx, t.cy, 76, 108, ink, 36);
+      shape(l, t.cx - 19, t.cy - 34, 34, 36, s.b ? hot : dim, 8);  // left key
+      shape(l, t.cx + 19, t.cy - 34, 34, 36, s.a ? hot : dim, 8);  // right key
+      shape(l, t.cx, t.cy - 28, 10, 26, s.scroll ? hot : dim, 5);  // wheel
       break;
     }
     default: {  // plane

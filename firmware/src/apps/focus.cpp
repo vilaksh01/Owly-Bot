@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The focus timer. One dial, one big number, one button.
 #include <Preferences.h>
 #include <time.h>

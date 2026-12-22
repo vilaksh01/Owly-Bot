@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The owl's face as a screensaver: two large eyes and a beak, acting out its mood.
 #pragma once
 #include <M5Unified.h>

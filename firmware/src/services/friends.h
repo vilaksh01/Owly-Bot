@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Meeting other Owlys: says who is nearby, finds them and passes waves between them. Off
 // unless the owner turns it on.
 #pragma once

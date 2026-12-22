@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The shell: display, touch, power, navigation and everything that sits on top of apps.
 //
 // Navigation works like a phone. Screens form a stack; back is always the left circle, a swipe
@@ -9,6 +10,8 @@
 //   hold       Devices           voice note on/off      screen off
 //   approval   Deny              Later                  hold to approve
 #include "ui/ui.h"
+#include "services/screenshot.h"
+#include "ui/emoji.h"
 
 #include <M5Unified.h>
 #include <lvgl.h>
@@ -24,6 +27,7 @@
 #include "ui/quick.h"
 #include "apps/focus.h"
 #include "net/ble.h"
+#include "hal/beat.h"
 #include "hal/fx.h"
 #include "services/play.h"
 #include "services/protocol.h"
@@ -48,7 +52,7 @@ static const App* const APPS_BY_PAGE[PAGE_COUNT] = {&homeApp,  &appsApp,  &inbox
                                                     &remoteApp, &recorderApp, &filesApp, &petApp,
                                                     &playApp,  &settingsApp, &calcApp,  &focusApp, &scriptsApp, &wifiApp,
                                                     &runnerApp, &clockApp, &todoApp, &notesApp,
-                                                    &spendApp};
+                                                    &spendApp, &weatherApp, &cardsApp};
 
 static Page page = HOME;
 static Page stack[PAGE_COUNT];
@@ -57,6 +61,7 @@ static int pendingPage = -1, pendingDir = 1;  // asked for during a callback, do
 static bool rebuild = false;
 
 static bool screenOn = false, swallow = false;
+static const uint32_t DOUBLE_TAP_MS = 500;
 // "Show it now": the screensaver waits until the finger is up and the key has been drawn, or
 // the key would be painted over it. A preview runs on battery too, for a minute at most.
 static int previewStyle = 0;
@@ -77,7 +82,11 @@ static void rootPage(Page target);
 
 void stayAwake() { lastActivity = millis(); }
 int currentPage() { return page; }
-void rebuildPage() { rebuild = true; }
+static int rebuildScroll = -1;  // where the next redraw puts the list; -1: where it is now
+void rebuildPage(int scroll) {
+  rebuild = true;
+  rebuildScroll = scroll;
+}
 
 // ---------------------------------------------------------------- navigation
 static void request(Page target, int direction) {
@@ -124,7 +133,7 @@ static void readPower() {
 }
 
 // ---------------------------------------------------------------- header
-static lv_obj_t *clockLabel, *btLabel, *iconLabel, *pctLabel, *batteryIcon, *recPill, *recLabel;
+static lv_obj_t *clockLabel, *btLabel, *iconLabel, *pctLabel, *batteryIcon, *recPill, *recLabel, *listenDot;
 
 static String clockText() {
   if (!st.clockSet) return "--:--";
@@ -213,6 +222,10 @@ static void header(lv_obj_t* scr) {
   pressable(recPill, onRecPill);
   if (!recActive()) lv_obj_set_hidden(recPill, true);
 
+  // A dot while the microphone listens for the beat, as on a phone.
+  listenDot = box(pill, 0, 0, 8, 8, SIGNAL, 4);
+  lv_obj_set_hidden(listenDot, !beatListening());
+
   if (page != HOME && page != REMOTE && mediaPlaying() && !playModeActive()) {
     lv_obj_t* music = equalizer(pill, 0, 0, 16, 14, SIGNAL, true);
     lv_obj_set_ext_click_area(music, 8);
@@ -239,6 +252,7 @@ static void refreshHeader() {
   if (pct != lv_label_get_text(pctLabel)) lv_label_set_text(pctLabel, pct.c_str());
   lv_obj_set_style_text_color(btLabel, hex(connected() ? pal->text : pal->dim), 0);
   if (titleLabel) lv_obj_set_hidden(pctLabel, battery > 20);
+  if (lv_obj_is_hidden(listenDot) == beatListening()) lv_obj_set_hidden(listenDot, !beatListening());
   if (recActive()) {
     lv_obj_set_hidden(recPill, false);
     String t = minutesSeconds(recMillis());
@@ -274,7 +288,7 @@ static void slide(int direction) {
 }
 
 static void onGesture(lv_event_t*) {
-  if (page == APPRUN) return;  // swipes on an app's screen belong to the app
+  if (page == APPRUN || appsLifting()) return;  // swipes on an app's screen belong to the app; so does a dragged icon
   lv_dir_t d = lv_indev_get_gesture_dir(lv_indev_active());
   int startY = M5.Touch.getDetail().base_y;
   // Pulled down from the top (anywhere on Home): the right half is controls, the left notifications.
@@ -307,7 +321,9 @@ static void populate(lv_obj_t* scr) {
   lv_obj_set_scrollable(scr, false);
   if (const lv_image_dsc_t* wall = backdrop()) lv_image_set_src(lv_image_create(scr), wall);
   header(scr);
+  uint32_t began = millis();
   APPS_BY_PAGE[page]->build(scr);
+  if (millis() - began > 80) Serial.printf("ui: page %d took %u ms to build\n", (int)page, (unsigned)(millis() - began));  // a screen that stalls the lights shows up here
   if (page != HOME && !playModeActive()) {  // laid over the content, so the whole corner is "back"
     lv_obj_t* corner = box(scr, 0, 0, 124, page == APPRUN ? 30 : 40, 0, 0);  // apps start at 30
     lv_obj_set_style_bg_opa(corner, LV_OPA_TRANSP, 0);
@@ -317,28 +333,37 @@ static void populate(lv_obj_t* scr) {
   }
 }
 
-// The scrolling child of a screen, so a redraw can keep its position.
+// The scrolling child of a screen, so a redraw can keep its position: the one with the most to
+// scroll through, as every object is scrollable until it is told otherwise.
 static lv_obj_t* scroller(lv_obj_t* scr) {
+  lv_obj_t* best = nullptr;
+  int32_t most = -1;
   for (uint32_t i = 0; i < lv_obj_get_child_count(scr); i++) {
     lv_obj_t* c = lv_obj_get_child(scr, i);
-    if (lv_obj_is_scrollable(c)) return c;
+    if (!lv_obj_is_scrollable(c)) continue;
+    int32_t range = lv_obj_get_scroll_top(c) + lv_obj_get_scroll_bottom(c);
+    if (range > most) best = c, most = range;
   }
-  return nullptr;
+  return best;
+}
+
+int pageScroll() {
+  lv_obj_t* list = scroller(lv_screen_active());
+  return list ? lv_obj_get_scroll_y(list) : 0;
 }
 
 static void refresh() {
   pagerForget();
   lv_obj_t* scr = lv_screen_active();
-  lv_obj_t* list = scroller(scr);
-  int scroll = list ? lv_obj_get_scroll_y(list) : 0;
+  int scroll = rebuildScroll >= 0 ? rebuildScroll : pageScroll();
+  rebuildScroll = -1;
   applyTheme();
   lv_obj_clean(scr);
   populate(scr);
-  list = scroller(scr);
-  if (list && scroll > 0) {
-    lv_obj_update_layout(list);
-    lv_obj_scroll_to_y(list, scroll, LV_ANIM_OFF);
-  }
+  if (scroll <= 0) return;
+  lv_obj_update_layout(scr);  // ranges are only known once laid out; before that every child looks the same
+  lv_obj_t* list = scroller(scr);
+  if (list) lv_obj_scroll_to_y(list, scroll, LV_ANIM_OFF);
 }
 
 static void show(Page target, int direction, bool animate = true) {
@@ -395,18 +420,32 @@ static void closeTyping(bool save) {
 }
 
 #define SHIFT_KEY LV_SYMBOL_UP
+#define EMOJI_KEY "\xF0\x9F\x99\x82"  // a smiling face: the way to the emoji
 static const char* const LOWER[] = {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
                                     "a", "s", "d", "f", "g", "h", "j", "k", "l", "\n",
                                     SHIFT_KEY, "z", "x", "c", "v", "b", "n", "m", LV_SYMBOL_BACKSPACE, "\n",
-                                    "123", ",", "space", ".", LV_SYMBOL_OK, ""};
+                                    "123", EMOJI_KEY, "space", ".", LV_SYMBOL_OK, ""};
 static const char* const UPPER[] = {"Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
                                     "A", "S", "D", "F", "G", "H", "J", "K", "L", "\n",
                                     SHIFT_KEY, "Z", "X", "C", "V", "B", "N", "M", LV_SYMBOL_BACKSPACE, "\n",
-                                    "123", ",", "space", ".", LV_SYMBOL_OK, ""};
+                                    "123", EMOJI_KEY, "space", ".", LV_SYMBOL_OK, ""};
 static const char* const DIGITS[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
                                      "-", "/", ":", ";", "(", ")", "$", "&", "@", "\n",
                                      "#+=", ".", ",", "?", "!", "'", "\"", "_", LV_SYMBOL_BACKSPACE, "\n",
                                      "abc", "#", "space", "+", LV_SYMBOL_OK, ""};
+// Large keys: fewer to a row, in ABC order, for small hands and slow ones.
+static const char* const BIG_LOWER[] = {"a", "b", "c", "d", "e", "f", "g", "\n",
+                                        "h", "i", "j", "k", "l", "m", "n", "\n",
+                                        "o", "p", "q", "r", "s", "t", "u", "\n",
+                                        "v", "w", "x", "y", "z", SHIFT_KEY, LV_SYMBOL_BACKSPACE, "\n",
+                                        "123", EMOJI_KEY, "space", ".", LV_SYMBOL_OK, ""};
+static const char* const BIG_UPPER[] = {"A", "B", "C", "D", "E", "F", "G", "\n",
+                                        "H", "I", "J", "K", "L", "M", "N", "\n",
+                                        "O", "P", "Q", "R", "S", "T", "U", "\n",
+                                        "V", "W", "X", "Y", "Z", SHIFT_KEY, LV_SYMBOL_BACKSPACE, "\n",
+                                        "123", EMOJI_KEY, "space", ".", LV_SYMBOL_OK, ""};
+static const char* const* lowerKeys() { return cfg.keypad ? BIG_LOWER : LOWER; }
+static const char* const* upperKeys() { return cfg.keypad ? BIG_UPPER : UPPER; }
 static const char* const MARKS[] = {"[", "]", "{", "}", "#", "%", "^", "*", "+", "=", "\n",
                                     "_", "\\", "|", "~", "<", ">", "€", "£", "₹", "\n",
                                     "123", ".", ",", "?", "!", "'", "`", "@", LV_SYMBOL_BACKSPACE, "\n",
@@ -420,11 +459,13 @@ static const char* const* shownKeys = nullptr;  // LOWER, UPPER, DIGITS or MARKS
 static void layout(lv_obj_t* keys, const char* const* letters) {
   static const char* joined[64];
   shownKeys = letters;
+  bool big = cfg.keypad && (letters == BIG_LOWER || letters == BIG_UPPER);
+  lv_obj_set_style_text_font(keys, withEmoji(big ? &lv_font_montserrat_32 : &owlyFont20), LV_PART_ITEMS);
   const char* const* map = letters;
   if (typingCode) {
     int n = 0;
     for (const char* key : CODE_ROW) joined[n++] = key;
-    for (int i = 0; *letters[i] && n < 63; i++) joined[n++] = letters[i];
+    for (int i = 0; *letters[i] && n < 63; i++) joined[n++] = !strcmp(letters[i], EMOJI_KEY) ? "," : letters[i];  // code has no emoji
     joined[n] = "";
     map = joined;
   }
@@ -435,7 +476,7 @@ static void layout(lv_obj_t* keys, const char* const* letters) {
     bool back = !strcmp(*k, LV_SYMBOL_BACKSPACE), space = !strcmp(*k, "space");
     bool wide = back || !strcmp(*k, SHIFT_KEY) || !strcmp(*k, "123") || !strcmp(*k, "abc") ||
                 !strcmp(*k, "#+=") || !strcmp(*k, LV_SYMBOL_OK) || !strcmp(*k, "owly.");
-    int width = space ? 10 : wide ? 3 : 2;
+    int width = space ? 10 : wide && !(big && (back || !strcmp(*k, SHIFT_KEY))) ? 3 : 2;
     int flags = back ? LV_BUTTONMATRIX_CTRL_CHECKED  // held, it repeats
                      : LV_BUTTONMATRIX_CTRL_CLICK_TRIG | LV_BUTTONMATRIX_CTRL_NO_REPEAT |
                            (wide ? LV_BUTTONMATRIX_CTRL_CHECKED : space ? 0 : LV_BUTTONMATRIX_CTRL_POPOVER);
@@ -443,6 +484,27 @@ static void layout(lv_obj_t* keys, const char* const* letters) {
     lv_buttonmatrix_set_button_width(keys, i, width);
     i++;
   }
+}
+
+// Emoji, 8 to a row and 3 rows to a page.
+static const int EMOJI_PER_PAGE = 24;
+static int emojiPage = 0;
+static char emojiKeys[EMOJI_PER_PAGE][5];
+static const char* emojiMap[EMOJI_PER_PAGE + 4 + 5];
+static void showEmoji(lv_obj_t* keys, int to) {
+  int pages = (emojiCount() + EMOJI_PER_PAGE - 1) / EMOJI_PER_PAGE;
+  if (pages < 1) return;
+  emojiPage = (to + pages) % pages;
+  int n = 0;
+  for (int i = 0; i < EMOJI_PER_PAGE && emojiPage * EMOJI_PER_PAGE + i < emojiCount(); i++) {
+    emojiEncode(emojiAt(emojiPage * EMOJI_PER_PAGE + i), emojiKeys[i]);
+    emojiMap[n++] = emojiKeys[i];
+    if (i % 8 == 7) emojiMap[n++] = "\n";
+  }
+  if (n && strcmp(emojiMap[n - 1], "\n")) emojiMap[n++] = "\n";
+  for (const char* k : {"abc", LV_SYMBOL_LEFT, LV_SYMBOL_RIGHT, LV_SYMBOL_BACKSPACE, LV_SYMBOL_OK}) emojiMap[n++] = k;
+  emojiMap[n] = "";
+  layout(keys, emojiMap);
 }
 
 static void onKey(lv_event_t* e) {
@@ -456,15 +518,18 @@ static void onKey(lv_event_t* e) {
   if (!strcmp(t, LV_SYMBOL_OK)) return closeTyping(true);
   if (!strcmp(t, LV_SYMBOL_BACKSPACE)) return lv_textarea_delete_char(typeArea);
   if (!strcmp(t, SHIFT_KEY)) {
-    capital = shownKeys == LOWER;
-    return layout(keys, capital ? UPPER : LOWER);
+    capital = shownKeys == lowerKeys();
+    return layout(keys, capital ? upperKeys() : lowerKeys());
   }
+  if (!strcmp(t, EMOJI_KEY)) return showEmoji(keys, 0);
+  if (shownKeys == emojiMap && !strcmp(t, LV_SYMBOL_LEFT)) return showEmoji(keys, emojiPage - 1);
+  if (shownKeys == emojiMap && !strcmp(t, LV_SYMBOL_RIGHT)) return showEmoji(keys, emojiPage + 1);
   if (!strcmp(t, "123")) return layout(keys, DIGITS);
   if (!strcmp(t, "#+=")) return layout(keys, MARKS);
-  if (!strcmp(t, "abc")) return layout(keys, LOWER);
-  bool wasUpper = shownKeys == UPPER;
+  if (!strcmp(t, "abc")) return layout(keys, lowerKeys());
+  bool wasUpper = shownKeys == upperKeys();
   lv_textarea_add_text(typeArea, !strcmp(t, "space") ? " " : t);
-  if (wasUpper) layout(keys, LOWER);  // one capital, as on a phone
+  if (wasUpper) layout(keys, lowerKeys());  // one capital, as on a phone
 }
 
 static void onTypingClose(lv_event_t*) { closeTyping(false); }
@@ -477,15 +542,14 @@ void typeText(const char* title, const String& initial, int limit, void (*done)(
   lv_obj_set_clickable(typeLayer, true);
   typeArea = lv_textarea_create(typeLayer);
   lv_textarea_set_one_line(typeArea, true);
-  lv_obj_set_pos(typeArea, 4, 3);
-  lv_obj_set_size(typeArea, 262, 40);
-  lv_obj_set_style_text_font(typeArea, &owlyFont16, 0);
+  lv_obj_set_pos(typeArea, 38, 3);
+  lv_obj_set_size(typeArea, 278, 40);
+  lv_obj_set_style_text_font(typeArea, withEmoji(&owlyFont16), 0);
   lv_textarea_set_max_length(typeArea, limit);
   lv_textarea_set_placeholder_text(typeArea, title);
   lv_textarea_set_text(typeArea, initial.c_str());
   lv_obj_add_state(typeArea, LV_STATE_FOCUSED);  // shows the cursor
-  lv_obj_t* x = button(typeLayer, LV_SYMBOL_CLOSE, 270, 3, 46, 40, pal->raised, pal->text);
-  pressable(x, onTypingClose);
+  backBar(typeLayer, "", onTypingClose, 9);  // the arrow every screen has, to leave without saving
 
   lv_obj_t* keys = lv_buttonmatrix_create(typeLayer);
   lv_obj_remove_style_all(keys);
@@ -493,7 +557,7 @@ void typeText(const char* title, const String& initial, int limit, void (*done)(
   lv_obj_set_size(keys, 320, 194);
   lv_obj_set_style_pad_all(keys, 2, 0);
   lv_obj_set_style_pad_gap(keys, 3, 0);
-  lv_obj_set_style_text_font(keys, &owlyFont20, LV_PART_ITEMS);
+  lv_obj_set_style_text_font(keys, withEmoji(&owlyFont20), LV_PART_ITEMS);
   lv_obj_set_style_text_color(keys, hex(pal->text), LV_PART_ITEMS);
   lv_obj_set_style_bg_opa(keys, LV_OPA_COVER, LV_PART_ITEMS);
   lv_obj_set_style_bg_color(keys, hex(pal->raised), LV_PART_ITEMS);
@@ -501,7 +565,7 @@ void typeText(const char* title, const String& initial, int limit, void (*done)(
   lv_obj_set_style_bg_color(keys, hex(SIGNAL), LV_PART_ITEMS | LV_STATE_PRESSED);
   lv_obj_set_style_text_color(keys, hex(PAPER), LV_PART_ITEMS | LV_STATE_PRESSED);
   lv_obj_set_style_radius(keys, 8, LV_PART_ITEMS);
-  layout(keys, LOWER);
+  layout(keys, lowerKeys());
   lv_obj_add_event_cb(keys, onKey, LV_EVENT_VALUE_CHANGED, nullptr);
 }
 
@@ -512,6 +576,7 @@ static void closePairing() {
   if (!pairLayer) return;
   lv_obj_delete_async(pairLayer);
   pairLayer = nullptr;
+  blePairing(false);
   rebuild = true;
 }
 static void onPairDone(lv_event_t*) { closePairing(); }
@@ -520,6 +585,7 @@ void showPairing() {
   if (playModeActive()) return;
   bleAcceptAll();
   if (pairLayer) return;
+  blePairing(true);
   pairLayer = box(lv_layer_top(), 0, 0, 320, 240, pal->bg, 0);
   lv_obj_set_clickable(pairLayer, true);
   label(pairLayer, LV_SYMBOL_BLUETOOTH "  Pair a device", &owlyFont20, pal->text, 16, 14);
@@ -566,12 +632,9 @@ static lv_obj_t* sheetRow(lv_obj_t* rows, const String& name, const String& kind
 static void fillSheet() {
   sheetStale = false;
   lv_obj_clean(sheet);
-  label(sheet, "Devices", &owlyFont20, pal->text, 12, 10);
-  lv_obj_t* x = button(sheet, LV_SYMBOL_CLOSE, 262, 4, 52, 34, pal->raised, pal->text);
-  lv_obj_set_ext_click_area(x, 8);
-  pressable(x, onCloseSheet);
+  backBar(sheet, "Devices", onCloseSheet);
 
-  lv_obj_t* rows = makeList(sheet, 44, 142);
+  lv_obj_t* rows = makeList(sheet, 34, 152);
   int here = 0;
   for (auto& d : st.devices) {
     if (!d.used) continue;
@@ -951,9 +1014,11 @@ static void onToast(lv_event_t*) {
   toastShown = millis() - TOAST_MS;  // dismiss
   const String& head = st.toast.head;
   bool message = head.indexOf(':') > 0, agent = head == "Agent" || head == "Usage";
-  if (head != "Bluetooth" && head != "Wi-Fi" && !message && !agent) return;
+  if (head != "Bluetooth" && head != "Wi-Fi" && head != "Screenshot" && !message && !agent) return;
   quickClose();  // or the page would open behind the control panel, where you cannot see it
-  if (head == "Bluetooth")
+  if (head == "Screenshot")
+    filesShow(String(SCREENSHOTS) + "/" + st.toast.body);
+  else if (head == "Bluetooth")
     showDevices();
   else if (!playModeActive())
     openPage(head == "Wi-Fi" ? WIFI : agent ? AGENTS : INBOX);
@@ -1274,20 +1339,21 @@ static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
 static void waitFlush(lv_display_t*) { M5.Display.waitDMA(); }
 
 static lv_point_t fakeAt, fakeFrom, fakeTo;
-static uint32_t fakeUntil = 0, dragFrom = 0;
+static uint32_t fakeUntil = 0, dragFrom = 0, dragHold = 0;
 static const uint32_t DRAG_MS = 350;
 
-void uiDrag(int x1, int y1, int x2, int y2) {
+void uiDrag(int x1, int y1, int x2, int y2, int holdMs) {  // holdMs: stay put first, as a long press
   uiWake();
   fakeFrom = {x1, y1}, fakeTo = {x2, y2};
-  dragFrom = millis();
+  dragHold = holdMs;
+  dragFrom = millis() + holdMs;
   fakeUntil = dragFrom + DRAG_MS;
 }
 
 void uiTouch(int x, int y, int ms) {
   if (saverRunning()) tapOnSaver = true;  // as for a finger: it ends the saver and presses nothing
   else uiWake();
-  dragFrom = 0;
+  dragFrom = dragHold = 0;
   fakeAt = {x, y};
   fakeUntil = millis() + ms;
 }
@@ -1304,7 +1370,7 @@ static void readTouch(lv_indev_t*, lv_indev_data_t* data) {
 static void readTouchPoint(lv_indev_data_t* data) {
   if (fakeUntil && (int32_t)(fakeUntil - millis()) > 0) {
     if (dragFrom) {
-      int done = min<int>(millis() - dragFrom, DRAG_MS);
+      int done = constrain((int)(millis() - dragFrom), 0, (int)DRAG_MS);
       fakeAt.x = fakeFrom.x + (fakeTo.x - fakeFrom.x) * done / (int)DRAG_MS;
       fakeAt.y = fakeFrom.y + (fakeTo.y - fakeFrom.y) * done / (int)DRAG_MS;
     }
@@ -1406,13 +1472,18 @@ static void sleepScreen() {
 
 bool uiScreenOn() { return screenOn; }
 
-void uiBegin() {
+// The screen and touch, ready for drawing. Called first by the start-up animation, which plays
+// before anything slow (the card, Bluetooth) is begun, and again by uiBegin().
+static void startGraphics() {
+  static bool started = false;
+  if (started) return;
+  started = true;
   lv_init();
   lv_tick_set_cb(tickMs);
   lv_display_t* d = lv_display_create(320, 240);
   lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565_SWAPPED);
   lv_display_set_flush_cb(d, flush);
-  const size_t bytes = 320 * 32 * 2;  // internal RAM is what Wi-Fi is short of
+  const size_t bytes = 320 * 24 * 2;  // internal RAM is what Wi-Fi is short of
   void* one = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   void* two = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   if (!one) {  // nothing can be drawn: start again rather than crash on the first frame
@@ -1428,12 +1499,30 @@ void uiBegin() {
   lv_indev_set_read_cb(touch, readTouch);
   lv_indev_set_long_press_time(touch, 500);
   lv_timer_set_period(lv_indev_get_read_timer(touch), 10);  // touch is read more often than drawn
+}
+
+void uiBootSplash() {
+  startGraphics();
+  M5.Display.setBrightness(brightness = screenBrightness());
+  openSplash();
+  splashAt = millis() | 1;
+  while (millis() - splashAt < SPLASH_MS) {
+    lv_obj_invalidate(splash);
+    lv_timer_handler();
+    delay(5);
+  }
+  lv_obj_delete(splash);  // the last picture stays on the glass until Home is ready
+  splash = nullptr;
+}
+
+void uiBegin() {
+  startGraphics();
   readPower();
   page = playModeActive() ? PLAY : HOME;
   if (APPS_BY_PAGE[page]->enter) APPS_BY_PAGE[page]->enter();
   show(page, -1, false);
   uiWake();
-  openSplash();
+  brightness = screenBrightness();  // already lit by the start-up animation: no dip and fade-in
 }
 
 void uiShowPage(int target) {
@@ -1569,6 +1658,7 @@ static void pollPager() {
     watching = pagerAllowed() && from.y >= 30 && from.y < 224;
   }
   down = pressed;
+  if (appsLifting()) watching = false;  // a dragged icon is not a page turn
   if (!pressed || !watching) return;
   int dx = at.point.x - from.x, dy = at.point.y - from.y;
   if (abs(dy) > 24) watching = false;  // that is a swipe up or down
@@ -1591,9 +1681,17 @@ void uiPoll() {
                  M5.Touch.getDetail().wasPressed() || tapOnSaver;
   tapOnSaver = false;
   pollPowerButton();
-  if (pressed && !screenOn && !locked) {  // the first touch only wakes, so a pocket bump does nothing
-    uiWake();
-    swallow = true;
+  if (pressed && !screenOn) {
+    // Asleep by itself: one touch wakes it. Put to sleep with the side button, so that a pocket
+    // cannot wake it: two touches in quick succession do.
+    static uint32_t lastTouch = 0;
+    bool twice = lastTouch && now - lastTouch < DOUBLE_TAP_MS;
+    lastTouch = now;
+    if (!locked || twice) {
+      lastTouch = 0;
+      uiWake();
+      swallow = true;
+    }
   }
   if (touching && !swallow) lastActivity = now, owlTouched();
   if (screenOn) owlPoll();
@@ -1603,11 +1701,18 @@ void uiPoll() {
     anyRunning |= s.used && s.state == "running";
     anyWaiting |= s.used && s.state == "waiting";
   }
-  fxAmbient(anyWaiting                           ? Ambient::Waiting
+  // Music outranks "working": an agent running all day must not stop the lights dancing. An agent that
+  // needs you comes first, but a flag left standing for half a minute steps aside.
+  static uint32_t waitingSince = 0;
+  waitingSince = anyWaiting ? (waitingSince ? waitingSince : now | 1) : 0;
+  bool music = cfg.vibes && mediaPlaying();
+  bool needsYou = st.ask.active || (anyWaiting && (!music || now - waitingSince < 30000));
+  fxAmbient(needsYou                             ? Ambient::Waiting
             : recActive()                        ? Ambient::Recording
             : focusRunning()                     ? Ambient::Focus
-            : anyRunning && screenOn             ? Ambient::Working
             : !plugged && battery <= 15          ? Ambient::LowBattery
+            : music                              ? Ambient::Music
+            : anyRunning && screenOn             ? Ambient::Working
             : st.unread && !screenOn && !cfg.quiet ? Ambient::Unread
                                                  : Ambient::None);
   pollPower();
@@ -1992,16 +2097,10 @@ void uiTexts(Stream& out) {
   out.println("text end");
 }
 
-// RGB565 copy of the screen over USB, for checking the design without a camera.
-void uiScreenshot(Stream& out) {
-  uint16_t* copy = (uint16_t*)ps_malloc(320 * 240 * 2);
-  if (!copy) return;
+// An RGB565 copy of the screen.
+void uiCapture(uint16_t* copy) {
   if (saverRunning()) {  // it draws on the panel itself, so read the panel back
     M5.Display.readRect(0, 0, 320, 240, (lgfx::rgb565_t*)copy);
-    out.println("SHOT 153600");
-    out.write((const uint8_t*)copy, 320 * 240 * 2);
-    out.println();
-    free(copy);
     return;
   }
   uiWake();
@@ -2012,6 +2111,13 @@ void uiScreenshot(Stream& out) {
   lv_obj_invalidate(lv_layer_top());
   lv_refr_now(nullptr);
   capture = nullptr;
+}
+
+// The same over USB, for checking the design without a camera.
+void uiScreenshot(Stream& out) {
+  uint16_t* copy = (uint16_t*)ps_malloc(320 * 240 * 2);
+  if (!copy) return;
+  uiCapture(copy);
   out.println("SHOT 153600");
   out.write((const uint8_t*)copy, 320 * 240 * 2);
   out.println();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Wallpapers. Choice 0 is the plain background; then designs drawn in the theme's colour, the
 // photographs built into the firmware (assets/walls), and your own from /owly/wallpapers.
 #pragma once

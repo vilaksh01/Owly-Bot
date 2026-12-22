@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Where LVGL keeps its screen objects: the external RAM. A screen is hundreds of small pieces,
 // and left to the C library the small ones land in internal RAM, which Wi-Fi and Bluetooth need.
 #include <esp_heap_caps.h>

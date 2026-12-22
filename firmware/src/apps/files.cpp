@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Files on the SD card: look around, read text, play sound, delete with a hold.
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
+// Files: the two storages as on a phone (the inside one only to look at), then the SD card to look around,
+// read text, play sound, delete with a hold.
+#include <M5Unified.h>
 #include <SD.h>
 
 #include <algorithm>
@@ -8,6 +11,8 @@
 #include "apps/apps.h"
 #include "core/state.h"
 #include "core/store.h"
+#include "hal/volumes.h"
+#include "ui/storage_view.h"
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
 
@@ -19,6 +24,7 @@ struct Entry {
 static std::vector<Entry> entries;
 static String folder = "/", opened;  // opened: the file (or folder) being looked at, or ""
 static bool creating = false;        // the "new" menu is showing
+static int volume = -1;              // -1 the storages, 0 internal, 1 the SD card
 
 static String join(const String& dir, const String& name) { return dir == "/" ? "/" + name : dir + "/" + name; }
 
@@ -34,6 +40,11 @@ static bool isText(const String& n) {
   for (const char* e : {".txt", ".json", ".jsonl", ".csv", ".log", ".md", ".ini", ".yaml"})
     if (s.endsWith(e)) return true;
   return false;
+}
+static bool isPicture(const String& n) {
+  String s = n;
+  s.toLowerCase();
+  return s.endsWith(".png") || s.endsWith(".jpg") || s.endsWith(".jpeg");
 }
 static bool isSound(const String& n) {
   String s = n;
@@ -177,6 +188,51 @@ static String preview(const String& path) {
   return out;
 }
 
+// The picture, fitted into the space above the buttons. Kept for the next one rather than freed
+// under a screen that may still be drawing it.
+static const int PIC_W = 304, PIC_H = 132, PIC_MAX = 700 * 1024;
+static uint16_t* pictureBuffer;
+static lv_image_dsc_t pictureImage;
+
+static bool showPicture(lv_obj_t* scr, const String& path, const String& name, uint32_t size) {
+  if (!size || size > PIC_MAX) return false;
+  if (!pictureBuffer) pictureBuffer = (uint16_t*)ps_malloc(PIC_W * PIC_H * 2);
+  uint8_t* data = (uint8_t*)ps_malloc(size);
+  File f = SD.open(path);
+  bool ok = pictureBuffer && data && f && f.read(data, size) == size;
+  f.close();
+  if (ok) {
+    M5Canvas canvas;
+    canvas.setBuffer(pictureBuffer, PIC_W, PIC_H, 16);
+    canvas.fillScreen(TFT_BLACK);
+    String lower = name;
+    lower.toLowerCase();
+    // Zoom 0: scaled to fit, keeping its shape
+    ok = lower.endsWith(".png") ? canvas.drawPng(data, size, 0, 0, PIC_W, PIC_H, 0, 0, 0.0f, 0.0f, lgfx::middle_center)
+                                : canvas.drawJpg(data, size, 0, 0, PIC_W, PIC_H, 0, 0, 0.0f, 0.0f, lgfx::middle_center);
+  }
+  free(data);
+  if (!ok) {
+    toast("Cannot show it", name, SIGNAL);
+    return false;
+  }
+  pictureImage = {};
+  pictureImage.header.magic = LV_IMAGE_HEADER_MAGIC;
+  pictureImage.header.cf = LV_COLOR_FORMAT_RGB565_SWAPPED;
+  pictureImage.header.w = PIC_W;
+  pictureImage.header.h = PIC_H;
+  pictureImage.header.stride = PIC_W * 2;
+  pictureImage.data_size = PIC_W * PIC_H * 2;
+  pictureImage.data = (const uint8_t*)pictureBuffer;
+  lv_image_cache_drop(&pictureImage);
+  lv_obj_t* frame = box(scr, 8, 56, PIC_W, PIC_H, pal->card, 16);
+  lv_obj_set_style_clip_corner(frame, true, 0);
+  lv_obj_t* image = lv_image_create(frame);
+  lv_image_set_src(image, &pictureImage);
+  lv_obj_set_pos(image, 0, 0);
+  return true;
+}
+
 static void viewer(lv_obj_t* scr) {
   String name = leaf(opened);
   File f = SD.open(opened);
@@ -185,7 +241,9 @@ static void viewer(lv_obj_t* scr) {
   f.close();
   label(scr, name, &owlyFont16, pal->text, 12, 33, 296);
   bool editable = !isFolder && isText(name) && size <= 1000;
-  if (!isFolder && isText(name)) {
+  if (!isFolder && isPicture(name) && showPicture(scr, opened, name, size)) {
+    // the picture is the preview
+  } else if (!isFolder && isText(name)) {
     lv_obj_t* c = box(scr, 8, 56, 304, 130, pal->card, 16);
     lv_obj_set_scrollable(c, true);
     lv_obj_set_clickable(c, true);
@@ -213,7 +271,27 @@ static void newMenu(lv_obj_t* scr) {
   pressable(button(scr, LV_SYMBOL_DIRECTORY "  Folder", 8, 134, 304, 50, pal->card, pal->text), onNewFolder);
 }
 
+// ---- the storages
+static void openInside(lv_event_t*) { volume = 0, rebuildPage(0); }
+static void openCard(lv_event_t*) { volume = 1, folder = "/", rebuildPage(0); }
+
+static void storages(lv_obj_t* scr) {
+  storageCards(makeList(scr, 34, 206), openInside, openCard);
+}
+
+static void internal(lv_obj_t* scr) {
+  Volume in = volumeInside();
+  label(scr, "Internal storage", &owlyFont20, pal->text, 14, 32);
+  lv_obj_t* list = makeList(scr, 60, 180);
+  infoRow(list, "Total", sizeLabel(in.total, true));
+  for (int i = 0; i < in.count; i++) infoRow(list, in.parts[i].name, sizeLabel(in.parts[i].bytes, true));
+  infoRow(list, "Free", sizeLabel(in.freeBytes(), true));
+  label(list, "Managed by Owly. Nothing here to change.", &owlyFont12, pal->dim, 0, 0, 0);
+}
+
 static void build(lv_obj_t* scr) {
+  if (volume < 0) return storages(scr);
+  if (volume == 0) return internal(scr);
   if (!storeReady()) {
     iconTile(scr, 128, 80, 64, pal->raised, Icon::Card);
     lv_obj_align(label(scr, "No SD card", &owlyFont20, pal->text, 0, 0), LV_ALIGN_CENTER, 0, 48);
@@ -234,7 +312,7 @@ static void build(lv_obj_t* scr) {
   for (size_t i = 0; i < entries.size(); i++) {
     const Entry& f = entries[i];
     lv_obj_t* c = card(list, 46);
-    Icon icon = f.folder ? Icon::Folder : isSound(f.name) ? Icon::Wave : isText(f.name) ? Icon::Text : Icon::Card;
+    Icon icon = f.folder ? Icon::Folder : isSound(f.name) ? Icon::Wave : isText(f.name) ? Icon::Text : isPicture(f.name) ? Icon::Camera : Icon::Card;
     iconTile(c, 8, 7, 32, f.folder ? SIGNAL : pal->raised, icon);
     label(c, f.name, &owlyFont14, pal->text, 50, 15, f.folder ? 222 : 180);
     lv_obj_align(label(c, f.folder ? String(LV_SYMBOL_RIGHT) : sizeText(f.size), &owlyFont12, pal->dim, 0, 0),
@@ -244,9 +322,16 @@ static void build(lv_obj_t* scr) {
   }
 }
 
-static void action() { onNewMenu(nullptr); }
+static void action() {
+  if (volume == 1) onNewMenu(nullptr);
+}
 
 static bool back() {
+  if (volume == 0 || (volume == 1 && folder == "/" && !opened.length() && !creating)) {
+    volume = -1;
+    return true;
+  }
+  if (volume < 0) return false;
   if (creating) {
     creating = false;
     return true;
@@ -260,7 +345,23 @@ static bool back() {
   folder = slash > 0 ? folder.substring(0, slash) : String("/");
   return true;
 }
+static bool jumped = false;  // filesShow has chosen the file: entering must keep it
+
+void filesShow(const String& path) {  // from a banner that leads to a file
+  volume = 1, creating = false;
+  opened = path;
+  folder = parent(path);
+  if (currentPage() == FILES) return rebuildPage();
+  jumped = true;
+  openPage(FILES);
+}
+
 static void enter() {
+  if (jumped) {
+    jumped = false;
+    return;
+  }
+  volume = -1;
   folder = "/";
   opened = "";
   creating = false;

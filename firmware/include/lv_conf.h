@@ -26,6 +26,7 @@
 #define LV_FONT_UNSCII_16 1
 
 #define LV_USE_QRCODE 1
+#define LV_USE_IMGFONT 1  // emoji are pictures, see src/ui/emoji.cpp
 
 /* LVGL's default on a failed check is to loop forever. Restart instead. */
 #define LV_ASSERT_USE_CUSTOM_INCLUDE 1

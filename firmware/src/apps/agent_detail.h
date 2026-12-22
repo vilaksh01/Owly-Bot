@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // One agent session up close. A line saying how it stands, then tabs: what it is doing as a chain
 // of steps, the files and commits, and the keys (stop, steer, recap, copy, open, ping me).
 #pragma once

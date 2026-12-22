@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "hal/ota.h"
 
 #include <M5Unified.h>
@@ -110,10 +111,11 @@ void updateFromCard() {
   File f = SD.open(CARD_FILE);
   if (!f) return;
   if (updateStart(f.size())) {
-    static uint8_t buffer[2048];
+    uint8_t* buffer = (uint8_t*)malloc(2048);  // only while an update is read from the card
     size_t n;
-    while ((n = f.read(buffer, sizeof(buffer))) > 0)
+    while (buffer && (n = f.read(buffer, 2048)) > 0)
       if (!updateChunk(buffer, n)) break;
+    free(buffer);
     if (writing) fromCard = updateFinish();
   }
   f.close();

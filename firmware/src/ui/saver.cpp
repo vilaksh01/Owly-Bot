@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/saver.h"
 
 #include <M5Unified.h>
@@ -11,6 +12,7 @@
 #include "ui/owl_face.h"
 #include "ui/ui_kit.h"
 #include "ui/wallpaper.h"
+#include "core/lang.h"
 
 namespace {
 
@@ -113,7 +115,7 @@ void clockFrame(Scene& s) {
     struct tm t;
     localtime_r(&seconds, &t);
     char date[32];
-    strftime(date, sizeof(date), "%A, %d %B", &t);
+    dateText(date, sizeof(date), DATE_LONG, t.tm_wday, t.tm_mday, t.tm_mon, cfg.lang < LANG_ZH ? (int)cfg.lang : (int)LANG_EN);  // this font has no Asian letters
     M5.Display.setFont(&fonts::DejaVu18);
     M5.Display.setTextDatum(lgfx::middle_center);
     M5.Display.setTextColor(rgb(0x8A8A94), rgb(0));

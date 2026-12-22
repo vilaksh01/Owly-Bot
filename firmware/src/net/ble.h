@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #pragma once
 #include <Arduino.h>
 
@@ -12,6 +13,7 @@ int bleBondCount();  // saved pairings
 void bleBonds(Print& out);  // the saved pairings, for finding out why one will not reconnect                             // erase all pairings
 void bleDisconnect(uint16_t conn, bool forget);  // and keep it away until bleAcceptAll()
 void bleAcceptAll();                             // let new and disconnected devices connect
+void blePairing(bool on);                        // "Pair a device" is open: a Windows PC nearby offers to pair
 void bleDisconnectAll();
 void bleSetOn(bool on);  // off: not visible and nothing connected
 bool bleOn();
@@ -25,6 +27,8 @@ void bleHello(uint16_t conn, const String& name, const String& os);  // a bridge
 void bleActivity(uint16_t conn, uint32_t idleSeconds);  // keys and media follow the computer in use
 void bleMedia(uint16_t usage);                   // media key to the selected device
 void bleAction(const char* name);                // command for the selected computer's bridge
+void bleMode(bool shuffle);                      // step shuffle (or repeat) to its next setting
+void bleSeek(float seconds);                     // a computer: go to this second. An iPhone: skip 15 s (forward if positive)
 uint32_t blePasskey();                           // non-zero while pairing is waiting
 const char* bleName();
 int bleRssi(uint16_t conn);  // how strongly a connected device is heard, in dBm

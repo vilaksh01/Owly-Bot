@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/owl.h"
 
 #include <M5Unified.h>
@@ -7,18 +8,26 @@
 
 #include "core/owl_mind.h"
 #include "core/state.h"
+#include "hal/beat.h"
 #include "hal/fx.h"
+#include "core/lang.h"
+#include "core/media.h"
+#include "core/settings.h"
 #include "hal/power.h"
+#include "ui/ui_kit.h"
 
 static const float HOT_AT = 62;  // degrees at the power chip: warm on charge is about 45
 
 static Motion body;
+static float swing = 0;  // how far a push sideways has moved the eyes, fading back to nothing
 static Mind mind;
 static Rhythm rhythm;
 static bool loaded = false;
 static Mood mood = OWL_AWAKE;
 static uint32_t moodAt = 0, moodUntil = 4000, touchedAt = 0;
 static bool hot = false;
+
+static void become(Mood next, uint32_t now, uint32_t ms);
 
 static bool clockNow(struct tm& t, uint32_t& day) {
   if (!st.clockSet) return false;
@@ -46,6 +55,14 @@ void owlTouched() {
   uint32_t day;
   if (!clockNow(t, day)) return;
   load();
+  // The first touch after a day or more: it has been waiting for you.
+  int away = rhythmAway(rhythm, day);
+  if (away >= 2 || (away == 1 && t.tm_hour >= 5 && t.tm_hour < 11)) {
+    Mood greeting = away >= 2 ? OWL_LOVE : OWL_HAPPY;
+    become(greeting, touchedAt, 0);
+    fxReact(greeting);
+    toast(petName(), tr(away >= 2 ? "Missed you" : "Good morning", cfg.lang), SIGNAL);
+  }
   if (!rhythmUse(rhythm, day, t.tm_hour)) return;  // at most once an hour, to spare the flash
   Preferences p;
   p.begin("owlypet", false);
@@ -63,7 +80,22 @@ static void become(Mood next, uint32_t now, uint32_t ms) {
 static bool late() {
   struct tm t;
   uint32_t day;
-  return clockNow(t, day) && (t.tm_hour >= 23 || t.tm_hour < 6);
+  return clockNow(t, day) && owlAsleepAt(t.tm_hour, cfg.bedtime, cfg.owlSleep);
+}
+
+static Posture posture = Posture::Flat;
+
+// Only a posture that has lasted a moment counts, so that a hand turning it over is not remarked on.
+static void notePosture(uint32_t now) {
+  static Posture seen = Posture::Flat;
+  static uint32_t since = 0;
+  Posture nowIs = postureOf(body);
+  if (nowIs != seen) seen = nowIs, since = now | 1;
+  if (!since || now - since < 1200 || seen == posture) return;
+  Posture before = posture;
+  posture = seen;
+  Mood remark = owlPlaced(before, posture);
+  if (remark != OWL_AWAKE && mood == OWL_AWAKE) become(remark, now, 0);
 }
 
 static Around around(uint32_t now) {
@@ -76,7 +108,12 @@ static Around around(uint32_t now) {
   a.waiting = waiting > 0;
   a.lowBattery = !cableIn() && batteryPercent() <= 20;
   a.hot = hot;
+  a.music = cfg.vibes && mediaPlaying();
+  float bass, treble, loud;
+  beatBands(bass, treble, loud);
+  a.lively = a.music && loud > 0.75f && bass > 0.45f;  // a full, strong sound
   a.faceDown = faceDown(body);
+  a.posture = posture;
   a.lateNight = late();
   struct tm t;
   uint32_t day;
@@ -90,18 +127,36 @@ static Around around(uint32_t now) {
 // Things that happen are answered at once, rather than at the next quiet moment.
 static void notice(uint32_t now) {
   static int wasWaiting = 0, wasRunning = 0;
-  static bool wasIn = true, wasHot = false;
+  static bool wasIn = true, wasHot = false, wasMusic = false, tellFull = true, tellLow = true, tellVeryLow = true;
+  static uint32_t lastNote = 0;
+  static int wasNotes = -1;
   int waiting = st.ask.active, running = 0;
   for (auto& s : st.sessions) {
     waiting += s.used && s.state == "waiting";
     running += s.used && s.state == "running";
   }
-  bool in = cableIn();
-  if (waiting > wasWaiting) become(OWL_SURPRISED, now, 0);
-  else if (running < wasRunning && waiting == wasWaiting) become(OWL_LOVE, now, 0);  // one finished
-  else if (in && !wasIn) become(OWL_HAPPY, now, 0);
-  else if (hot && !wasHot) become(OWL_HOT, now, 0);
-  wasWaiting = waiting, wasRunning = running, wasIn = in, wasHot = hot;
+  bool in = cableIn(), music = cfg.vibes && mediaPlaying();
+  int percent = batteryPercent();
+  // Each battery remark is made once: the next one waits until the battery has gone well the other way.
+  if (percent < 90 || !in) tellFull = true;
+  if (percent > 30 || in) tellLow = tellVeryLow = true;
+  // Every message that arrives, from any app, makes the owl look: the toast and lights may be quiet, it is not.
+  uint32_t newest = st.noteCount ? st.notes[0].uid : 0;
+  bool fresh = wasNotes >= 0 && newest && newest != lastNote && st.noteCount >= wasNotes;
+  lastNote = newest, wasNotes = st.noteCount;
+  Mood heard = OWL_AWAKE;
+  if (waiting > wasWaiting) heard = OWL_SURPRISED;
+  else if (fresh) heard = OWL_LOOKING;
+  else if (running < wasRunning && waiting == wasWaiting) heard = OWL_LOVE;  // one finished
+  else if (in && !wasIn) heard = OWL_CHARGING;
+  else if (hot && !wasHot) heard = OWL_HOT;
+  else if (in && percent >= 100 && tellFull) tellFull = false, heard = OWL_FULL;
+  else if (!in && percent <= 10 && tellVeryLow) tellVeryLow = tellLow = false, heard = OWL_LOW;
+  else if (!in && percent <= 20 && tellLow) tellLow = false, heard = OWL_LOW;
+  else if (music && !wasMusic && mood != OWL_ASLEEP) heard = OWL_GROOVE;
+  if (heard != OWL_AWAKE) become(heard, now, 0);
+  if (heard != OWL_AWAKE && heard != OWL_LOOKING) fxReact(heard);  // a message has lights and a buzz of its own
+  wasWaiting = waiting, wasRunning = running, wasIn = in, wasHot = hot, wasMusic = music;
 }
 
 // What it says when you do something to it. Looking about and dozing are silent.
@@ -144,6 +199,8 @@ void owlPoll() {
   M5.Imu.update();
   if (M5.Imu.getAccel(&ax, &ay, &az)) {
     Moved moved = motionFeed(body, ax, ay, az, now);
+    // Push the device sideways and the eyes lag behind, then swing back: they follow the movement.
+    swing = constrain(swing * 0.82f - (ax - body.x) * 2.4f, -0.9f, 0.9f);
     if (now - buzzedAt > 600) {  // not its own buzzing
       if (moved == Moved::Shaken) owlFeel(moved);
       if (moved == Moved::Lifted) liftedAt = now | 1;
@@ -160,23 +217,28 @@ void owlPoll() {
     hot = heat > (hot ? HOT_AT - 4 : HOT_AT) && heat < 120;
   }
   notice(now);
+  notePosture(now);
   if ((int32_t)(now - moodUntil) < 0) return;
   if (mood == OWL_AWAKE) {
     become(owlNext(mind, around(now)), now, 0);
   } else if (mood == OWL_ASLEEP) {
     if (owlNext(mind, around(now)) == OWL_ASLEEP) moodUntil = now + owlMoodMs(OWL_ASLEEP);  // sleeps on
     else become(OWL_BLINK_TWICE, now, 0);
+  } else if (mood == OWL_GROOVE && cfg.vibes && mediaPlaying()) {
+    moodUntil = now + owlMoodMs(OWL_GROOVE);  // it keeps listening for as long as the music plays
   } else {
     become(OWL_AWAKE, now, 0);
   }
 }
 
 Mood owlMood() { return mood; }
+int owlDays() { load(); return rhythm.days; }
+const char* owlPosture() { return postureName(posture); }
 uint32_t owlMoodAt() { return moodAt; }
 void owlForce(Mood next, uint32_t ms) {
-  if (next < OWL_MOODS) become(next, millis(), ms);
+  if ((unsigned)next < (unsigned)OWL_MOODS) become(next, millis(), ms);
 }
 void owlTilt(float& x, float& y) {
-  x = constrain(-body.x * 2.2f, -1.0f, 1.0f);
+  x = constrain(-body.x * 2.2f + swing, -1.0f, 1.0f);
   y = constrain((body.z - 0.6f) * 1.2f, -1.0f, 1.0f);
 }

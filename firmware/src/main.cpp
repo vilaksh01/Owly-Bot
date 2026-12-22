@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Owly, a pocket companion for M5Stack Core2: phone notifications, AI agents, media remote.
 // ble.cpp talks to phone and computers, protocol.cpp reads agent messages,
 // ui.cpp draws and takes touch, fx.cpp does sound, vibration and lights.
@@ -13,6 +14,7 @@
 #include "services/alarms.h"
 #include "services/sync.h"
 #include "services/friends.h"
+#include "services/screenshot.h"
 #include "core/pet_rules.h"
 #include "apps/welcome.h"
 #include "core/lists.h"
@@ -20,6 +22,11 @@
 #include "services/play.h"
 #include "hal/recorder.h"
 #include "apps/focus.h"
+#include "hal/beat.h"
+#include "core/place.h"
+#include "core/cards.h"
+#include "core/music_log.h"
+#include "services/listening.h"
 #include "hal/fx.h"
 #include "core/media.h"
 #include "net/net.h"
@@ -30,11 +37,13 @@
 #include "core/state.h"
 #include "core/store.h"
 #include "services/owl.h"
+#include "ui/emoji.h"
 #include "ui/saver.h"
 #include "ui/ui.h"
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
 #include "hal/power.h"
+#include "hal/volumes.h"
 #include "hal/ota.h"
 
 State st;
@@ -86,8 +95,8 @@ static void clockFromRtc() {
   setClock(d.date.year, d.date.month, d.date.date, d.time.hours, d.time.minutes, d.time.seconds);
 }
 
-// Text from a phone or computer, cut to `maxLen` characters. What the fonts cannot draw (emoji,
-// direction marks, scripts that need shaping) is left out.
+// Text from a phone or computer, cut to `maxLen` characters. What the fonts cannot draw (most emoji,
+// direction marks, scripts that need shaping) is left out; the emoji it has pictures for stay.
 String plain(const String& in, size_t maxLen) {
   String out;
   out.reserve(min((size_t)in.length(), maxLen));
@@ -107,6 +116,8 @@ String plain(const String& in, size_t maxLen) {
       out += (char)cp, shown++;
     } else if (cp == '\n' || cp == '\t') {
       out += ' ', shown++;
+    } else if (emojiKnown(cp)) {
+      out += in.substring(i, i + n), shown++;
     } else if (cp >= 0xA0 && cp < 0x10000 && lv_font_get_glyph_dsc(&owlyFont14, &glyph, cp, 0) &&
                !glyph.is_placeholder && glyph.box_w) {
       out += in.substring(i, i + n), shown++;
@@ -133,6 +144,21 @@ String deviceName(const String& in) {
     }
   }
   return plain(name, 16);
+}
+
+// Priority, core and the least stack each task has ever had left: the numbers a reliability review
+// needs. Tasks that the radio stacks own are looked up by name, and left out when they are not running.
+static void reportTasks(Stream& out) {
+  static const char* const NAMES[] = {"loopTask", "ble-worker", "lua", "rec", "nimble_host", "btController", "wifi",
+                                      "tiT", "sys_evt", "esp_timer", "Tmr Svc", "ipc0", "ipc1", "IDLE0", "IDLE1"};
+  out.printf("%-12s %4s %4s %10s\n", "task", "prio", "core", "stack left");
+  for (const char* name : NAMES) {
+    TaskHandle_t h = xTaskGetHandle(name);
+    if (!h) continue;
+    int core = xTaskGetAffinity(h);
+    out.printf("%-12s %4u %4s %8u B\n", name, (unsigned)uxTaskPriorityGet(h), core > 1 ? "any" : core ? "1" : "0",
+               (unsigned)uxTaskGetStackHighWaterMark(h));
+  }
 }
 
 // The same JSON lines are accepted over USB serial, for testing without Bluetooth.
@@ -166,8 +192,12 @@ static void serviceSerial() {
         fxTest(Serial);
       } else if (line.startsWith("bustest")) {
         uiBusTest(Serial, line.length() > 8 ? line.substring(8).toInt() : 80);
+      } else if (line == "tasks") {
+        reportTasks(Serial);
       } else if (line == "bench") {
+        disableLoopWDT();  // it opens every screen in one go, which takes longer than the watchdog allows
         uiBench(Serial);
+        enableLoopWDT();
       } else if (line == "splash") {
         uiShowSplash();
       } else if (line == "rec") {
@@ -175,7 +205,12 @@ static void serviceSerial() {
         else if (!recStart()) Serial.println(recError());
         Serial.printf("recording=%d ms=%u level=%d\n", recActive(), (unsigned)recMillis(), recLevel());
       } else if (line.startsWith("sdtest")) {  // sdtest [MHz]: 1 MB to the card
-        static uint8_t block[4096];
+        uint8_t* block = (uint8_t*)heap_caps_malloc(4096, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (!block) {
+          Serial.println("sdtest: no memory");
+          line = "";
+          continue;
+        }
         int mhz = line.length() > 7 ? line.substring(7).toInt() : 0;
         if (mhz) {
           SD.end();
@@ -188,7 +223,7 @@ static void serviceSerial() {
         for (int i = 0; f && i < 256 && failed < 4; i++) {
           uint32_t t = millis();
           feedLoopWDT();
-          if (f.write(block, sizeof(block)) == sizeof(block)) ok++;
+          if (f.write(block, 4096) == 4096) ok++;
           else {
             failed++;
             if (first < 0) first = i;
@@ -201,6 +236,7 @@ static void serviceSerial() {
         Serial.printf("sdtest: ok=%d failed=%d first=%d slowest=%u ms total=%u ms type=%d\n", ok, failed, first,
                       (unsigned)worst, (unsigned)(millis() - begin), (int)SD.cardType());
         SD.remove("/owly/sdtest.bin");
+        free(block);
       } else if (line == "charge") {
         uiShowCharge();
       } else if (line == "who") {
@@ -213,7 +249,8 @@ static void serviceSerial() {
         bleRename(st.target, line.substring(min((int)line.length(), 5)));
       } else if (line.startsWith("look ")) {  // look APPEARANCE COLOUR, not saved
         int theme, skin;
-        if (sscanf(line.c_str() + 5, "%d %d", &theme, &skin) == 2) cfg.theme = theme, cfg.skin = skin, rebuildPage();
+        if (sscanf(line.c_str() + 5, "%d %d", &theme, &skin) == 2)
+          cfg.theme = constrain(theme, 0, 2), cfg.skin = constrain(skin, 0, themeCount() - 1), rebuildPage();
       } else if (line == "texts") {
         uiTexts(Serial);
       } else if (line == "mem") {
@@ -246,6 +283,20 @@ static void serviceSerial() {
         Serial.printf("script %s running=%d\n%s", scriptName().c_str(), (int)scriptRunning(), scriptLog().c_str());
       } else if (line == "devices") {
         uiShowDevices();
+      } else if (line == "shot save") {  // a screenshot onto the card, as the panel's camera does
+        String problem, name = screenshotNow(problem);
+        Serial.println(name.length() ? "shot saved " + name : "shot failed: " + problem);
+      } else if (line.startsWith("file /Pictures/Screenshots/") && line.indexOf("..") < 0) {  // one screenshot over USB, to check it
+        File f = SD.open(line.substring(5));
+        if (!f) {
+          Serial.println("file missing");
+        } else {
+          Serial.printf("FILE %u\n", (unsigned)f.size());
+          uint8_t block[512];
+          for (size_t n; (n = f.read(block, sizeof(block))) > 0;) Serial.write(block, n);
+          Serial.println();
+          f.close();
+        }
       } else if (line == "shot") {
         disableLoopWDT();  // sending a picture over USB takes longer than the watchdog allows
         uiScreenshot(Serial);
@@ -269,8 +320,8 @@ static void serviceSerial() {
       } else if (line == "sd") {
         Serial.println(storeSummary());
       } else if (line.startsWith("drag ")) {  // drag X1 Y1 X2 Y2
-        int x1, y1, x2, y2;
-        if (sscanf(line.c_str() + 5, "%d %d %d %d", &x1, &y1, &x2, &y2) == 4) uiDrag(x1, y1, x2, y2);
+        int x1, y1, x2, y2, hold = 0;  // drag X1 Y1 X2 Y2 [HOLD_MS]
+        if (sscanf(line.c_str() + 5, "%d %d %d %d %d", &x1, &y1, &x2, &y2, &hold) >= 4) uiDrag(x1, y1, x2, y2, constrain(hold, 0, 3000));
       } else if (line.startsWith("media ")) {  // media 205 = play/pause
         bleMedia(line.substring(6).toInt());
       } else if (line == "usage clear") {  // forget every usage reading, on the card too
@@ -291,14 +342,14 @@ static void serviceSerial() {
       } else if (line == "welcome") {  // setup again, without erasing anything
         welcomeShow();
       } else if (line.startsWith("meet ")) {  // meet 0 or 1
-        cfg.meet = line.substring(5).toInt();
+        cfg.meet = line.substring(5).toInt() != 0;
         settingsSave();
       } else if (line == "friends forget") {  // as if no owl had ever been met
         friendsForget();
       } else if (line.startsWith("petname ")) {  // petname NAME: shown, not saved
         petNameShow(line.substring(8).c_str());
       } else if (line.startsWith("wear ")) {  // try something on the owl; not saved
-        cfg.wear = line.substring(5).toInt() % WEARS;
+        cfg.wear = constrain((int)line.substring(5).toInt(), 0, WEARS - 1);
       } else if (line.startsWith("friend ")) {  // friend NAME WAVES: as if that Owly were heard
         OwlCard card = {};
         String rest = line.substring(7);
@@ -308,6 +359,58 @@ static void serviceSerial() {
         card.skin = 1;
         card.wear = WEAR_CROWN;
         friendsHear(card, -50);
+      } else if (line.startsWith("music")) {  // music [TITLE]: pretend something is playing; music off stops it
+        bool off = line.endsWith("off");
+        np.playing = !off, np.title = off ? String() : line.length() > 6 ? line.substring(6) : String("Test song");
+        np.atMs = np.changedMs = millis();
+        np.conn = st.target, np.duration = 214, np.elapsed = 42;  // shows on the player of what is connected
+        np.modes = true, np.shuffle = 1, np.repeat = 1, np.pretend = !off;
+        st.dirty = true;
+        Serial.println(off ? "music off" : "music on");
+      } else if (line == "beat" || line == "beat on" || line == "beat off") {  // what the microphone hears of the music
+        if (line != "beat") cfg.beatMic = line == "beat on";  // not saved
+        beatReport(Serial);
+      } else if (line == "micswap") {  // the recorder takes the microphone from the beat listener, without reading a sample
+        bool was = beatListening();
+        fxHoldAudio(true);
+        bool let = !beatListening(), got = M5.Mic.begin();
+        M5.Mic.end();
+        fxHoldAudio(false);
+        Serial.printf("micswap: was=%d let=%d got=%d\n", was, let, got);
+      } else if (line == "card fill") {  // sample words on the newest card, to look at a design
+        if (cardCount()) {
+          Card last = cardAt(cardCount() - 1);
+          strlcpy(last.name, "Ada Lovelace", sizeof(last.name)), strlcpy(last.role, "Programmer", sizeof(last.role));
+          strlcpy(last.org, "Analytical Engines", sizeof(last.org)), strlcpy(last.phone, "+44 20 7946 0000", sizeof(last.phone));
+          strlcpy(last.email, "ada@example.org", sizeof(last.email)), strlcpy(last.url, "example.org/ada", sizeof(last.url));
+          cardSet(cardCount() - 1, last);
+        }
+        Serial.printf("cards: %d\n", cardCount());
+      } else if (line == "player") {  // what the player on the screen may offer
+        Serial.printf("player: known=%d modes=%d shuffle=%d/%d repeat=%d/%d conn=%u target=%u\n", (int)mediaKnown(), (int)np.modes,
+                      (int)np.shuffle, (int)np.canShuffle, (int)np.repeat, (int)np.canRepeat, (unsigned)np.conn, (unsigned)st.target);
+      } else if (line == "card test" || line == "card clear") {  // four cards to look at; clear removes every card
+        if (line == "card clear") {
+          while (cardCount()) cardRemove(0);
+        } else {
+          int owl = 0;  // the first of the owl's templates
+          while (owl < cardTemplates() - 1 && cardTemplate(owl).kind != CardKind::Owl) owl++;
+          const int picks[] = {1, 4, 12, owl};  // templates: a business card, one with details, a name tag, the owl
+          static const char* const names[] = {"Ada Lovelace", "Grace Hopper", "Sam Rivera", ""};
+          static const char* const roles[] = {"Programmer", "Rear Admiral", "Explorer", ""};
+          static const char* const orgs[] = {"Analytical Engines", "Navy", "Owly club", ""};
+          for (int i = 0; i < 4; i++) {
+            Card made = cardFromTemplate(picks[i]);
+            strlcpy(made.name, names[i], sizeof(made.name)), strlcpy(made.role, roles[i], sizeof(made.role));
+            strlcpy(made.org, orgs[i], sizeof(made.org));
+            if (made.kind == CardKind::Contact) {
+              strlcpy(made.phone, "+44 20 7946 0000", sizeof(made.phone)), strlcpy(made.email, "hello@example.org", sizeof(made.email));
+              strlcpy(made.url, "example.org", sizeof(made.url));
+            }
+            cardSet(cardCount(), made);
+          }
+        }
+        Serial.printf("cards: %d\n", cardCount());
       } else if (line == "demo") {  // screenshots: your own content off the screen until a restart
         bleSetOn(false);
         st.noteCount = st.unread = 0;
@@ -319,7 +422,7 @@ static void serviceSerial() {
       } else if (line == "owl lift" || line == "owl shake") {  // as if it had been moved
         owlFeel(line == "owl lift" ? Moved::Lifted : Moved::Shaken);
       } else if (line.startsWith("owl ")) {  // owl N: a mood from core/owl_mind.h, for 30 s
-        owlForce((Mood)line.substring(4).toInt(), 30000);
+        owlForce((Mood)constrain((int)line.substring(4).toInt(), 0, OWL_MOODS - 1), 30000);
       } else if (line.startsWith("saver ")) {  // saver 1..5: start a screensaver
         uiShowSaver(line.substring(6).toInt());
       } else if (line.startsWith("wall ")) {  // wall N: choose a wallpaper, 0 = plain
@@ -329,10 +432,10 @@ static void serviceSerial() {
       } else if (line.startsWith("page ")) {
         uiShowPage(line.substring(5).toInt());
       } else if (line.startsWith("skin ")) {
-        cfg.skin = line.substring(5).toInt() % themeCount();  // not saved
+        cfg.skin = constrain((int)line.substring(5).toInt(), 0, themeCount() - 1);  // not saved
         uiShowPage(0);
       } else if (line.startsWith("theme ")) {
-        cfg.theme = line.substring(6).toInt() % 3;  // not saved
+        cfg.theme = constrain((int)line.substring(6).toInt(), 0, 2);  // not saved
         st.dirty = true;
       } else if (line.length()) {
         protocolLine(0xFFFE, line);
@@ -369,6 +472,8 @@ static void noteRestart() {
   memset(stuckTask, 0, sizeof(stuckTask));
   Serial.printf("boot: %s %s\n", bootReason, stuck.c_str());
   Serial.printf("boot: slot %s, version %s\n", esp_ota_get_running_partition()->label, OWLY_VERSION);
+  Serial.println(OWLY_SIGNATURE);
+  Serial.println(OWLY_BUILD);
   if (!storeReady() || (esp_reset_reason() != ESP_RST_PANIC && !strstr(bootReason, "froze"))) return;
   File f = SD.open("/owly/crashes.txt", FILE_APPEND);
   if (f) f.printf("%s  %s %s\n", timeNow().c_str(), bootReason, stuck.c_str()), f.close();
@@ -382,20 +487,28 @@ void setup() {
   auto m5cfg = M5.config();
   m5cfg.serial_baudrate = 115200;
   M5.begin(m5cfg);
-  // Anything over 64 bytes goes to the 8 MB of external RAM unless it asks otherwise: the
+  // Anything over 16 bytes goes to the 8 MB of external RAM unless it asks otherwise: the
   // internal RAM is what Wi-Fi and Bluetooth need, and running out of it froze the device.
-  heap_caps_malloc_extmem_enable(64);
+  heap_caps_malloc_extmem_enable(16);
   fontsBegin();  // text is tidied against them, so before anything arrives
   settingsLoad();
+  weatherLoad();
+  cardsLoad();
+  musicLogLoad();
+  fontsChoose(cfg.lang);
+  uiBootSplash();  // something to look at while the rest starts, and the card is slow
   fxBegin();
   playModeBoot();  // picks the set of pairings, before any Bluetooth
   clockFromRtc();
   alarmsBegin();
   storeBegin();
+  volumesWarm();
+  screenshotsTidy();
   listsBegin();
   noteRestart();
   powerBegin();
   uiBegin();
+  emojiBegin();
   if (playModeActive()) playBegin();
   else bleBegin();
   if (!playModeActive() && !cfg.welcomed && !bleBondCount()) welcomeShow();  // a new Owly
@@ -411,11 +524,14 @@ void loop() {
   else blePoll();
   serviceSerial();
   uiPoll();
+  screenshotPoll();
   recorderPoll();
   fxPoll();
   storePoll();
   netPoll();
   scriptPoll();
+  listeningPoll();
+  volumesPoll();
   focusPoll();
   alarmsPoll();
   syncPoll();

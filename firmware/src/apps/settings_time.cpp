@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "apps/settings_time.h"
 
 #include <time.h>
@@ -9,12 +10,11 @@
 #include "net/net.h"
 #include "ui/fonts.h"
 #include "ui/ui_kit.h"
+#include "core/lang.h"
 
 namespace {
 
 constexpr long QUARTER = 15 * 60, WEST = -12 * 3600L, EAST = 14 * 3600L;
-const char* const MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
 enum Part { DAY, MONTH, YEAR, HOUR, MINUTE, PARTS };
 int draft[PARTS];
@@ -22,7 +22,7 @@ lv_obj_t* shown[PARTS];
 void (*finished)() = nullptr;
 
 String zoneText() {
-  if (!netZoneKnown()) return "Not set";
+  if (!netZoneKnown()) return T("Not set");
   long minutes = netZone() / 60, size = labs(minutes);
   char text[24];
   snprintf(text, sizeof(text), "UTC%c%ld:%02ld", minutes < 0 ? '-' : '+', size / 60, size % 60);
@@ -49,7 +49,7 @@ int daysIn(int month, int year) {  // month from 0
 
 String partText(int part) {
   int v = draft[part];
-  if (part == MONTH) return MONTHS[v];
+  if (part == MONTH) return monthShort(v, cfg.lang);
   if (part == HOUR && cfg.hour12) return String(v % 12 ? v % 12 : 12) + (v < 12 ? " AM" : " PM");
   if (part == HOUR || part == MINUTE) return (v < 10 ? "0" : "") + String(v);
   return String(v);

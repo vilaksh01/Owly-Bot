@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Every screen is an app. The shell (ui.cpp) owns navigation, the header, the three circles,
 // overlays and sleep; an app only draws itself and reacts.
 #pragma once
 #include <Arduino.h>
 #include <lvgl.h>
 
-enum Page : uint8_t { HOME, APPS, INBOX, AGENTS, REMOTE, RECORDER, FILES, PET, PLAY, SETTINGS, CALC, FOCUS, SCRIPTS, WIFI, APPRUN, CLOCKAPP, TODO, NOTES, SPEND,
+enum Page : uint8_t { HOME, APPS, INBOX, AGENTS, REMOTE, RECORDER, FILES, PET, PLAY, SETTINGS, CALC, FOCUS, SCRIPTS, WIFI, APPRUN, CLOCKAPP, TODO, NOTES, SPEND, WEATHER, CARDS,
                       PAGE_COUNT };
 
 struct App {
@@ -21,12 +22,15 @@ struct App {
 };
 extern const App homeApp, appsApp, inboxApp, agentsApp, remoteApp, recorderApp, filesApp, petApp, playApp,
     settingsApp, calcApp, focusApp, scriptsApp, wifiApp, runnerApp, clockApp,
-    todoApp, notesApp, spendApp;
+    todoApp, notesApp, spendApp, weatherApp, cardsApp;
 
 // ---- what the shell offers to apps ----
 void openPage(Page page);
+void filesShow(const String& path);  // open Files on this file, on the card
 void goBack();
-void rebuildPage();  // redraw on the next pass, keeping the scroll position
+void rebuildPage(int scroll = -1);  // redraw on the next pass, at the same scroll position or at this one
+int pageScroll();  // how far the page's list is scrolled
+bool appsLifting();  // an icon is being dragged on the Apps screen: swipes are not for the page
 int currentPage();
 void stayAwake();
 void toggleQuiet();

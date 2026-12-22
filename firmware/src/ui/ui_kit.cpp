@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/ui_kit.h"
+#include "ui/emoji.h"
+#include "core/lang.h"
 
 #include <M5Unified.h>
 #include <time.h>
@@ -35,6 +38,13 @@ static const Theme THEMES[] = {
      {0x000500, 0x06190B, 0x0F3317, 0xC9FFD4, 0x5FA873, 0x041407, 0xC9FFD4}, {}, 1},
     {"E-paper", 0x1A1917, {},
      {0xECEAE2, 0xDFDCD2, 0xCCC9BF, 0x141311, 0x4A4842, 0xF6F4EE, 0x141311}, 2},
+    // After these, the saved choice is a place in this list: only add at the end.
+    {"Forest", 0x4CC38A,
+     {0x060D09, 0x101B15, 0x1E2F25, 0xE8F3EC, 0x86A08F, 0x0E2217, 0xBFEBD3}, {}, 1},
+    {"Sunset", 0xFF7A59,
+     {0x140B10, 0x24141B, 0x3A222B, 0xFFEFE6, 0xC59A94, 0x2A1620, 0xFFB38A}, {}, 1},
+    {"Sakura", 0xE0457B, {},
+     {0xFBEFF1, 0xFFFFFF, 0xF3D9DE, 0x2B1B20, 0x8A6A72, 0xFFFFFF, 0x2B1B20}, 2},
 };
 static const char* const PAPER_THEME = "E-paper";
 
@@ -125,6 +135,8 @@ String timeOfDay(int hour, int minute) {
   return cfg.hour12 ? s + " " + amPm(hour) : s;
 }
 
+String T(const char* english) { return tr(english, cfg.lang); }
+
 lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colour, int radius) {
   lv_obj_t* o = lv_obj_create(parent);
   lv_obj_remove_style_all(o);
@@ -141,14 +153,15 @@ lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colour, int
 lv_obj_t* label(lv_obj_t* parent, const String& s, const lv_font_t* font, uint32_t colour, int x, int y,
                 int width) {
   lv_obj_t* l = lv_label_create(parent);
-  lv_obj_set_style_text_font(l, font, 0);
+  const char* shown = tr(s.c_str(), cfg.lang);  // in the chosen language, when there are words for it
+  lv_obj_set_style_text_font(l, hasEmoji(shown) ? withEmoji(font) : font, 0);
   lv_obj_set_style_text_color(l, hex(colour), 0);
   lv_obj_set_pos(l, x, y);
   if (width) {
     lv_obj_set_size(l, width, lv_font_get_line_height(font));
     lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
   }
-  lv_label_set_text(l, s.c_str());
+  lv_label_set_text(l, shown);
   return l;
 }
 
@@ -259,6 +272,15 @@ lv_obj_t* equalizer(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colou
   lv_obj_add_event_cb(o, onEqualizer, LV_EVENT_DRAW_MAIN_END, (void*)(uintptr_t)colour);
   lv_obj_add_event_cb(o, onEqualizer, LV_EVENT_DELETE, (void*)(uintptr_t)colour);
   return o;
+}
+
+lv_obj_t* backBar(lv_obj_t* parent, const String& title, lv_event_cb_t back, int y) {
+  lv_obj_t* disc = box(parent, 4, y, 28, 28, pal->card, LV_RADIUS_CIRCLE);
+  lv_obj_center(label(disc, LV_SYMBOL_LEFT, &owlyFont16, pal->text, 0, 0));
+  lv_obj_set_ext_click_area(disc, 12);
+  pressable(disc, back);
+  if (title.length()) label(parent, title, &owlyFont16, pal->text, 40, y + 5, 200);
+  return disc;
 }
 
 // One reading pace for every line that is too long, with a rest at its start on each pass. The
@@ -435,6 +457,17 @@ void segmentRow(lv_obj_t* list, const char* title, uint8_t* value, const char* c
   lv_obj_set_style_text_color(m, hex(pal->text), LV_PART_ITEMS);
   lv_obj_set_style_bg_color(m, hex(pal->accent), (uint32_t)LV_PART_ITEMS | (uint32_t)LV_STATE_CHECKED);
   lv_obj_set_style_text_color(m, hex(PAPER), (uint32_t)LV_PART_ITEMS | (uint32_t)LV_STATE_CHECKED);
+  if (cfg.lang) {  // the matrix keeps the list it is given, so it gets a translated copy of its own
+    int n = 0;
+    while (*map[n]) n++;
+    const char** words = (const char**)lv_malloc((n + 1) * sizeof(char*));
+    if (words) {
+      for (int i = 0; i < n; i++) words[i] = tr(map[i], cfg.lang);
+      words[n] = "";
+      map = words;
+      lv_obj_add_event_cb(m, [](lv_event_t* e) { lv_free(lv_event_get_user_data(e)); }, LV_EVENT_DELETE, words);
+    }
+  }
   lv_buttonmatrix_set_map(m, map);
   lv_buttonmatrix_set_button_ctrl_all(m, LV_BUTTONMATRIX_CTRL_CHECKABLE);
   lv_buttonmatrix_set_one_checked(m, true);
@@ -804,6 +837,116 @@ void drawIcon(lv_layer_t* l, Icon icon, float cx, float cy, float k, uint32_t in
       box_(0, 5, 10, 18, 3, ink);
       box_(0, 2, 3.4f, 6, 2, cut);
       break;
+    case Icon::Camera:
+      box_(0, 2, 24, 16, 4, ink);
+      box_(-5, -7, 8, 5, 2, ink);
+      box_(0, 2, 10, 10, 99, cut);
+      box_(0, 2, 5, 5, 99, ink);
+      break;
+    case Icon::Cloud:
+    case Icon::Partly:
+    case Icon::Fog:
+    case Icon::Rain:
+    case Icon::Snow:
+    case Icon::Storm: {
+      float up = icon == Icon::Rain || icon == Icon::Snow || icon == Icon::Storm || icon == Icon::Fog ? -4.0f : 1.0f;
+      if (icon == Icon::Partly) {  // the sun behind it, to the upper left
+        box_(-5, -6, 9, 9, 99, ink);
+        for (int i = 0; i < 5; i++) {
+          float a = PI * (0.75f + i * 0.25f);
+          line(-5 + cosf(a) * 7, -6 + sinf(a) * 7, -5 + cosf(a) * 10, -6 + sinf(a) * 10, 2.0f, ink);
+        }
+        box_(3, 4, 16, 9, 4.5f, cut);  // a rim of the background around the cloud
+      }
+      float x = icon == Icon::Partly ? 3.0f : 0.0f, y = icon == Icon::Partly ? 3.0f : up;
+      float s = icon == Icon::Partly ? 0.72f : 1.0f;
+      box_(x - 5.5f * s, y + 2 * s, 9 * s, 9 * s, 99, ink);
+      box_(x, y - 2 * s, 12 * s, 12 * s, 99, ink);
+      box_(x + 6 * s, y + 2 * s, 9 * s, 9 * s, 99, ink);
+      box_(x + 0.5f * s, y + 4 * s, 18 * s, 7 * s, 3.5f * s, ink);
+      if (icon == Icon::Rain) {
+        for (int i = -1; i <= 1; i++) line(i * 6 - 1, 8, i * 6 - 3, 13, 2.2f, ink);
+      } else if (icon == Icon::Snow) {
+        for (int i = -1; i <= 1; i++) box_(i * 6, 11, 3.4f, 3.4f, 99, ink);
+      } else if (icon == Icon::Storm) {
+        tri(1.5f, 6, -3, 12, 1, 12, ink);
+        tri(-1, 10, 4, 10, -1.5f, 17, ink);
+      } else if (icon == Icon::Fog) {
+        line(-9, 9, 9, 9, 2.2f, ink);
+        line(-6, 13, 12, 13, 2.2f, ink);
+      }
+      break;
+    }
+    case Icon::Globe:
+      box_(0, 0, 24, 24, 99, ink);
+      box_(0, 0, 14, 24, 99, cut);  // a meridian: the ring that is left is its line
+      box_(0, 0, 11.6f, 24, 99, ink);
+      line(-12, 0, 12, 0, 1.8f, cut);
+      line(-10, -6.5f, 10, -6.5f, 1.6f, cut);
+      line(-10, 6.5f, 10, 6.5f, 1.6f, cut);
+      line(0, -12, 0, 12, 1.8f, cut);
+      break;
+    case Icon::Qr:  // the plain owl stamp: the Cards app
+    case Icon::StampTie:
+    case Icon::StampGlobe:
+    case Icon::StampMail:
+    case Icon::StampNote:
+    case Icon::StampCoin:
+    case Icon::StampMusic: {
+      box_(0, 0, 26, 26, 4, ink);  // the stamp, with its edge worn into small notches
+      for (int i = -3; i <= 3; i++) {
+        float p = i * 3.5f;
+        box_(p, -13, 2, 2, 99, cut), box_(p, 13, 2, 2, 99, cut), box_(-13, p, 2, 2, 99, cut), box_(13, p, 2, 2, 99, cut);
+      }
+      box_(0, 0, 21, 21, 3, cut);
+      tri(-8.6f, -9, -4.2f, -8.2f, -8.6f, -4.6f, ink);  // ear tufts
+      tri(8.6f, -9, 4.2f, -8.2f, 8.6f, -4.6f, ink);
+      for (int side = -1; side <= 1; side += 2) {  // eyes: a ring and a pupil
+        box_(side * 4.4f, -3.2f, 8, 8, 99, ink);
+        box_(side * 4.4f, -3.2f, 4.2f, 4.2f, 99, cut);
+        box_(side * 4.4f, -3.2f, 2, 2, 99, ink);
+      }
+      tri(-1.4f, 0.4f, 1.4f, 0.4f, 0, 3.2f, ink);  // beak
+      switch (icon) {
+        case Icon::StampTie:
+          tri(-3.6f, 5, -3.6f, 8.6f, -0.5f, 6.8f, ink);
+          tri(3.6f, 5, 3.6f, 8.6f, 0.5f, 6.8f, ink);
+          box_(0, 6.8f, 1.8f, 1.8f, 0.5f, ink);
+          break;
+        case Icon::StampGlobe:
+          box_(0, 6.8f, 6, 6, 99, ink);
+          box_(0, 6.8f, 3.8f, 3.8f, 99, cut);
+          line(-3, 6.8f, 3, 6.8f, 0.8f, ink);
+          break;
+        case Icon::StampMail:
+          box_(0, 6.8f, 8, 5, 0.8f, ink);
+          line(-3.4f, 5.3f, 0, 7.4f, 0.9f, cut);
+          line(3.4f, 5.3f, 0, 7.4f, 0.9f, cut);
+          break;
+        case Icon::StampNote:
+          line(-3.4f, 5, 3.4f, 5, 1, ink);
+          line(-3.4f, 6.8f, 3.4f, 6.8f, 1, ink);
+          line(-3.4f, 8.6f, 1, 8.6f, 1, ink);
+          break;
+        case Icon::StampCoin:
+          box_(0, 6.8f, 6.6f, 6.6f, 99, ink);
+          box_(0, 6.8f, 3.6f, 3.6f, 99, cut);
+          box_(0, 6.8f, 1.4f, 1.4f, 99, ink);
+          break;
+        case Icon::StampMusic:
+          box_(-1.6f, 8, 3.4f, 3, 99, ink);
+          line(-0.2f, 8, -0.2f, 4.2f, 1, ink);
+          line(-0.2f, 4.2f, 2.8f, 5.4f, 1, ink);
+          break;
+        default: break;  // the plain stamp
+      }
+      break;
+    }
+    case Icon::Chat:
+      box_(0, -1, 26, 18, 7, ink);
+      tri(-8, 6, -1, 6, -9, 13, ink);
+      for (int i = -1; i <= 1; i++) box_(i * 6.5f, -1, 3.2f, 3.2f, 99, cut);
+      break;
     case Icon::Moon:
       for (float y = -12; y < 12; y += 1.0f / k) {
         float mid = y + 0.5f / k, half = sqrtf(max(0.0f, 144 - mid * mid));
@@ -966,6 +1109,23 @@ lv_obj_t* iconTile(lv_obj_t* parent, int x, int y, int size, uint32_t colour, Ic
   lv_obj_add_event_cb(t, drawTileIcon, LV_EVENT_DRAW_MAIN_END,
                       (void*)(uintptr_t)((uint32_t)icon << 24 | colour));
   return t;
+}
+
+static void drawGlyph(lv_event_t* e) {
+  lv_obj_t* o = lv_event_get_target_obj(e);
+  lv_area_t a;
+  lv_obj_get_coords(o, &a);
+  float size = a.x2 - a.x1 + 1;
+  uint32_t data = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+  drawIcon(lv_event_get_layer(e), (Icon)(data >> 24), a.x1 + size / 2, a.y1 + size / 2, size / 32.0f, data & 0xFFFFFF, pal->card);
+}
+
+lv_obj_t* glyph(lv_obj_t* parent, int x, int y, int size, uint32_t ink, Icon icon) {
+  lv_obj_t* g = box(parent, x, y, size, size, pal->card, 0);
+  lv_obj_set_style_bg_opa(g, LV_OPA_TRANSP, 0);
+  lv_obj_set_clickable(g, false);  // the card under it takes the tap
+  lv_obj_add_event_cb(g, drawGlyph, LV_EVENT_DRAW_MAIN_END, (void*)(uintptr_t)((uint32_t)icon << 24 | (ink & 0xFFFFFF)));
+  return g;
 }
 
 lv_obj_t* appBadge(lv_obj_t* parent, int x, int y, int size, const String& app, bool urgent) {

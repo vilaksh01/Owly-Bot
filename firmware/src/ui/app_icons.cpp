@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
+#include "core/state.h"
 #include "ui/app_icons.h"
 
 #include <M5Unified.h>
@@ -127,11 +129,33 @@ void load(Face& face, const String& file, uint32_t disc) {
 
 }  // namespace
 
+String appAuthor(const String& path) {  // "-- by: nightjar" in the comments at the top
+  File f = SD.open(path);
+  if (!f) return String();
+  char line[LINE_LENGTH + 1];
+  String by;
+  for (int n = 0; n < HEADER_LINES && f.available() && !by.length(); n++) {
+    size_t length = f.readBytesUntil('\n', line, LINE_LENGTH);
+    line[length] = 0;
+    if (strncmp(line, "--", 2) != 0) break;
+    String text = line + 2;
+    text.trim();
+    String head = text.substring(0, 3);
+    head.toLowerCase();
+    if (head == "by:") {
+      by = text.substring(3);
+      by.trim();
+    }
+  }
+  f.close();
+  return plain(by, 24);
+}
+
 void appIconsForget() {
   for (Face& face : faces) face.read = false;
 }
 
-void appIconTile(lv_obj_t* parent, int x, int y, int slot, const String& file) {
+void appIconTile(lv_obj_t* parent, int x, int y, int slot, const String& file, int size) {
   if (slot < 0 || slot >= APP_ICON_SLOTS) return;
   Face& face = faces[slot];
   uint32_t disc = darkTheme() ? APP_DISC : INK;
@@ -140,9 +164,13 @@ void appIconTile(lv_obj_t* parent, int x, int y, int slot, const String& file) {
     lv_obj_t* image = lv_image_create(parent);
     lv_image_set_src(image, &face.image);
     lv_obj_set_pos(image, x, y);
+    if (size != APP_ICON_SIZE) {  // smaller, for a folder
+      lv_image_set_pivot(image, 0, 0);
+      lv_image_set_scale(image, 256 * size / APP_ICON_SIZE);
+    }
   } else if (face.colour >= 0) {
-    colourTile(parent, x, y, APP_ICON_SIZE, (uint32_t)face.colour, face.icon);
+    colourTile(parent, x, y, size, (uint32_t)face.colour, face.icon);
   } else {
-    iconTile(parent, x, y, APP_ICON_SIZE, disc, face.icon);
+    iconTile(parent, x, y, size, disc, face.icon);
   }
 }

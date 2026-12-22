@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/alarms.h"
 
 #include <M5Unified.h>
@@ -9,6 +10,8 @@
 #include "hal/fx.h"
 #include "core/state.h"
 #include "ui/ui_kit.h"
+#include "core/lang.h"
+#include "core/settings.h"
 
 namespace {
 
@@ -157,14 +160,17 @@ void alarmRemove(int i) {
 }
 
 String alarmRepeat(uint8_t days) {
-  if (!days) return "Once";
-  if (days == 0x7F) return "Every day";
-  if (days == 0x3E) return "Weekdays";
-  if (days == 0x41) return "Weekends";
-  static const char* const names[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-  String out;
+  if (!days) return tr("Once", cfg.lang);
+  if (days == 0x7F) return tr("Every day", cfg.lang);
+  if (days == 0x3E) return tr("Weekdays", cfg.lang);
+  if (days == 0x41) return tr("Weekends", cfg.lang);
+    String out;
   for (int i = 0; i < 7; i++)
-    if (days >> i & 1) out += (out.length() ? " " : "") + String(names[i]);
+    if (days >> i & 1) {
+      char name[16];
+      dateText(name, sizeof name, DATE_WEEKDAY, i, 1, 0, cfg.lang);
+      out += (out.length() ? " " : "") + String(name);
+    }
   return out;
 }
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Screensavers. They draw straight to the display and only what changed, which is far faster
 // than redrawing a whole screen, so motion stays smooth. While one runs, LVGL is left alone.
 #pragma once

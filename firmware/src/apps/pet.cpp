@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include <M5Unified.h>
 #include <Preferences.h>
 #include <time.h>
@@ -7,6 +8,7 @@
 #include "hal/fx.h"
 #include "apps/pet.h"
 #include "services/friends.h"
+#include "services/owl.h"
 #include "core/pet_rules.h"
 #include "core/settings.h"
 #include "hal/recorder.h"
@@ -52,6 +54,10 @@ void petEvent(PetEvent e) {
 
 static uint32_t points() { return life.tasks * 5 + life.approvals * 3 + life.pats; }
 static int level() { return 1 + (int)sqrtf(points() / 12.0f); }
+int petLevel() {
+  load();
+  return level();
+}
 static float toNext() {
   int l = level();
   float from = 12.0f * (l - 1) * (l - 1), to = 12.0f * l * l;
@@ -83,7 +89,7 @@ static const char* mood() {
     time_t t = time(nullptr);
     struct tm m;
     localtime_r(&t, &m);
-    if (m.tm_hour >= 23 || m.tm_hour < 6) return "Sleepy";
+    if (owlAsleepAt(m.tm_hour, cfg.bedtime, cfg.owlSleep)) return "Sleepy";
   }
   return "Content";
 }
@@ -197,8 +203,8 @@ static void build(lv_obj_t* scr) {
   lv_obj_t* name = label(scr, petName(), &owlyFont16, pal->accent, 16, 202);
   lv_obj_update_layout(name);
   moodLabel = label(scr, mood(), &owlyFont16, pal->text, 24 + lv_obj_get_width(name), 202);
-  lv_obj_align(label(scr, "Level " + String(level()), &owlyFont14, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -16,
-               203);
+  lv_obj_align(label(scr, T("Level") + " " + String(level()) + (owlDays() > 1 ? "  " + T("Day") + " " + String(owlDays()) : String()), &owlyFont14, pal->dim, 0, 0),
+               LV_ALIGN_TOP_RIGHT, -16, 203);
   box(scr, 16, 226, 288, 6, pal->raised, 3);
   box(scr, 16, 226, max(6, (int)(288 * toNext())), 6, SIGNAL, 3);
 }
@@ -226,8 +232,8 @@ static void tick(uint32_t now) {
   if (now - last < 33) return;
   last = now;
   lv_obj_invalidate(stage);
-  const char* line = millis() < saidUntil ? said.c_str() : mood();
-  if (strcmp(lv_label_get_text(moodLabel), line)) lv_label_set_text(moodLabel, line);
+  String line = T(millis() < saidUntil ? said.c_str() : mood());
+  if (line != lv_label_get_text(moodLabel)) lv_label_set_text(moodLabel, line.c_str());
 }
 
 const App petApp = {"Owly", build, tick, pat, nullptr, nullptr, false};

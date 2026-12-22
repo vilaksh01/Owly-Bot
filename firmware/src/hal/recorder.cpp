@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "hal/recorder.h"
 
 #include <M5Unified.h>
+#include <atomic>
 #include <SD.h>
 #include <time.h>
 
@@ -16,9 +18,11 @@ static const uint32_t RING = 256 * 1024;         // samples: 16 seconds of slack
 static const uint32_t MAX_BYTES = 2000000000UL;  // about 17 hours in one note
 
 static int16_t* ring = nullptr;
-static volatile uint32_t head = 0, tail = 0;  // samples ever written / saved
-static volatile bool running = false, taskAlive = false, paused = false;
-static volatile uint8_t level = 0;
+// Shared with the capture task on the other core. Atomics, not volatile: publishing head must also
+// publish the samples written before it.
+static std::atomic<uint32_t> head{0}, tail{0};  // samples ever written / saved
+static std::atomic<bool> running{false}, taskAlive{false}, paused{false};
+static std::atomic<uint8_t> level{0};
 static File file;
 static uint32_t written = 0, lastPatch = 0;
 static const char* error = "";
@@ -28,13 +32,19 @@ static int failures = 0;
 const char* recError() { return error; }
 bool recActive() { return running; }
 bool recPaused() { return paused; }
-uint8_t recLevel() { return paused ? 0 : level; }
+uint8_t recLevel() { return paused ? 0 : level.load(); }
 uint32_t recMillis() { return head / (RATE / 1000); }
 uint32_t wavMillis(uint32_t fileSize) { return fileSize > 44 ? (fileSize - 44) / (RATE * 2 / 1000) : 0; }
 
+// Internal RAM is scarce (Wi-Fi needs it), so the capture buffers exist only while recording, in external RAM.
 static void capture(void*) {
-  static int16_t chunks[4][CHUNK];
+  typedef int16_t Chunks[CHUNK];
+  Chunks* chunks = (Chunks*)heap_caps_malloc(4 * sizeof(Chunks), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   uint32_t queued = 0;
+  if (!chunks) {
+    error = "Out of memory";
+    running = false;
+  }
   while (running) {
     if (!M5.Mic.record(chunks[queued % 4], CHUNK, RATE)) {  // waits while two are queued
       vTaskDelay(2);
@@ -55,6 +65,7 @@ static void capture(void*) {
     head += CHUNK;
   }
   while (M5.Mic.isRecording()) vTaskDelay(1);
+  free(chunks);
   taskAlive = false;
   vTaskDelete(nullptr);
 }
@@ -124,17 +135,27 @@ bool recStart() {
   paused = false;
   running = taskAlive = true;
   lastPatch = millis();
-  xTaskCreatePinnedToCore(capture, "rec", 4096, nullptr, 4, nullptr, 0);
+  if (xTaskCreatePinnedToCore(capture, "rec", 4096, nullptr, 4, nullptr, 0) != pdPASS) {
+    running = taskAlive = false;  // no memory for a task: say so rather than wait for one
+    M5.Mic.end();
+    fxHoldAudio(false);
+    file.close();
+    error = "Out of memory";
+    return false;
+  }
   return true;
 }
 
-// Move what the task captured onto the card.
+// Move what the task captured onto the card. The copy buffer is internal RAM, kept only while a note is being saved.
+static uint8_t* block = nullptr;
+
 static void drain(int blocks) {
+  if (!block) block = (uint8_t*)heap_caps_malloc(4096, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  if (!block) return;
   while (blocks-- > 0 && head != tail) {
     uint32_t at = tail % RING;
     uint32_t n = min<uint32_t>(min<uint32_t>(head - tail, 2048), RING - at);
     // The card gets a copy from internal memory: it must not wait on the PSRAM mid-transfer.
-    static uint8_t block[4096];
     memcpy(block, ring + at, n * 2);
     size_t done = file.write(block, n * 2);
     if (done != n * 2) {
@@ -163,6 +184,8 @@ static void finish() {
   drain(1000);
   writeHeader();
   file.close();
+  free(block);
+  block = nullptr;
   fxHoldAudio(false);
   level = 0;
 }

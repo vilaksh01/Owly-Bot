@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Start-up animation: the word "Owly" is written in one stroke weight, then its letters
 // become the bird. The O splits into two eyes, the w folds into the beak, the l and y rise
 // into ear tufts. Everything is a polyline, so the change is a true vector morph.

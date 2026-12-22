@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/play.h"
 #include "hal/board.h"
 
@@ -12,6 +13,7 @@
 #include <nvs.h>
 
 #include "hal/fx.h"
+#include "core/pointer.h"
 #include "core/store.h"
 
 static bool active = false;
@@ -58,6 +60,7 @@ void playModeSwitch(bool on) {
   p.begin("owlymode", false);
   p.putBool("play", on);
   p.end();
+  M5.Display.fillScreen(TFT_BLACK);  // the screen is about to go blank: better than a frozen picture
   delay(150);
   ESP.restart();
 }
@@ -157,8 +160,8 @@ void playBegin() {
 bool playConnected() { return connected; }
 
 // ---------------------------------------------------------------- what are we playing?
-static const char* const OBJECTS[] = {"Wheel", "Board", "Paddle", "Cue", "Runner", "Plane"};
-static const char* const OUTPUTS[] = {"Game pad", "Keys", "Swipes"};
+static const char* const OBJECTS[] = {"Wheel", "Board", "Paddle", "Cue", "Runner", "Plane", "Mouse"};
+static const char* const OUTPUTS[] = {"Game pad", "Keys", "Swipes", "Mouse"};
 const char* playObjectName(PlayObject o) { return OBJECTS[(int)o]; }
 const char* playOutputName(PlayOutput o) { return OUTPUTS[(int)o]; }
 
@@ -166,7 +169,8 @@ PlayObject playRecognise(const String& game) {
   static const struct {
     const char* word;
     PlayObject object;
-  } words[] = {{"skate", PlayObject::Board},     {"snowboard", PlayObject::Board}, {"surf", PlayObject::Runner},
+  } words[] = {{"mouse", PlayObject::Mouse},     {"cursor", PlayObject::Mouse},   {"pointer", PlayObject::Mouse},
+               {"skate", PlayObject::Board},     {"snowboard", PlayObject::Board}, {"surf", PlayObject::Runner},
                {"subway", PlayObject::Runner},   {"temple", PlayObject::Runner},   {"run", PlayObject::Runner},
                {"dash", PlayObject::Runner},     {"dino", PlayObject::Runner},     {"tennis", PlayObject::Paddle},
                {"ping", PlayObject::Paddle},     {"badminton", PlayObject::Paddle},{"cricket", PlayObject::Paddle},
@@ -207,7 +211,9 @@ static void remember() {
   storeWrite("/owly/games.json", text);
 }
 
-static PlayOutput usualOutput(PlayObject o) { return o == PlayObject::Runner ? PlayOutput::Keys : PlayOutput::Pad; }
+static PlayOutput usualOutput(PlayObject o) {
+  return o == PlayObject::Runner ? PlayOutput::Keys : o == PlayObject::Mouse ? PlayOutput::Mouse : PlayOutput::Pad;
+}
 
 void playSetGame(const String& name) {
   game = name;
@@ -245,7 +251,10 @@ static Flick pulse = Flick::None;
 
 const PlayState& playState() { return state; }
 void playRecentre() { centred = false; }
-void playTouch(bool down) { touching = down; }
+void playTouch(bool down) {
+  touching = down;
+  state.scroll = down;
+}
 
 static float limit(float v) { return fmaxf(-1.0f, fminf(1.0f, v)); }
 
@@ -272,7 +281,7 @@ static void sense(uint32_t now) {
   state.steer += (limit(-(ax - restX) / 0.5f) - state.steer) * 0.45f;  // smoothed, still quick
   state.tilt += (limit(lean / 0.6f) - state.tilt) * 0.45f;
 
-  if (now < quietUntil) return;
+  if (now < quietUntil || object == PlayObject::Mouse || output == PlayOutput::Mouse) return;  // a swing is a move there
   float g = sqrtf(ax * ax + ay * ay + az * az);
   bool swings = object == PlayObject::Paddle || object == PlayObject::Cue;
   if (swings) {
@@ -386,6 +395,30 @@ static void sendSwipes(uint32_t now) {
   }
 }
 
+// Lean moves the pointer, the left key clicks, the right key right-clicks, and a finger on the
+// screen turns the same lean into the wheel. Holding a key while leaning drags.
+static void sendMouse(uint32_t now) {
+  static uint32_t before = 0;
+  static uint8_t lastButtons = 0;
+  static float carryX = 0, carryY = 0, carryW = 0;
+  float seconds = before ? fminf(0.05f, (now - before) / 1000.0f) : 0.01f;
+  before = now;
+  int dx = 0, dy = 0, wheel = 0;
+  if (state.scroll) {
+    wheel = pointerSteps(state.tilt, seconds, 14, carryW);  // forward is up, as on a wheel
+    carryX = carryY = 0;
+  } else {
+    dx = pointerSteps(state.steer, seconds, 1100, carryX);
+    dy = pointerSteps(-state.tilt, seconds, 1100, carryY);  // forward is up the screen
+    carryW = 0;
+  }
+  uint8_t buttons = (state.b ? 1 : 0) | (state.a ? 2 : 0);
+  if (!dx && !dy && !wheel && buttons == lastButtons) return;
+  lastButtons = buttons;
+  uint8_t report[4] = {buttons, (uint8_t)(int8_t)dx, (uint8_t)(int8_t)dy, (uint8_t)(int8_t)wheel};
+  mouse->notify(report, sizeof(report));
+}
+
 void playPoll() {
   Named next;
   if (xQueueReceive(names, &next, 0) == pdTRUE) {
@@ -420,5 +453,6 @@ void playPoll() {
   if (!connected) return;
   if (output == PlayOutput::Pad) sendPad(now);
   else if (output == PlayOutput::Keys) sendKeys(now);
-  else sendSwipes(now);
+  else if (output == PlayOutput::Swipe) sendSwipes(now);
+  else sendMouse(now);
 }

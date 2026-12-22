@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 # Wi-Fi and Bluetooth together need a little more instruction RAM than the ESP32 has.
 # This places the ring-buffer library in flash (ESP-IDF's RINGBUF_PLACE_FUNCTIONS_INTO_FLASH
 # option; none of our interrupt handlers run while flash is being written) by giving the

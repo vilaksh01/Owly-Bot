@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "hal/owl_voice.h"
 
 #include <math.h>
@@ -12,7 +13,8 @@ struct Hoot {
 struct Call {
   Hoot hoots[4];
   uint8_t count;
-  bool purr;  // the buzz flutters under the sound instead of following it
+  bool purr;      // the buzz flutters under the sound instead of following it
+  uint16_t echo;  // ms until the sound comes back, softer, as if from a hollow tree; 0: none
 };
 const Call CALLS[(int)OwlCall::Count] = {
     /* hello   */ {{{0, 120, 600, 620, 0.6f, 0}, {210, 280, 690, 760, 0.8f, 0.006f}}, 2, false},
@@ -22,14 +24,22 @@ const Call CALLS[(int)OwlCall::Count] = {
     /* grumpy  */ {{{0, 560, 520, 390, 0.6f, 0.012f}}, 1, false},
     /* dizzy   */ {{{0, 760, 700, 560, 0.6f, 0.09f}}, 1, true},
     /* love    */ {{{0, 200, 640, 660, 0.5f, 0.008f}, {280, 360, 660, 620, 0.55f, 0.008f}}, 2, true},
+    /* notify: a two-note "hoo-hoo", the second lower, like a call across a field */
+    {{{0, 260, 700, 740, 0.55f, 0.004f}, {380, 420, 640, 560, 0.6f, 0.006f}}, 2, false, 220},
+    /* done: one warm hoot that lifts at the end, like a pleased "hoo!" */
+    {{{0, 200, 640, 700, 0.5f, 0}, {260, 520, 720, 900, 0.6f, 0.005f}}, 2, false, 200},
+    /* urgent: three firm calls, the last held, and not to be missed */
+    {{{0, 200, 760, 680, 0.7f, 0.012f}, {300, 200, 760, 680, 0.7f, 0.012f}, {600, 420, 820, 640, 0.75f, 0.02f}},
+     3, false, 160},
 };
+const int PEAK = 16000;  // half of the loudest the sample format can hold
 int16_t* made[(int)OwlCall::Count];
 size_t lengths[(int)OwlCall::Count];
 
 uint32_t lasts(const Call& c) {
   uint32_t end = 0;
   for (int i = 0; i < c.count; i++) end = max<uint32_t>(end, c.hoots[i].atMs + c.hoots[i].ms);
-  return end;
+  return end + (c.echo ? 3 * c.echo : 0);  // room for the echoes to fade
 }
 }  // namespace
 
@@ -58,6 +68,16 @@ const int16_t* owlVoice(OwlCall call, size_t& samples) {
         float wave = sinf(phase) + 0.2f * sinf(2 * phase) + 0.05f * sinf(3 * phase) + 0.16f * breath;
         made[i][start + n] = (int16_t)constrain(wave * env * hoot.level * 19000, -32000.0f, 32000.0f);
       }
+    }
+    // Each pass adds the sound as it was heard one echo ago, so it comes back more than once, fainter.
+    for (size_t n = OWL_RATE * c.echo / 1000; c.echo && n < lengths[i]; n++)
+      made[i][n] += (int16_t)(made[i][n - OWL_RATE * c.echo / 1000] * 0.3f);
+    // The little speaker rattles when it is driven to its limit: keep the loudest moment well under.
+    int peak = 1;
+    for (size_t n = 0; n < lengths[i]; n++) peak = max(peak, abs((int)made[i][n]));
+    if (peak > PEAK) {
+      float k = (float)PEAK / peak;
+      for (size_t n = 0; n < lengths[i]; n++) made[i][n] = (int16_t)(made[i][n] * k);
     }
   }
   samples = lengths[i];

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Alarms, countdown timers and the stopwatch. They keep time on any screen and with the
 // screen off; alarms are kept across restarts, and the clock chip is asked to switch Owly
 // on for the next one if it has been powered off.

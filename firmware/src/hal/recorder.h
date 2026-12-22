@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Voice notes on the SD card (16 kHz mono WAV in /owly/notes), and playing them back.
 // A separate task keeps the microphone fed, so drawing the screen never causes gaps;
 // writing to the card happens in loop(), because the card shares its wires with the display.

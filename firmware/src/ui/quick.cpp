@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The control panel, pulled down from the top right. Laid out like the one on a phone or Mac:
 // connections and the player on top, round switches, then the two sliders, on tinted glass.
 #include "ui/quick.h"
@@ -80,7 +81,7 @@ static lv_obj_t* orb(lv_obj_t* parent, int x, int y, int size, Icon icon, bool l
   return o;
 }
 
-enum Toggle { BLUETOOTH, WIFI_, QUIET, VIBRATE, LIGHTS, TORCH, SAVER, SCREEN_OFF };
+enum Toggle { BLUETOOTH, WIFI_, QUIET, VIBRATE, LIGHTS, TORCH, SAVER, SCREEN_OFF, SCREENSHOT };
 
 static void onToggle(lv_event_t* e) {
   switch ((int)(intptr_t)lv_event_get_user_data(e)) {
@@ -114,6 +115,10 @@ static void onToggle(lv_event_t* e) {
     case SCREEN_OFF:
       quickClose();
       uiButton(2, true);
+      return;
+    case SCREENSHOT:
+      quickClose();
+      st.shotAt = (millis() + 450) | 1;  // after the panel has gone, so it is not in the picture
       return;
   }
   settingsSave();
@@ -238,10 +243,10 @@ static void fill() {
   pill(62, Icon::Bluetooth, bleOn(), "Bluetooth", blue, BLUETOOTH, onOpenDevices);
   player();
 
-  const Icon icons[] = {Icon::Bell, Icon::Wave, Icon::Sun, Icon::Torch, Icon::Battery, Icon::Moon};
-  const bool lit[] = {cfg.quiet, cfg.buzz != 0, cfg.lights != 0, false, saving() != 0, false};
-  for (int i = 0; i < 6; i++) {
-    lv_obj_t* o = orb(panel, 9 + i * 51, 118, 46, icons[i], lit[i]);
+  const Icon icons[] = {Icon::Bell, Icon::Wave, Icon::Sun, Icon::Torch, Icon::Battery, Icon::Moon, Icon::Camera};
+  const bool lit[] = {cfg.quiet, cfg.buzz != 0, cfg.lights != 0, false, saving() != 0, false, false};
+  for (int i = 0; i < 7; i++) {
+    lv_obj_t* o = orb(panel, 8 + i * 44, 121, 40, icons[i], lit[i]);
     pressable(o, onToggle, QUIET + i);
   }
 

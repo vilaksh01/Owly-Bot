@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Sideways paging that follows the finger. Drawing a whole screen takes too long to do on every
 // frame, so the page you are on and its neighbour are drawn once, and each frame only copies them.
 #pragma once

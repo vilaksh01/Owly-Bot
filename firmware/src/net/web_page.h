@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The control page served over Wi-Fi. One file, no outside scripts or fonts, so it works with no
 // internet. Once signed in it wears the device's theme, and its owl has the device's mood.
 // Everything that comes from the device is written with textContent, never as markup.
 #pragma once
 
 static const char PAGE_HTML[] = R"HTML(<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Owly</title><style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Owly</title><style>
 :root{--bg:#0b0b0d;--card:#151619;--raised:#222429;--line:#2b2d33;--text:#f4f4f2;--dim:#93959d;--accent:#ff3b30}
 @media(prefers-color-scheme:light){:root{--bg:#f3f3f1;--card:#fff;--raised:#ececea;--line:#e2e2de;--text:#111214;--dim:#66686f}}
 :root.dark{--bg:#0b0b0d;--card:#151619;--raised:#222429;--line:#2b2d33;--text:#f4f4f2;--dim:#93959d}
@@ -71,6 +72,16 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--
 #login{max-width:340px;margin:16vh auto;padding:0 16px;text-align:center}
 #login input{font-size:28px;letter-spacing:.4em;text-align:center;margin:18px 0 12px}#login button{width:100%;padding:12px}
 [hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px;margin-bottom:12px}.hero .stage,.hero .stats{margin:0}
+.hero .stats{grid-template-columns:1fr 1fr;align-content:stretch}.hero .tile:last-child{grid-column:span 2}
+@media(max-width:680px){.hero{grid-template-columns:1fr}.hero .stats{grid-template-columns:repeat(3,1fr)}.hero .tile:last-child{grid-column:auto}}
+.steps h2{display:flex;justify-content:space-between;align-items:center}.meter{height:4px;background:var(--raised);border-radius:2px;margin:2px 0 6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.step{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.step:first-of-type{border-top:0}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;color:#fff}
+.step.done .dot{background:var(--accent);border-color:var(--accent)}.step.done .what{color:var(--dim)}
+.what{flex:1;min-width:0}.what small{display:block;color:var(--dim);font-size:13px}
+.lead{color:var(--dim);font-size:14px;margin:-4px 0 14px}
 </style>
 <div id="login"><div id="doorface"></div><div class="brand">OW<i>LY</i></div><p class="hint">Enter the PIN shown on Owly</p>
 <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off"><button class="go" id="open">Connect</button><p class="hint" id="why"></p></div>
@@ -79,15 +90,18 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--
 <nav id="nav"></nav>
 <main>
 <div class="tab" id="t-Home">
-<div class="stage"><div id="face"></div><p id="who"></p></div>
-<div class="stats"><div class="tile"><b id="bat">-</b><span>Battery</span></div><div class="tile"><b id="links">-</b><span>Bluetooth devices</span></div><div class="tile"><b id="sd">-</b><span>SD card</span></div></div>
+<div class="hero"><div class="stage"><div id="face"></div><p id="who"></p></div>
+<div class="stats"><div class="tile"><b id="bat">-</b><span>Battery</span></div><div class="tile"><b id="links">-</b><span>Connected</span></div><div class="tile"><b id="sd">-</b><span>SD card</span></div></div></div>
+<section class="steps" id="setup"><h2><span>Get started <span class="hint" id="setupCount"></span></span><button class="quiet" id="hideSetup">Hide</button></h2><div class="meter"><i id="setupBar"></i></div><div id="steps"></div></section>
 <div class="grid">
-<section><h2>Send to Owly</h2><div class="row"><input id="mt" placeholder="Title"></div><div class="row"><input id="mb" placeholder="Message"></div>
+<section id="computer"><h2>Use with your computer</h2><p class="lead">For coding agents, shortcuts and music titles. One download, once.</p><div id="getbridge"></div></section>
+<section><h2>Place and weather</h2><p class="lead">Owly never guesses where you are.</p><div class="row"><input id="city" class="grow" placeholder="Town or city" aria-label="Town or city"><button class="go" id="setcity">Set</button><button class="quiet" id="nocity">Forget</button></div>
+<p class="hint" id="placeNote"></p></section>
+<section><h2>Say something on Owly</h2><div class="row"><input id="mt" placeholder="Title" aria-label="Title"></div><div class="row"><input id="mb" placeholder="Message" aria-label="Message"></div>
 <div class="row"><button class="go" id="send">Show on screen</button></div></section>
-<section><h2>Use with this computer</h2><p class="hint" style="margin:0 0 12px">For AI agents and shortcuts. Download one file and run it once.</p>
-<div class="row"><a class="btn" href="/bridge/windows">Windows</a><a class="btn" href="/bridge/unix">Mac or Linux</a></div>
-<p class="hint">Windows may warn: choose More info, then Run anyway. On Mac or Linux: <code>sh install-owly.sh</code></p></section>
 </div></div>
+<div class="tab" id="t-Cards"><section><h2>Cards</h2><p class="lead">QR codes to hold up for someone: a business card, a website, your token use, your owl.</p><div id="cardlist"></div>
+<div class="row" style="margin-top:12px"><select id="newkind" aria-label="Template"></select><button class="go" id="addcard">Add a card</button></div></section></div>
 <div class="tab" id="t-Scripts"><div class="ide">
 <section><div class="row"><h2 class="grow" style="margin:0">Code</h2><button class="quiet" id="newapp" title="New app">+ App</button><button class="quiet" id="new" title="New script">+ Script</button></div><div id="slist"></div></section>
 <section><div class="row"><input id="sname" class="grow" placeholder="name.lua"><label id="livebox" hidden><input type="checkbox" id="live" checked> Live</label><label id="bootbox" hidden><input type="checkbox" id="boot"> Run at start</label><button id="save">Save</button><button class="go" id="run">Run</button><button id="stop">Stop</button><button class="quiet" id="del">Delete</button></div>
@@ -100,6 +114,7 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--
 <div id="files" style="margin:10px 0"></div><div class="drop" id="drop">Drop files here, or click to choose</div><input type="file" id="pick" multiple hidden></section>
 <div class="grid">
 <section><h2>Apps</h2><button id="addapp">Add .lua or .png</button><input type="file" id="appfile" accept=".lua,.png" multiple hidden><p class="hint">Apps appear in Owly's gallery. A .png with the same name is its icon.</p></section>
+<section><h2>Screenshots</h2><button id="shot">Take one</button><img id="peek" hidden alt="Screenshot" style="display:block;max-width:100%;margin-top:12px;border-radius:12px"><p class="hint">Saved on the card in Pictures/Screenshots. Take one here, or with the camera in the quick panel.</p></section>
 <section><h2>Wallpapers</h2><button id="addwall">Add photos</button><input type="file" id="wall" accept="image/*" multiple hidden><p class="hint">Fitted to the screen here. Pick one under Settings, Display.</p></section>
 </div></div>
 <div class="tab" id="t-Settings">
@@ -107,7 +122,7 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--
 <section><h2>Wi-Fi to join</h2><div class="row"><input id="ssid" class="grow" placeholder="Network name"><input id="pass" class="grow" type="password" placeholder="Password"><button class="go" id="wifi">Save</button></div><div id="nets"></div></section>
 <section><h2>Update Owly</h2><div class="row"><input type="file" id="fw" accept=".bin" class="grow"><button class="go" id="flash">Send</button></div><div id="bar"><i></i></div>
 <p class="hint">Then tap Install on Owly. Use a network you trust.</p></section></div>
-</main></div>
+</main><footer class="hint" style="text-align:center;padding:18px 0">Owly is open source (Apache-2.0) · <a href="https://github.com/vilaksh01/Owly-Bot" target="_blank" rel="noopener">Source and contributors</a></footer></div>
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);let pin=localStorage.owlyPin||"",dir="/",open="",dirty=false,timer,watching;
@@ -149,16 +164,63 @@ for(const id of ["face","doorface"])$(id).innerHTML=owlSvg();paint();
 addEventListener("pointermove",e=>{const r=$("app").hidden?$("doorface"):$("face"),b=r.getBoundingClientRect(),k=v=>Math.max(-1,Math.min(1,v/220));gaze=[k(e.clientX-b.x-b.width/2),k(e.clientY-b.y-b.height/2)];paint()});
 (function blink(){setTimeout(()=>{blinking=true;paint();setTimeout(()=>{blinking=false;paint();blink()},150)},2200+Math.random()*3800)})();
 
-async function status(){const s=await api("status");$("bat").textContent=s.battery+"%";$("links").textContent=s.links;$("sd").textContent=s.card?"Ready":"None";
-$("stat").textContent="Version "+s.version;const root=document.documentElement;root.className=s.look||"";
+// ---- setup: the bridge for the system you are on, and what is left to do
+const SYSTEM=/iPhone|iPad|Android/i.test(navigator.userAgent)?"phone":/Win/i.test(navigator.platform||navigator.userAgent)?"windows":/Mac/i.test(navigator.platform||navigator.userAgent)?"mac":"linux";
+function bridgeBox(){const box=$("getbridge");box.textContent="";
+const win=el("a","Windows","btn"),unix=el("a","Mac or Linux","btn");win.href="/bridge/windows";unix.href="/bridge/unix";
+if(SYSTEM==="phone"){box.append(el("p","Open this page on your computer. A phone needs nothing: its notifications and music come over Bluetooth.","hint"));return}
+const mine=SYSTEM==="windows"?win:unix;mine.className="btn go";mine.textContent="Download for "+(SYSTEM==="windows"?"Windows":SYSTEM==="mac"?"Mac":"Linux");
+const more=el("details");more.append(el("summary","Another system"));const r=el("div",undefined,"row");r.append(SYSTEM==="windows"?unix:win);more.append(r);
+box.append(el("div",undefined,"row"),el("p",SYSTEM==="windows"?"Windows may warn: choose More info, then Run anyway.":"Then in a terminal: sh install-owly.sh","hint"),more);box.firstChild.append(mine)}
+let cardTotal=0,last={};
+function steps(s){last=s||last;s=last;const list=[["Open Owly's page",true,"You are here."],["Connect by Bluetooth",s.links>0,"On Owly: Settings > Bluetooth, or Pair a device."],
+["Install the bridge",!!s.bridge,"Needed for agents, shortcuts and music titles on a computer."],["Choose your place",!!s.place,"For the weather and the map."],["Make a card",cardTotal>0,"Under Cards."]];
+const done=list.filter(x=>x[1]).length;$("setupCount").textContent=done+" of "+list.length;$("setupBar").style.width=100*done/list.length+"%";
+$("setup").hidden=done===list.length||localStorage.owlyHideSetup==="1";const box=$("steps");box.textContent="";
+list.forEach(([t,ok,why],i)=>{const r=el("div",undefined,"step"+(ok?" done":"")),d=el("span",ok?"\u2713":"","dot"),w=el("div",undefined,"what");w.append(el("b",t),el("small",why));r.append(d,w);box.append(r)})}
+$("hideSetup").onclick=()=>{localStorage.owlyHideSetup="1";$("setup").hidden=true};
+bridgeBox();
+async function status(){const s=await api("status");steps(s);$("bat").textContent=s.battery+"%";$("links").textContent=s.links;$("sd").textContent=s.card?"Ready":"None";
+$("stat").textContent="Version "+s.version;place=s.place?{name:s.place,lat:s.lat,lon:s.lon}:null;$("placeNote").textContent=s.place?"Place: "+s.place:"No place yet. Type a town or city.";const root=document.documentElement;root.className=s.look||"";
 if(s.accent&&s.look!=="paper")root.style.setProperty("--accent",s.accent);else root.style.removeProperty("--accent");
 mood=MOODS[s.mood]||"awake";$("who").textContent=[s.name,SAYS[mood]].filter(Boolean).join(" · ");paint()}
-const TABS=["Home","Scripts","Files","Settings"];
-function show(name){for(const t of TABS){$("t-"+t).classList.toggle("on",t===name)}for(const b of $("nav").children)b.classList.toggle("on",b.textContent===name);
-if(name==="Scripts")safe(scripts)();if(name==="Files")safe(files)();if(name==="Settings"){safe(settings)();safe(nets)()}localStorage.owlyTab=name}
-for(const t of TABS){const b=el("button",t);b.onclick=()=>show(t);$("nav").append(b)}
+// ---- weather: looked up here, in this browser, then handed to Owly. Only a name or coordinates leave.
+let place=null,weatherAt=0;
+async function meteo(url){const r=await fetch(url);if(!r.ok)throw new Error("Weather service: "+r.status);return r.json()}
+async function sendWeather(p){const j=await meteo("https://api.open-meteo.com/v1/forecast?"+q({latitude:p.lat,longitude:p.lon,forecast_days:1,timezone:"auto",
+current:"temperature_2m,weather_code,is_day,wind_speed_10m",daily:"temperature_2m_max,temperature_2m_min,precipitation_probability_max"})),c=j.current,d=j.daily;
+await api("weather",null,form({t:Math.round(c.temperature_2m*10),code:c.weather_code,day:c.is_day,hi:Math.round(d.temperature_2m_max[0]),lo:Math.round(d.temperature_2m_min[0]),
+rain:Math.round(d.precipitation_probability_max[0]||0),wind:Math.round(c.wind_speed_10m||0)}));weatherAt=Date.now()}
+$("setcity").onclick=safe(async()=>{const name=$("city").value.trim();if(!name)return $("city").focus();
+const f=((await meteo("https://geocoding-api.open-meteo.com/v1/search?"+q({name,count:1,language:"en",format:"json"}))).results||[])[0];if(!f)throw new Error("No such place");
+const p={name:f.name.slice(0,23),lat:f.latitude.toFixed(3),lon:f.longitude.toFixed(3)};await api("place",null,form(p));place=p;await sendWeather(p);$("city").value="";say(p.name);status()});
+$("nocity").onclick=safe(async()=>{await api("place",null,form({off:1}));place=null;status()});
+setInterval(()=>{if(place&&!document.hidden&&Date.now()-weatherAt>20*60000)sendWeather(place).catch(()=>{})},60000);
+
+// ---- cards: every field of every card, as on Owly. Owly keeps the code readable whatever is chosen here.
+const FIELDS=[["title","Title"],["name","Name"],["role","Role"],["org","Company"],["phone","Phone"],["email","Email"],["url","Website"],["note","Note"]],
+WANT={0:"title name role org phone email url note",1:"title url",2:"title email",3:"title note",4:"title name url",5:"title url",6:"title name url"};
+function pick(opts,value,change){const s=el("select");opts.forEach((o,i)=>{const e=el("option",o);e.value=i;s.append(e)});s.value=value;s.onchange=()=>change(+s.value);return s}
+async function cards(){const all=await api("cards"),list=all.cards,box=$("cardlist");box.textContent="";
+list.forEach((c,i)=>{const d=el("details"),sum=el("summary",(c.title||all.kinds[c.kind])+(c.name&&!c.title?" - "+c.name:"")+(c.fits?"":" (too long for a code)")),f=el("div");f.style.cssText="display:grid;gap:8px;margin:10px 0";d.append(sum,f);
+const state={...c,hue:c.look>>1,tone:c.look&1};
+const sel=(label,opts,key)=>{const r=el("label",label+" ");r.append(pick(opts,state[key],v=>{state[key]=v;if(key==="kind"){state.design=0;draw()}}));return r};
+function draw(){f.textContent="";f.append(sel("Type",all.kinds,"kind"),sel("Layout",all.layouts,"layout"),sel("Size",all.sizes,"size"),sel("Colour",all.hues,"hue"),sel("Tone",["Light","Dark"],"tone"),sel("Decor",all.decos,"deco"));
+if(all.designs[state.kind].length>1)f.append(sel("Design",all.designs[state.kind],"design"));
+if(state.kind===0)f.append(sel("Name order",["Given first","Family first"],"order"));
+for(const[k,l]of FIELDS){if(!WANT[state.kind].split(" ").includes(k))continue;const inp=el("input");inp.placeholder=l;inp.value=state[k]||"";inp.oninput=()=>state[k]=inp.value;f.append(inp)}
+const row=el("div",undefined,"row");row.append(btn("Save","go",async()=>{state.look=state.hue*2+state.tone;await api("card",null,form({i,...state}));say("Saved");cards()}),btn("Delete","quiet",async()=>{if(confirm("Delete this card?")){await api("card",null,form({i,del:1}));cards()}}));f.append(row)}
+draw();box.append(d)});
+if(!list.length)box.append(el("p","No cards yet.","hint"));$("addcard").disabled=list.length>=8;cardTotal=list.length;steps();
+const t=$("newkind");if(!t.children.length)all.templates.forEach((x,i)=>{const o=el("option",x.group+": "+x.name);o.value=i;t.append(o)})}
+$("addcard").onclick=safe(async()=>{const n=(await api("cards")).cards.length;await api("card",null,form({i:n,template:+$("newkind").value}));await cards()});
+
+const TABS=["Home","Cards","Scripts","Files","Settings"],LABEL={Scripts:"Code"};
+function show(name){for(const t of TABS){$("t-"+t).classList.toggle("on",t===name)}for(const b of $("nav").children){b.classList.toggle("on",b.dataset.tab===name);b.setAttribute("aria-selected",b.dataset.tab===name)}
+if(name==="Cards")safe(cards)();if(name==="Scripts")safe(scripts)();if(name==="Files")safe(files)();if(name==="Settings"){safe(settings)();safe(nets)()}localStorage.owlyTab=name}
+$("nav").setAttribute("role","tablist");for(const t of TABS){const b=el("button",LABEL[t]||t);b.dataset.tab=t;b.setAttribute("role","tab");b.onclick=()=>show(t);$("nav").append(b)}
 async function login(){pin=$("pin").value||pin;try{await status()}catch(e){$("why").textContent=e.message;return}
-localStorage.owlyPin=pin;$("login").hidden=true;$("app").hidden=false;
+localStorage.owlyPin=pin;$("login").hidden=true;$("app").hidden=false;api("cards").then(a=>{cardTotal=a.cards.length;steps()}).catch(()=>{});
 api("time",null,form({t:Math.floor(Date.now()/1000),off:-new Date().getTimezoneOffset()})).catch(()=>{});
 const want=new URLSearchParams(location.search).get("tab")||localStorage.owlyTab;show(TABS.includes(want)?want:"Home");setInterval(()=>{if(!document.hidden)status().catch(()=>{})},3000)}
 $("open").onclick=login;$("pin").onkeydown=e=>{if(e.key==="Enter")login()};
@@ -208,7 +270,8 @@ list.sort((a,b)=>b.dir-a.dir||a.name.localeCompare(b.name));
 for(const e of list){const p=join(dir,e.name),row=el("div",undefined,"item"),name=el("span",e.name,"grow cut");
 row.append(el("span",e.dir?"DIR":(e.name.split(".").pop()||"").slice(0,3).toUpperCase(),"ico"),name,el("span",e.dir?"":size(e.size),"hint"));
 if(e.dir){name.style.cursor="pointer";name.onclick=()=>{dir=p;safe(files)()}}
-else{const a=el("a","Get","btn");a.href="/api/download?"+q({path:p,pin});a.download=e.name;row.append(a)}
+else{if(isPicture(e.name)&&e.size<700000)row.append(btn("View","quiet",async()=>{peek(p);$("peek").scrollIntoView({behavior:"smooth",block:"center"})}));
+const a=el("a","Get","btn");a.href="/api/download?"+q({path:p,pin});a.download=e.name;row.append(a)}
 row.append(btn("Rename","quiet",async()=>{const n=prompt("New name",e.name);if(n){await api("rename",null,form({path:p,name:n}));files()}}),
 btn("Delete","quiet",async()=>{if(confirm("Delete "+e.name+"?")){await api("delete",null,form({path:p}));files()}}));box.append(row)}
 if(!list.length)box.append(el("p","This folder is empty.","hint"))}
@@ -220,6 +283,10 @@ $("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over")};$("
 $("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");upload([...e.dataTransfer.files])};
 $("addapp").onclick=()=>$("appfile").click();
 $("appfile").onchange=safe(async()=>{await api("mkdir",null,form({path:"/owly/apps"})).catch(()=>{});for(const f of $("appfile").files)await send(f,"/owly/apps");$("appfile").value="";say("Added");files()});
+const SHOTS="/Pictures/Screenshots",isPicture=n=>/\.(png|jpe?g)$/i.test(n);
+function peek(path){const i=$("peek");i.src="/api/download?"+q({path,pin,view:1,t:Date.now()});i.hidden=false}
+$("shot").onclick=safe(async()=>{await api("shot",null,"");say("Taking a screenshot");await new Promise(r=>setTimeout(r,1800));dir=SHOTS;await files();
+const last=(await api("files",{path:SHOTS})).filter(e=>!e.dir&&isPicture(e.name)).map(e=>e.name).sort().pop();if(last)peek(join(SHOTS,last))});
 $("addwall").onclick=()=>$("wall").click();
 $("wall").onchange=safe(async()=>{await api("mkdir",null,form({path:"/owly/wallpapers"})).catch(()=>{});
 for(const f of $("wall").files){const img=await createImageBitmap(f),c=el("canvas");c.width=320;c.height=240;

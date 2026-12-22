@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // What every AI agent is doing (Now), how much of each plan is left (Limits), and keys that
 // drive the computer (Keys).
 #include "apps/agent_detail.h"
@@ -6,6 +7,7 @@
 #include "net/ble.h"
 #include "ui/fonts.h"
 #include "core/settings.h"
+#include "core/store.h"
 #include "core/state.h"
 #include "ui/ui_kit.h"
 
@@ -117,7 +119,8 @@ static void row(lv_obj_t* list, const Session& s) {
 }
 
 static void now(lv_obj_t* scr) {
-  static const char* const URGENT[] = {"waiting", "limit", "failed", "running", "done", "idle"};
+  // What is asking for you first, then what is working; a stopped one can wait, it is not doing anything.
+  static const char* const URGENT[] = {"waiting", "running", "limit", "failed", "done", "idle"};
   int total = 0;
   for (auto& s : st.sessions) total += s.used;
   if (!total) {
@@ -156,6 +159,15 @@ static void meter(lv_obj_t* c, int y, const char* name, int pct, const String& l
   lv_obj_align(figure, LV_ALIGN_TOP_RIGHT, -14, y + 2);
   box(c, 14, y + 29, 276, 7, pal->raised, 3);
   if (pct > 0) box(c, 14, y + 29, max(7, min(pct, 100) * 276 / 100), 7, pct >= 80 ? pal->accent : pal->text, 3);
+}
+
+// For a unit that changes hands: the accounts shown here, and what the card remembers of them.
+// A computer that is still signed in announces its account again within half a minute.
+static void onForgetAccounts(lv_event_t*) {
+  for (auto& u : st.usage) u = Usage();
+  storeUsageChanged();
+  storeFlush();
+  st.dirty = true;
 }
 
 static void limits(lv_obj_t* scr) {
@@ -211,14 +223,44 @@ static void limits(lv_obj_t* scr) {
       label(c, status, &owlyFont12, working ? pal->text : pal->dim, 28, body + 2, 262);
     }
   }
+  confirmButton(list, "Remove accounts", "Tap again to remove", 0, 0, 304, 46, onForgetAccounts);
 }
 
 // ---------------------------------------------------------------- keys
 // What your computer can be told to do: six large keys to a page.
 static int deck = 0;  // page
 
+// With no computer running the bridge there is no list of shortcuts, so a phone or tablet gets what
+// Bluetooth can send on its own: media and volume, and on Android Home, Back and its app keys. An
+// iPhone takes none of the Android ones from a remote.
+struct Key {
+  const char* label;
+  const char* icon;
+  uint16_t usage;
+};
+static const Key IPHONE_KEYS[] = {{"Play/Pause", "play", 0xCD},       {"Next", "next", 0xB5},          {"Previous", "prev", 0xB6},
+                                  {"Volume up", "up", 0xE9},    {"Volume down", "down", 0xEA},   {"Mute", "mute", 0xE2},
+                                  {"Brighter", "bright", 0x6F}, {"Dimmer", "dim", 0x70}};
+static const Key OTHER_KEYS[] = {{"Home", "home", 0x223},      {"Back", "back", 0x224},       {"Play/Pause", "play", 0xCD},
+                                 {"Volume up", "up", 0xE9},    {"Volume down", "down", 0xEA}, {"Mute", "mute", 0xE2},
+                                 {"Next", "next", 0xB5},       {"Previous", "prev", 0xB6},    {"Browser", "web", 0x196},
+                                 {"Mail", "mail", 0x18A},      {"Calculator", "calc", 0x192}};
+
+static bool iphoneTarget() {
+  for (auto& d : st.devices)
+    if (d.used && d.conn == st.target) return d.phone;
+  return false;
+}
+static bool ownKeys() { return !st.actions.count && st.target != 0xFFFF; }
+static int keyCount() {
+  if (st.actions.count) return st.actions.count;
+  return ownKeys() ? (iphoneTarget() ? (int)(sizeof(IPHONE_KEYS) / sizeof(*IPHONE_KEYS)) : (int)(sizeof(OTHER_KEYS) / sizeof(*OTHER_KEYS))) : 0;
+}
+static const Key& ownKey(int i) { return iphoneTarget() ? IPHONE_KEYS[i] : OTHER_KEYS[i]; }
+
 static void onRunAction(lv_event_t* e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
+  if (ownKeys()) return bleMedia(ownKey(i).usage);
   st.target = st.actions.conn;
   bleAction(("x" + String(i)).c_str());  // the tap itself clicks and buzzes; no banner over the keys
 }
@@ -231,30 +273,45 @@ static const char* symbolFor(const String& icon) {
                {"copy", LV_SYMBOL_COPY},     {"undo", LV_SYMBOL_REFRESH}, {"save", LV_SYMBOL_SAVE},
                {"image", LV_SYMBOL_IMAGE},   {"list", LV_SYMBOL_LIST},   {"edit", LV_SYMBOL_EDIT},
                {"lock", LV_SYMBOL_POWER},    {"eye", LV_SYMBOL_EYE_OPEN}, {"home", LV_SYMBOL_HOME},
-               {"keyboard", LV_SYMBOL_KEYBOARD}, {"mail", LV_SYMBOL_ENVELOPE}, {"chat", LV_SYMBOL_CALL},
-               {"folder", LV_SYMBOL_DIRECTORY}, {"web", LV_SYMBOL_WIFI},   {"calc", "="},
-               {"code", "</>"}};
+               {"keyboard", LV_SYMBOL_KEYBOARD}, {"mail", LV_SYMBOL_ENVELOPE},
+               {"folder", LV_SYMBOL_DIRECTORY}, {"calc", "="}, {"code", "</>"},
+               {"next", LV_SYMBOL_NEXT},     {"prev", LV_SYMBOL_PREV},   {"up", LV_SYMBOL_VOLUME_MAX},
+               {"down", LV_SYMBOL_VOLUME_MID}, {"mute", LV_SYMBOL_MUTE}, {"back", LV_SYMBOL_LEFT}};
   for (auto& k : known)
     if (icon == k.name) return k.symbol;
   return LV_SYMBOL_RIGHT;
 }
 
-static int deckPages() { return max(1, (st.actions.count + 5) / 6); }
+// What the letters of the font cannot say is drawn: a globe for the browser, a bubble for a chat.
+static bool drawnIcon(const String& name, Icon& icon) {
+  static const struct {
+    const char* name;
+    Icon icon;
+  } drawn[] = {{"web", Icon::Globe}, {"chat", Icon::Chat}, {"bright", Icon::Sun}, {"dim", Icon::Moon}};
+  for (auto& d : drawn)
+    if (name == d.name) return icon = d.icon, true;
+  return false;
+}
+
+static int deckPages() { return max(1, (keyCount() + 5) / 6); }
 
 static void keys(lv_obj_t* scr) {
-  if (!st.actions.count) return nothing(scr, "No shortcuts", "Run the Owly bridge on your computer");
+  if (!keyCount()) return nothing(scr, "No shortcuts", "Run the Owly bridge on your computer");
   if (deck >= deckPages()) deck = 0;
   bool paged = deckPages() > 1;
   int h = paged ? 78 : 81;
   for (int slot = 0; slot < 6; slot++) {
     int i = deck * 6 + slot;
-    if (i >= st.actions.count) break;
+    if (i >= keyCount()) break;
     lv_obj_t* c = box(scr, 8 + (slot % 3) * 103, 32 + (slot / 3) * (h + 4), 98, h, pal->card, 18);
     lv_obj_set_style_bg_color(c, hex(pal->raised), LV_STATE_PRESSED);
-    const String& icon = st.actions.icon[i];
+    String icon = ownKeys() ? ownKey(i).icon : st.actions.icon[i];
+    String words = ownKeys() ? ownKey(i).label : st.actions.label[i];
     uint32_t ink = icon == "stop" ? SIGNAL : pal->text;
-    lv_obj_align(label(c, symbolFor(icon), &owlyFont20, ink, 0, 0), LV_ALIGN_CENTER, 0, -12);
-    lv_obj_t* name = label(c, st.actions.label[i], &owlyFont12, pal->dim, 0, 0, 92);
+    Icon drawn;
+    if (drawnIcon(icon, drawn)) glyph(c, 49 - 13, 20 - 13 + 2, 26, ink, drawn);
+    else lv_obj_align(label(c, symbolFor(icon), &owlyFont20, ink, 0, 0), LV_ALIGN_CENTER, 0, -12);
+    lv_obj_t* name = label(c, words, &owlyFont12, pal->dim, 0, 0, 92);
     lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(name, LV_ALIGN_BOTTOM_MID, 0, -10);
     pressable(c, onRunAction, i);
@@ -326,4 +383,4 @@ void agentsOpenDeck() {
   openPage(AGENTS);
 }
 
-const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck};
+const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck, true};  // the keys turn under the finger, as on Apps

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Settings, grouped the way phones do it: a short list of topics, each with its own page.
 #include <M5Unified.h>
 #include <SD.h>
@@ -15,31 +16,43 @@
 #include "hal/board.h"
 #include "net/net.h"
 #include "hal/fx.h"
+#include "core/lang.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "core/store.h"
 #include "ui/ui_kit.h"
 #include "core/version.h"
 #include "hal/ota.h"
+#include "hal/volumes.h"
 #include "ui/fonts.h"
 #include "ui/saver.h"
+#include "core/music_log.h"
+#include "ui/app_icons.h"
+#include "ui/storage_view.h"
 #include "ui/ui.h"
 #include "ui/wallpaper.h"
 
 enum Section {
-  ROOT, HOMESCREEN, DISPLAY_, SOUND, NOTIFY, BATTERY, STORAGE, ABOUT, WALLPAPER, SCREENSAVER, DATETIME, SETCLOCK, APPLIST, FACTORY
+  ROOT, HOMESCREEN, DISPLAY_, SOUND, NOTIFY, BATTERY, STORAGE, ABOUT, WALLPAPER, SCREENSAVER, DATETIME, SETCLOCK, APPLIST, FACTORY, KEYBOARD, LANGUAGE, CREDITS
 };
-static const char* const HEADINGS[] = {"", "Home screen", "Display", "Sound and haptics", "Notifications",
+static const char* const HEADINGS[] = {"", "Home screen", "Display and lights", "Sound and haptics", "Notifications",
                                        "Battery", "Storage", "About", "Wallpaper", "Screensaver",
                                        "Date and time", "Set date and time", "Apps",
-                                       "Factory reset"};
+                                       "Factory reset", "Keyboard", "Language", "Credits"};
 static Section section_ = ROOT;
 static bool eraseFiles = false;  // the card is left alone unless asked
+static int scrolledTo[LANGUAGE + 1];  // where each list was left, for coming back to it
+
+static void goTo(Section next) {
+  scrolledTo[section_] = pageScroll();
+  section_ = next;
+  scrolledTo[next] = 0;
+  rebuildPage(0);
+}
 
 static void onOpen(lv_event_t* e) {
   eraseFiles = false;
-  section_ = (Section)(intptr_t)lv_event_get_user_data(e);
-  rebuildPage();
+  goTo((Section)(intptr_t)lv_event_get_user_data(e));
 }
 static void onDevices(lv_event_t*) { showDevices(); }
 static void onCardUpdate(lv_event_t*) { updateFromCard(); }
@@ -140,10 +153,6 @@ static void factoryPage(lv_obj_t* list) {
 }
 
 // ---------------------------------------------------------------- pages
-static String gigabytes(uint64_t bytes) {
-  return bytes >= 1000000000ULL ? String(bytes / 1e9, 1) + " GB" : String((uint32_t)(bytes / 1000000)) + " MB";
-}
-
 // ---- what is running, and what is installed ----
 static const int MOST = 40;
 static String programs[MOST];  // the rows on screen: apps first, then scripts
@@ -170,7 +179,9 @@ static void programRow(lv_obj_t* list, int i) {
   lv_obj_t* c = card(list, 52);
   String name = appTitle(programs[i]);
   if (i >= appRows && scriptIsStartup(programs[i])) name += " (at start)";
-  label(c, name, &owlyFont16, pal->text, 14, 16, 160);
+  String by = appAuthor(String(i < appRows ? "/owly/apps/" : "/owly/scripts/") + programs[i]);
+  label(c, name, &owlyFont16, pal->text, 14, by.length() ? 6 : 16, 160);
+  if (by.length()) label(c, T("by") + " " + by, &owlyFont12, pal->dim, 14, 29, 160);
   confirmButton(c, "Remove", "Tap again", 188, 4, 108, 44, onRemove, i);
 }
 
@@ -202,33 +213,43 @@ static void programsPage(lv_obj_t* list) {
 static void root(lv_obj_t* list) {
   int linked = 0;
   for (auto& d : st.devices) linked += d.used;
-  if (updateOnCard())
-    navRow(list, Icon::Card, SIGNAL, "Update on the card", "Tap to review", onCardUpdate);
-  navRow(list, Icon::Bluetooth, pal->raised, "Devices", linked ? String(linked) + " connected" : "Nothing connected",
-         onDevices);
   static const char* const looks[] = {"Auto", "Dark", "Light"};
   static const char* const naps[] = {"10 s", "20 s", "1 min", "5 min"};
-  static const char* const volumes[] = {"off", "low", "medium", "high"};
-  static const char* const strengths[] = {"off", "low", "high"};
-  navRow(list, Icon::Apps, pal->raised, "Home screen",
-         String(launcherName(cfg.dock[0])) + ", " + launcherName(cfg.dock[1]) + ", " + launcherName(cfg.dock[2]),
-         onOpen, HOMESCREEN);
-  navRow(list, Icon::Sun, pal->raised, "Display",
-         String(themeFixed() ? themeName(cfg.skin) : looks[cfg.theme % 3]) + ", off after " + naps[cfg.sleep % 4], onOpen, DISPLAY_);
-  navRow(list, Icon::Clock, pal->raised, "Date and time", timeSettingsSummary(), onOpen, DATETIME);
-  navRow(list, Icon::Speaker, pal->raised, "Sound and haptics",
-         String("Volume ") + volumes[cfg.sound % 4] + ", vibration " + strengths[cfg.buzz % 3], onOpen, SOUND);
-  navRow(list, Icon::Bell, pal->raised, "Notifications", cfg.quiet ? "Do Not Disturb is on" : "Do Not Disturb, privacy",
+  static const char* const volumes[] = {"Off", "Low", "Mid", "High"};
+  static const char* const strengths[] = {"Off", "Low", "High"};
+  if (updateOnCard())
+    navRow(list, Icon::Card, SIGNAL, "Update on the card", "Tap to review", onCardUpdate);
+  NetMode mode = netMode();
+  navRow(list, Icon::Wifi, pal->raised, "Wi-Fi",
+         mode == NetMode::Hotspot ? T("Hotspot") + " " + netName() : netOnline() ? netName() : mode == NetMode::Station ? T("Joining...") : T("Off"),
+         [](lv_event_t*) { openPage(WIFI); });
+  navRow(list, Icon::Bluetooth, pal->raised, "Bluetooth",
+         !bleOn() ? T("Off") : linked ? String(linked) + " " + T("connected") : T("On, visible"), onDevices);
+  section(list, "ALERTS");
+  navRow(list, Icon::Bell, pal->raised, "Notifications", cfg.quiet ? T("Do Not Disturb is on") : T("Do Not Disturb, privacy"),
          onOpen, NOTIFY);
+  navRow(list, Icon::Speaker, pal->raised, "Sound and haptics",
+         T("Volume") + " " + T(volumes[cfg.sound % 4]) + ", " + T("Vibration") + " " + T(strengths[cfg.buzz % 3]), onOpen, SOUND);
+  section(list, "LOOK");
+  navRow(list, Icon::Sun, pal->raised, "Display and lights",
+         (themeFixed() ? T(themeName(cfg.skin)) : T(looks[cfg.theme % 3])) + ", " + T("Screen off") + " " + naps[cfg.sleep % 4], onOpen, DISPLAY_);
+  navRow(list, Icon::Apps, pal->raised, "Home screen",
+         T(launcherName(cfg.dock[0])) + ", " + T(launcherName(cfg.dock[1])) + ", " + T(launcherName(cfg.dock[2])),
+         onOpen, HOMESCREEN);
+  section(list, "SYSTEM");
+  navRow(list, Icon::Text, pal->raised, "Language", langName(cfg.lang), onOpen, LANGUAGE);
+  navRow(list, Icon::Pencil, pal->raised, "Keyboard", cfg.keypad ? T("Large keys") : T("Standard"), onOpen, KEYBOARD);
+  navRow(list, Icon::Clock, pal->raised, "Date and time", timeSettingsSummary(), onOpen, DATETIME);
   navRow(list, Icon::Battery, pal->raised, "Battery",
-         String(batteryPercent()) + "%" + (cableIn() ? ", charging" : ""), onOpen, BATTERY);
-  navRow(list, Icon::Card, pal->raised, "Storage", storeSummary(), onOpen, STORAGE);
-  navRow(list, Icon::Apps, pal->raised, "Apps", scriptRunning() ? appTitle(scriptName()) + " is running" : String("Stop or remove"),
+         String(batteryPercent()) + "%" + (cableIn() ? ", " + T("Charging") : String()), onOpen, BATTERY);
+  navRow(list, Icon::Card, pal->raised, "Storage", volumeSummary(), onOpen, STORAGE);
+  navRow(list, Icon::Apps, pal->raised, "Apps", scriptRunning() ? appTitle(scriptName()) : T("Stop or remove"),
          onOpen, APPLIST);
+  section(list, "OWLY");
   toggleRow(list, "Meet Owlys nearby", &cfg.meet, save);
   navRow(list, Icon::Owl, pal->raised, "Set up again", "Names, look, pairing, Wi-Fi",
          [](lv_event_t*) { welcomeShow(); });
-  navRow(list, Icon::Owl, SIGNAL, "About Owly", "Version " OWLY_VERSION, onOpen, ABOUT);
+  navRow(list, Icon::Owl, SIGNAL, "About Owly", T("Version") + " " OWLY_VERSION, onOpen, ABOUT);
 }
 
 static void homeScreen(lv_obj_t* list) {
@@ -236,12 +257,18 @@ static void homeScreen(lv_obj_t* list) {
   for (int i = 0; i < 3; i++) {
     lv_obj_t* c = card(list, 50);
     label(c, spots[i], &owlyFont16, pal->text, 14, 16);
-    lv_obj_t* v = label(c, String(launcherName(cfg.dock[i])) + "  " LV_SYMBOL_REFRESH, &owlyFont14,
+    lv_obj_t* v = label(c, T(launcherName(cfg.dock[i])) + "  " LV_SYMBOL_REFRESH, &owlyFont14,
                         pal->accent, 0, 0);
     lv_obj_align(v, LV_ALIGN_RIGHT_MID, -14, 0);
     pressable(c, onSpot, i);
   }
   toggleRow(list, "Clock instead of owl", &cfg.homeClock, save);
+  section(list, "OWL");
+  static const char* const at12[] = {"9 PM", "10 PM", "11 PM", "12 AM", "1 AM", ""};
+  static const char* const at24[] = {"21:00", "22:00", "23:00", "00:00", "01:00", ""};
+  static const char* const hours[] = {"5 h", "6 h", "7 h", "8 h", "9 h", "10 h", ""};
+  segmentRow(list, "Bedtime", &cfg.bedtime, cfg.hour12 ? at12 : at24, save);
+  segmentRow(list, "Sleeps", &cfg.owlSleep, hours, save);
 }
 
 static void onSwatch(lv_event_t* e) {
@@ -327,12 +354,19 @@ static void screensavers(lv_obj_t* list) {
 static void display(lv_obj_t* list) {
   static const char* const themes[] = {"Auto", "Dark", "Light", ""};
   static const char* const sleeps[] = {"10 s", "20 s", "1 m", "5 m", ""};
+  static const char* const levels[] = {"Off", "Low", "High", ""};
+  static const char* const glows[] = {"Auto", "On", "Off", ""};
   swatches(list);
   navRow(list, Icon::Apps, pal->raised, "Wallpaper", wallName(cfg.wall), onOpen, WALLPAPER);
   navRow(list, Icon::Moon, pal->raised, "Screensaver", saverName(cfg.saver), onOpen, SCREENSAVER);
   if (!themeFixed()) segmentRow(list, "Appearance", &cfg.theme, themes, themeChanged);
   sliderRow(list, "Brightness", &cfg.bright, 3, brightnessSlid);
   segmentRow(list, "Screen timeout", &cfg.sleep, sleeps, save);
+  section(list, "SIDE LIGHTS");
+  segmentRow(list, "Alert lights", &cfg.lights, levels, feedbackChanged);
+  segmentRow(list, "Lights with screen on", &cfg.glow, glows, save);
+  toggleRow(list, "Music lights", &cfg.vibes, save);
+  toggleRow(list, "Follow the beat", &cfg.beatMic, save);
 }
 
 static void onRingtone(lv_event_t* e) {
@@ -342,14 +376,19 @@ static void onRingtone(lv_event_t* e) {
   rebuildPage();
 }
 
+static void onClearMusic(lv_event_t*) {
+  musicLogForget();
+  toast("Music", "History cleared", SIGNAL);
+}
+
 static void sound(lv_obj_t* list) {
   static const char* const levels[] = {"Off", "Low", "High", ""};
   sliderRow(list, "Volume", &cfg.sound, 3, volumeSlid);
   segmentRow(list, "Vibration", &cfg.buzz, levels, feedbackChanged);
-  segmentRow(list, "Side lights", &cfg.lights, levels, feedbackChanged);
-  static const char* const glows[] = {"Auto", "On", "Off", ""};
-  segmentRow(list, "Lights with screen on", &cfg.glow, glows, save);
   toggleRow(list, "Owl sounds", &cfg.owlSounds, save);
+  section(list, "MUSIC");
+  toggleRow(list, "Remember what I play", &cfg.musicLog, save);
+  confirmButton(list, "Clear history", "Tap again", 0, 0, 304, 46, onClearMusic);
   section(list, "ALARM");
   static const char* const loud[] = {"Low", "Mid", "High", ""};
   segmentRow(list, "Alarm volume", &cfg.alarmVolume, loud, [] {
@@ -367,11 +406,35 @@ static void sound(lv_obj_t* list) {
   infoRow(list, "Custom sound", "/owly/sounds/alarm.wav");
 }
 
+static void onLanguage(lv_event_t* e) {
+  cfg.lang = (uint8_t)(intptr_t)lv_event_get_user_data(e);
+  fontsChoose(cfg.lang);
+  settingsSave();
+  rebuildPage();
+}
+
+static void language(lv_obj_t* list) {
+  for (int i = 0; i < LANGS; i++) {
+    lv_obj_t* c = card(list, 48);
+    lv_obj_set_style_bg_color(c, hex(pal->raised), LV_STATE_PRESSED);
+    label(c, langName(i), &owlyFont16, pal->text, 14, 15);  // each in its own words, never translated
+    if (cfg.lang == i) lv_obj_align(label(c, LV_SYMBOL_OK, &owlyFont16, SIGNAL, 0, 0), LV_ALIGN_RIGHT_MID, -16, 0);
+    pressable(c, onLanguage, i);
+  }
+}
+
+static void keyboard(lv_obj_t* list) {
+  static const char* const styles[] = {"Standard", "Large", ""};
+  segmentRow(list, "Keys", &cfg.keypad, styles, save);
+  pressable(button(list, "Try it", 0, 0, 304, 46, pal->text, pal->bg),
+            [](lv_event_t*) { typeText("Try the keys", "", 40, [](const String&) {}); });
+}
+
 static void notifications(lv_obj_t* list) {
   toggleRow(list, "Do Not Disturb", &cfg.quiet, save);
   toggleRow(list, "Hide previews", &cfg.hide, save);
   lv_obj_t* words = card(list, 52);
-  label(words, "Important words  " LV_SYMBOL_EDIT, &owlyFont14, pal->text, 12, 8);
+  label(words, T("Important words") + "  " LV_SYMBOL_EDIT, &owlyFont14, pal->text, 12, 8);
   label(words, storeImportantWords(), &owlyFont12, pal->dim, 12, 29, 280);
   pressable(words, onEditWords);
 }
@@ -392,27 +455,34 @@ static void battery(lv_obj_t* list) {
 }
 
 static void storage(lv_obj_t* list) {
-  if (!storeReady()) {
-    infoRow(list, "SD card", "Not found");
-    return;
-  }
-  uint64_t total = SD.totalBytes(), used = SD.usedBytes();
-  lv_obj_t* c = card(list, 62);
-  label(c, gigabytes(used) + " used", &owlyFont16, pal->text, 12, 8);
-  lv_obj_align(label(c, gigabytes(total), &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -12, 11);
-  box(c, 12, 40, 280, 10, pal->raised, 5);
-  int w = total ? max<int>(10, 280.0f * used / total) : 10;
-  box(c, 12, 40, w, 10, SIGNAL, 5);
+  storageCards(list, nullptr, [](lv_event_t*) { openPage(FILES); });
   navRow(list, Icon::Folder, pal->raised, "Files", "Browse files", [](lv_event_t*) { openPage(FILES); });
-  infoRow(list, "Voice notes", "/owly/notes");
-  infoRow(list, "Settings file", "/owly/config.json");
+}
+
+// Who made it. Everyone who helps is in CONTRIBUTORS.md, and the code leads to the project.
+static void credits(lv_obj_t* list) {
+  lv_obj_t* hero = card(list, 96);
+  label(hero, "Made by", &owlyFont12, pal->dim, 16, 12);
+  label(hero, "Sumit (vilaksh01)", &owlyFont20, pal->text, 16, 28);
+  label(hero, "and everyone who helps", &owlyFont14, pal->dim, 16, 58);
+  infoRow(list, "Source", "github.com/vilaksh01/Owly-Bot");
+  infoRow(list, "License", "Apache-2.0");
+  lv_obj_t* scan = card(list, 176);
+  lv_obj_t* plate = box(scan, 76, 10, 152, 152, 0xFFFFFF, 14);
+  lv_obj_t* code = lv_qrcode_create(plate);
+  lv_qrcode_set_size(code, 136);
+  lv_qrcode_set_dark_color(code, hex(0x000000));
+  lv_qrcode_set_light_color(code, hex(0xFFFFFF));
+  const char* link = OWLY_REPO;
+  lv_qrcode_update(code, link, strlen(link));
+  lv_obj_center(code);
 }
 
 static void about(lv_obj_t* list) {
   lv_obj_t* hero = card(list, 96);
   iconTile(hero, 16, 16, 64, SIGNAL, Icon::Owl);
   dotLabel(hero, "OWLY", 100, 24, 5, pal->text);
-  label(hero, "Version " OWLY_VERSION, &owlyFont14, pal->dim, 100, 66);
+  label(hero, T("Version") + " " OWLY_VERSION, &owlyFont14, pal->dim, 100, 66);
 
   uint8_t mac[6] = {};
   esp_read_mac(mac, ESP_MAC_BT);
@@ -434,9 +504,11 @@ static void about(lv_obj_t* list) {
   infoRow(list, "Uptime", up >= 60 ? String(up / 60) + " h " + String(up % 60) + " min" : String(up) + " min");
   section(list, "SOFTWARE");
   infoRow(list, "License", "Apache-2.0");
+  infoRow(list, "Build", OWLY_BUILD);
   infoRow(list, "Build date", __DATE__);
   infoRow(list, "Operating system", String("FreeRTOS ") + tskKERNEL_VERSION_NUMBER);
   infoRow(list, "Graphics", String("LVGL ") + lv_version_major() + "." + lv_version_minor() + "." + lv_version_patch());
+  navRow(list, Icon::Heart, SIGNAL, "Credits", "Sumit", onOpen, CREDITS);
   section(list, "RESET");
   confirmButton(list, "Forget all devices", "Tap again to forget", 0, 0, 304, 46, onUnpair);
   navRow(list, Icon::Owl, pal->raised, "Factory reset", "Start again as new", onOpen, FACTORY);
@@ -460,9 +532,12 @@ static void build(lv_obj_t* scr) {
     case WALLPAPER: wallpapers(list); break;
     case SCREENSAVER: screensavers(list); break;
     case DATETIME: timeSettings(list); break;
-    case SETCLOCK: timeByHand(list, [] { section_ = DATETIME; }); break;
+    case SETCLOCK: timeByHand(list, [] { section_ = DATETIME; rebuildPage(scrolledTo[DATETIME]); }); break;
     case APPLIST: programsPage(list); break;
     case FACTORY: factoryPage(list); break;
+    case KEYBOARD: keyboard(list); break;
+    case LANGUAGE: language(list); break;
+    case CREDITS: credits(list); break;
     default: root(list); break;
   }
 }
@@ -482,18 +557,19 @@ static bool back() {
   if (section_ == ROOT) return false;
   section_ = section_ == WALLPAPER || section_ == SCREENSAVER ? DISPLAY_
              : section_ == SETCLOCK                           ? DATETIME
-             : section_ == FACTORY                            ? ABOUT
+             : section_ == FACTORY || section_ == CREDITS     ? ABOUT
                                                               : ROOT;
+  rebuildPage(scrolledTo[section_]);  // back where you were, not at the top
   return true;
 }
 static void enter() {
   section_ = ROOT;
+  memset(scrolledTo, 0, sizeof(scrolledTo));
   wallRescan();  // pictures may have been added since
 }
 
 void settingsOpenClock() {
-  section_ = SETCLOCK;
-  rebuildPage();
+  goTo(SETCLOCK);
 }
 
 const App settingsApp = {"Settings", build, nullptr, action, back, enter, false};

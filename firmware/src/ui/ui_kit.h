@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Owly's design system: colours, widgets, list rows, icons and the mascot.
 //
 // The rules every screen follows:
@@ -48,6 +49,9 @@ bool themeFixed();  // always dark or always light, whatever Appearance says
 void paperPixels(uint16_t* pixels, int x, int y, int w, int h, bool negative = false);
 uint32_t paperColour(uint32_t rgb, bool negative = false);
 
+// A word in the chosen language, for text put together from parts (the screens translate whole words themselves).
+String T(const char* english);
+
 // ---- widgets ----
 lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colour, int radius);
 lv_obj_t* label(lv_obj_t* parent, const String& s, const lv_font_t* font, uint32_t colour, int x, int y,
@@ -55,6 +59,9 @@ lv_obj_t* label(lv_obj_t* parent, const String& s, const lv_font_t* font, uint32
 void pressable(lv_obj_t* o, lv_event_cb_t clicked, intptr_t data = 0);
 void holdable(lv_obj_t* o, lv_event_cb_t held, intptr_t data = 0);  // needs a deliberate hold
 lv_obj_t* button(lv_obj_t* parent, const String& s, int x, int y, int w, int h, uint32_t fill, uint32_t ink);
+
+// The top-left back arrow and title that every screen has, for the panels drawn over a screen.
+lv_obj_t* backBar(lv_obj_t* parent, const String& title, lv_event_cb_t back, int y = 0);
 
 // A row of tabs along the bottom of the screen, under the thumb.
 int textWidth(const char* s, const lv_font_t* font);  // of its first line, in pixels
@@ -97,13 +104,20 @@ void drawBattery(lv_layer_t* layer, float x, float y, float w, float h, int leve
 enum class Icon : uint8_t {
   Inbox, Agents, Remote, Mic, Folder, Play, Owl, Settings, Apps, Sun, Speaker, Bell, Battery, Card, Info,
   Bluetooth, Text, Wave, Calc, Timer, Code, Wifi, Torch, Moon,
-  Dice, Ball, Pencil, Heart, Star, Clock, Check, Wallet
+  Dice, Ball, Pencil, Heart, Star, Clock, Check, Wallet, Camera,
+  Cloud, Partly, Fog, Rain, Snow, Storm,  // the weather, from the sky of core/weather.h
+  Globe, Chat, Qr,
+  // The owl on a postage stamp, with something of its own on its chest: nothing, a bow tie, a globe, a letter, a
+  // note, a coin, a song. The stamps stand for the kinds of card.
+  StampTie, StampGlobe, StampMail, StampNote, StampCoin, StampMusic
 };
 // The icon a card app asks for by name ("dice", "ball", "game"...). False, and no change, if unknown.
 bool iconByName(const char* name, Icon& icon);
 void drawIcon(lv_layer_t* layer, Icon icon, float cx, float cy, float k, uint32_t ink, uint32_t cut);
 // A round icon: monochrome by default, red only where it matters.
 lv_obj_t* iconTile(lv_obj_t* parent, int x, int y, int size, uint32_t colour, Icon icon);
+// An icon on its own, in this ink, on a card.
+lv_obj_t* glyph(lv_obj_t* parent, int x, int y, int size, uint32_t ink, Icon icon);
 // The same in a colour of the app's own choosing: white or black ink, whichever reads.
 lv_obj_t* colourTile(lv_obj_t* parent, int x, int y, int size, uint32_t colour, Icon icon);
 // Who a message is from, as a round badge: a drawing for Owly's own, else the app's initial.

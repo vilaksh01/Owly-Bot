@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #pragma once
 #include <Arduino.h>
 
@@ -32,5 +33,7 @@ void fxBuzz(uint32_t ms);
 void fxLight(uint32_t rgb, uint32_t ms);  // 0 ms turns them off again
 void fxProgress(float done);              // how far Ambient::Focus has filled the bars
 
-enum class Ambient { None, Working, Waiting, Unread, LowBattery, Recording, Focus };
+enum class Ambient { None, Working, Waiting, Unread, LowBattery, Recording, Focus, Music };
+// How the lights and the motor answer something the owl feels: a short glow, and at most a tick.
+void fxReact(int mood);  // a Mood from core/owl_mind.h
 void fxAmbient(Ambient mood);  // what the lights do while nothing else is playing

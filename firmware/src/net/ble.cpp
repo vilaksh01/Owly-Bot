@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // One Bluetooth LE peripheral that serves several links at once:
 //  - iPhone: we read its notifications (ANCS) and clock (CTS) over the incoming link.
 //  - Computers: they write JSON lines to a Nordic UART service. Encryption with a passkey
@@ -35,6 +36,7 @@
 
 #define AMS_SERVICE "89D3502B-0F36-433A-8EF4-C502AD55F8DC"
 #define AMS_UPDATE "2F7CABCE-808D-411F-9A0C-BB92BA96C102"
+#define AMS_REMOTE "9B3C81D8-57B1-4A8A-B8DF-0E56F7CA51C2"
 #define ANCS_SERVICE "7905F431-B5CE-4E99-A40F-4B1E122D00D0"
 #define ANCS_SOURCE "9FBF120D-6301-42D9-8C58-25E699A21DBD"
 #define ANCS_CONTROL "69D1D8F3-45E1-49A8-9821-9BBDFDAAD9D9"
@@ -46,7 +48,7 @@ static const uint16_t NO_CONN = 0xFFFF;
 // ---------------------------------------------------------------- events for loop()
 static volatile bool radioOn = true;
 
-enum class Ev : uint8_t { Rx, Secured, Gone, AncsSource, AncsData, MediaOn, Probed, NowPlayingInfo, PhoneTime };
+enum class Ev : uint8_t { Rx, Secured, Gone, AncsSource, AncsData, MediaOn, Probed, NowPlayingInfo, PhoneTime, Commands };
 struct Event {
   Ev type;
   uint16_t conn;
@@ -69,7 +71,7 @@ static void post(Ev type, uint16_t conn, const uint8_t* data = nullptr, size_t l
 }
 
 // ---------------------------------------------------------------- jobs for the worker
-enum class Do : uint8_t { Probe, Write, Drop };
+enum class Do : uint8_t { Probe, Write, Remote, Drop };
 struct Job {
   Do what;
   uint16_t conn;
@@ -86,6 +88,7 @@ static NimBLECharacteristic* tx;
 static volatile uint32_t passkey = 0;
 static volatile uint16_t ancsConn = NO_CONN;                // used by the notify callbacks
 static NimBLERemoteCharacteristic* control = nullptr;       // worker task only
+static NimBLERemoteCharacteristic* amsRemote = nullptr;     // the phone's player, to be told what to do
 
 static void queue(Do what, uint16_t conn = NO_CONN, const uint8_t* data = nullptr, size_t len = 0) {
   Job j = {what, conn, (uint8_t)min(len, sizeof(j.data)), {}};
@@ -146,8 +149,18 @@ static void probe(uint16_t conn) {
       })) {
     const uint8_t player[] = {0, 0, 1};        // player: name, playback state
     const uint8_t track[] = {2, 0, 2, 3};      // track: artist, title, duration
+    const uint8_t queue[] = {1, 2, 3};         // queue: shuffle, repeat
     update->writeValue(player, sizeof(player), true);
     update->writeValue(track, sizeof(track), true);
+    update->writeValue(queue, sizeof(queue), true);
+    amsRemote = ams->getCharacteristic(AMS_REMOTE);
+    if (amsRemote && amsRemote->canNotify()) {  // which buttons the player on the phone will answer
+      const uint8_t none = 0;
+      post(Ev::Commands, ancsConn, &none, 0);  // nothing is promised until the phone lists it
+      amsRemote->subscribe(true, [](NimBLERemoteCharacteristic*, uint8_t* p, size_t n, bool) {
+        post(Ev::Commands, ancsConn, p, n);
+      });
+    }
   }
   NimBLERemoteService* time = client->getService(NimBLEUUID((uint16_t)0x1805));
   NimBLERemoteCharacteristic* now = time ? time->getCharacteristic(NimBLEUUID((uint16_t)0x2A2B)) : nullptr;
@@ -173,8 +186,11 @@ static void worker(void*) {
       probe(j.conn);
     } else if (j.what == Do::Write) {
       if (control) control->writeValue(j.data, j.len, true);
+    } else if (j.what == Do::Remote) {
+      if (amsRemote) amsRemote->writeValue(j.data, j.len, true);
     } else {
       control = nullptr;
+      amsRemote = nullptr;
       ancsConn = NO_CONN;
       server->deleteClient();
     }
@@ -425,12 +441,29 @@ static void onNowPlaying(uint16_t conn, const uint8_t* p, size_t len) {
     n.title = value.length() ? plain(value, 64) : String();
   } else if (entity == 2 && attribute == 3) {
     n.duration = value.toFloat();
+  } else if (entity == 1 && attribute == 2) {  // shuffle: off, one, all
+    n.shuffle = value.toInt() != 0;
+    n.modes = true;
+  } else if (entity == 1 && attribute == 3) {  // repeat: off, one, all
+    n.repeat = constrain((int)value.toInt(), 0, 2);
+    n.modes = true;
   } else {
     return;
   }
   n.conn = conn;
   n.changedMs = millis();
   mediaPublish(n, n.playing && !was);
+}
+
+// AMS lists the commands the player will take: 7 and 8 are the next repeat and shuffle setting.
+static void onCommands(uint16_t conn, const uint8_t* p, size_t len) {
+  if (conn == NO_CONN) return;
+  NowPlaying& n = npPhone;
+  n.canRepeat = n.canShuffle = false;
+  for (size_t i = 0; i < len; i++) n.canRepeat |= p[i] == 7, n.canShuffle |= p[i] == 8;
+  n.conn = conn;
+  n.changedMs = millis();
+  mediaPublish(n, false);
 }
 
 // ---------------------------------------------------------------- ANCS
@@ -665,7 +698,7 @@ static void startServices() {
                   NIMBLE_PROPERTY::READ_AUTHEN);
 
   hid = new NimBLEHIDDevice(server);
-  hid->setManufacturer(DEVICE_NAME);
+  hid->setManufacturer("Owly");
   hid->setPnp(0x02, 0x303A, 0x4001, 0x0100);
   hid->setHidInfo(0x00, 0x01);
   hid->setReportMap(REPORT_MAP, sizeof(REPORT_MAP));
@@ -673,7 +706,7 @@ static void startServices() {
   mediaKeys->setCallbacks(new MediaCb());
 }
 
-static NimBLEAdvertisementData usualAdvert;
+static NimBLEAdvertisementData usualAdvert, swiftAdvert;
 
 static void startAdvertising() {
   // Advert: flags + UART service (the bridge filters on it) + remote-control identity, which
@@ -690,6 +723,13 @@ static void startAdvertising() {
   memcpy(solicit + 2, ancs.getValue(), 16);
   rsp.addData(solicit, sizeof(solicit));
   rsp.setName(bleName());
+  // Windows "Swift Pair": Microsoft, beacon 3, pair over LE, reserved byte. The name comes from the
+  // scan response. It does not fit beside the bridge's service, so it is only sent while pairing.
+  swiftAdvert = NimBLEAdvertisementData();
+  swiftAdvert.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
+  swiftAdvert.addServiceUUID(NimBLEUUID((uint16_t)0x1812));
+  swiftAdvert.setAppearance(0x0180);
+  swiftAdvert.setManufacturerData(std::vector<uint8_t>{0x06, 0x00, 0x03, 0x00, 0x80});
   NimBLEAdvertising* a = NimBLEDevice::getAdvertising();
   a->enableScanResponse(true);
   a->setMinInterval(244);  // 152 to 211 ms: still found quickly, far less radio time
@@ -742,10 +782,30 @@ bool bleHeard(uint8_t card[16], int& rssi) {
   return true;
 }
 
+// While "Pair a device" is open, the advertisement alternates with the one Windows answers with
+// an offer to pair. The bridge's service is in the other, so it is still found.
+static bool pairing = false, swiftShown = false;
+
+static void pollPairing(uint32_t now) {
+  static uint32_t swappedAt = 0;
+  NimBLEAdvertising* a = NimBLEDevice::getAdvertising();
+  bool want = pairing && radioOn && !passkey && !bleFull();
+  if (want && now - swappedAt >= 700) {
+    swappedAt = now;
+    swiftShown = !swiftShown;
+    a->setAdvertisementData(swiftShown ? swiftAdvert : usualAdvert);
+  } else if (!want && swiftShown) {
+    swiftShown = false;
+    a->setAdvertisementData(usualAdvert);
+  }
+}
+
+void blePairing(bool on) { pairing = on; }
+
 static void pollCards() {
   static uint32_t shownAt = 0, listenedAt = 0;
   uint32_t now = millis();
-  bool on = carded && radioOn;
+  bool on = carded && radioOn && !pairing;
   NimBLEAdvertising* a = NimBLEDevice::getAdvertising();
   if (showing && (!on || now - shownAt >= SHOW_MS)) {
     showing = false;
@@ -820,6 +880,7 @@ static void tellBattery() {
 }
 
 void blePoll() {
+  pollPairing(millis());
   tellBattery();
   pollCards();
   static Event e;
@@ -883,6 +944,7 @@ void blePoll() {
       case Ev::AncsData: onDataEvent(e.data, e.len); break;
       case Ev::Probed: onProbed(e.conn, e.data, e.len); break;
       case Ev::NowPlayingInfo: onNowPlaying(e.conn, e.data, e.len); break;
+      case Ev::Commands: onCommands(e.conn, e.data, e.len); break;
       case Ev::PhoneTime:
         if (e.len >= 7 && !cfg.manualTime) setClock(e.data[0] | (e.data[1] << 8), e.data[2], e.data[3], e.data[4], e.data[5], e.data[6]);
         break;
@@ -943,6 +1005,28 @@ void bleMedia(uint16_t usage) {
 
 void bleAction(const char* name) {
   if (st.target != NO_CONN) bleSend(st.target, String("{\"cmd\":\"action\",\"name\":\"") + name + "\"}");
+}
+
+// The iPhone's player takes "next repeat / shuffle setting" and, in apps that offer it, 15 s either way,
+// but never a position. A computer's bridge is told where to go.
+void bleMode(bool shuffle) {
+  if (st.target == NO_CONN) return;
+  if (st.target == phoneConn) {
+    const uint8_t command = shuffle ? 8 : 7;  // AMS: advance shuffle, advance repeat
+    queue(Do::Remote, phoneConn, &command, 1);
+  } else {
+    bleSend(st.target, String("{\"cmd\":\"mode\",\"what\":\"") + (shuffle ? "shuffle" : "repeat") + "\"}");
+  }
+}
+
+void bleSeek(float seconds) {
+  if (st.target == NO_CONN) return;
+  if (st.target == phoneConn) {  // no position, but a jump where the app allows it
+    const uint8_t command = seconds >= 0 ? 9 : 10;  // AMS: skip forward, skip backward
+    queue(Do::Remote, phoneConn, &command, 1);
+  } else {
+    bleSend(st.target, String("{\"cmd\":\"seek\",\"to\":") + String(max(0.0f, seconds), 1) + "}");
+  }
 }
 
 void bleText(const String& text) {

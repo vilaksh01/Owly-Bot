@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "net/net.h"
 #include "hal/board.h"
 
@@ -15,6 +16,8 @@
 #include "apps/apps.h"
 #include "hal/fx.h"
 #include "script/script.h"
+#include "core/place.h"
+#include "core/cards.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "core/store.h"
@@ -194,17 +197,28 @@ static void onStatus() {
   lastUse = used;  // the page asks every few seconds: an open tab must not keep Wi-Fi on
   JsonDocument d;
   int links = 0;
-  for (auto& x : st.devices) links += x.used;
+  bool bridge = false;
+  for (auto& x : st.devices) {
+    links += x.used;
+    bridge |= x.used && x.bridge;
+  }
   d["battery"] = batteryPercent();
   d["links"] = links;
+  d["bridge"] = bridge;
   d["card"] = storeReady();
   d["version"] = OWLY_VERSION;
+  d["author"] = OWLY_AUTHOR;
   char accent[8];  // so the page wears the same colour as the device
   snprintf(accent, sizeof(accent), "#%06X", (unsigned)(SIGNAL & 0xFFFFFF));
   d["accent"] = accent;
   d["look"] = paperTheme() ? "paper" : darkTheme() ? "dark" : "light";
   d["mood"] = st.mood;
   d["name"] = bleName();
+  d["place"] = weatherPlace().set ? weatherPlace().name : "";
+  if (weatherPlace().set) {
+    d["lat"] = weatherPlace().lat;
+    d["lon"] = weatherPlace().lon;
+  }
   json(d);
 }
 
@@ -217,6 +231,96 @@ static void onTime() {
     if (!cfg.manualTime) setClockEpoch(t + off * 60);
     st.clockFresh = true;
   }
+  ok();
+}
+
+static void onShot() {  // a picture of the screen onto the card: the page then shows it, from Pictures/Screenshots
+  if (!allowed() || !card()) return;
+  st.shotAt = (millis() + 300) | 1;
+  ok();
+}
+
+static void onPlace() {  // from the page's search; "off=1" forgets it
+  if (!allowed()) return;
+  if (server->arg("off") == "1") {
+    weatherForget();
+    ok();
+  } else if (weatherSetPlace(server->arg("name").c_str(), server->arg("lat").toFloat(), server->arg("lon").toFloat())) {
+    ok();
+  } else {
+    server->send(400, "text/plain", "Not a place");
+  }
+}
+
+static void onWeather() {  // a reading the open page looked up, in the units of core/weather.h
+  if (!allowed()) return;
+  Weather w;
+  w.valid = true;
+  w.tenths = constrain(server->arg("t").toInt(), -900, 700);
+  w.code = constrain(server->arg("code").toInt(), 0, 99);
+  w.day = server->arg("day") != "0";
+  w.high = constrain(server->arg("hi").toInt(), -90, 70), w.low = constrain(server->arg("lo").toInt(), -90, 70);
+  w.rain = constrain(server->arg("rain").toInt(), 0, 100), w.wind = constrain(server->arg("wind").toInt(), 0, 255);
+  if (weatherPlace().set) weatherSet(w);
+  ok();
+}
+
+static void onCards() {  // every card, and the choices for editing them
+  if (!allowed()) return;
+  JsonDocument d;
+  JsonArray list = d["cards"].to<JsonArray>();
+  for (int i = 0; i < cardCount(); i++) {
+    const Card& c = cardAt(i);
+    JsonObject o = list.add<JsonObject>();
+    o["kind"] = (int)c.kind, o["layout"] = c.layout, o["design"] = c.design, o["look"] = c.look, o["deco"] = c.deco;
+    o["size"] = c.size, o["order"] = c.order;
+    o["title"] = c.title, o["name"] = c.name, o["role"] = c.role, o["org"] = c.org;
+    o["phone"] = c.phone, o["email"] = c.email, o["url"] = c.url, o["note"] = c.note;
+    o["fits"] = cardFits(cardPayload(c, CardLive()));
+  }
+  for (int k = 0; k < (int)CardKind::COUNT; k++) d["kinds"].add(cardKindName((CardKind)k));
+  for (int h = 0; h < HUES; h++) d["hues"].add(cardLookName(h * 2));
+  for (int x = 0; x < DECOS; x++) d["decos"].add(cardDecoName(x));
+  for (int l = 0; l < LAYOUTS; l++) d["layouts"].add(cardLayoutName(l));
+  for (int z = 0; z < SIZES; z++) d["sizes"].add(cardSizeName(z));
+  for (int k = 0; k < (int)CardKind::COUNT; k++) {
+    JsonArray names = d["designs"].add<JsonArray>();
+    for (int n = 0; n < cardDesigns((CardKind)k); n++) names.add(cardDesignName((CardKind)k, n));
+  }
+  for (int t = 0; t < cardTemplates(); t++) {
+    JsonObject o = d["templates"].add<JsonObject>();
+    const CardTemplate& tpl = cardTemplate(t);
+    o["name"] = String(cardDesignName(tpl.kind, tpl.design)) + " - " + cardLookName(tpl.look) + ", " + cardToneName(tpl.look);
+    o["group"] = cardGroupName(tpl.group);
+  }
+  String out;
+  serializeJson(d, out);
+  server->send(200, "application/json", out);
+}
+
+static void onCard() {  // one card: change it, add it (i = the next free place) or del=1
+  if (!allowed()) return;
+  int i = server->arg("i").toInt();
+  if (i < 0 || i > cardCount() || i >= MAX_CARDS) return refuse(400, "No such card");
+  if (server->arg("del") == "1") {
+    cardRemove(i);
+    return ok();
+  }
+  Card c = i < cardCount() ? cardAt(i) : server->hasArg("template") ? cardFromTemplate(server->arg("template").toInt()) : Card();
+  auto text = [&](const char* name, char* into, size_t size) {
+    if (server->hasArg(name)) strlcpy(into, plain(server->arg(name), size - 1).c_str(), size);
+  };
+  if (server->hasArg("kind")) c.kind = (CardKind)constrain(server->arg("kind").toInt(), 0, (int)CardKind::COUNT - 1);
+  if (server->hasArg("layout")) c.layout = constrain(server->arg("layout").toInt(), 0, LAYOUTS - 1);
+  if (server->hasArg("design")) c.design = constrain(server->arg("design").toInt(), 0, cardDesigns(c.kind) - 1);
+  if (server->hasArg("look")) c.look = constrain(server->arg("look").toInt(), 0, LOOKS - 1);
+  if (server->hasArg("deco")) c.deco = constrain(server->arg("deco").toInt(), 0, DECOS - 1);
+  if (server->hasArg("size")) c.size = constrain(server->arg("size").toInt(), 0, SIZES - 1);
+  if (server->hasArg("order")) c.order = server->arg("order").toInt() ? 1 : 0;
+  text("title", c.title, sizeof(c.title)), text("name", c.name, sizeof(c.name)), text("role", c.role, sizeof(c.role));
+  text("org", c.org, sizeof(c.org)), text("phone", c.phone, sizeof(c.phone)), text("email", c.email, sizeof(c.email));
+  text("url", c.url, sizeof(c.url)), text("note", c.note, sizeof(c.note));
+  if (!cardSet(i, c)) return refuse(400, "Eight is the most");
   ok();
 }
 
@@ -317,8 +421,15 @@ static void onDownload() {
   String path = server->arg("path");
   File f = cleanPath(path) ? SD.open(path) : File();
   if (!f || f.isDirectory()) return refuse(404, "No such file");
-  server->sendHeader("Content-Disposition", "attachment");
-  server->streamFile(f, "application/octet-stream");
+  String lower = path;
+  lower.toLowerCase();
+  const char* picture = lower.endsWith(".png") ? "image/png" : lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" : nullptr;
+  if (picture && server->arg("view") == "1") {  // to look at in the page, not to save
+    server->streamFile(f, picture);
+  } else {
+    server->sendHeader("Content-Disposition", "attachment");
+    server->streamFile(f, "application/octet-stream");
+  }
   f.close();
 }
 
@@ -564,10 +675,14 @@ static void sendBridge(const char* body, const char* name, bool windows) {
 static void serve() {
   if (serving) return;
   server = new WebServer(80);
-  static const char* headers[] = {"X-Pin"};
-  server->collectHeaders(headers, 1);
-  server->on("/", [] {
+  static const char* headers[] = {"X-Pin", "If-None-Match"};
+  server->collectHeaders(headers, 2);
+  server->on("/", [] {  // the page only changes with the firmware: a reload costs a 304, not 27 KB
     lastUse = millis();
+    static const String tag = String("\"") + OWLY_VERSION + " " + __DATE__ + " " + __TIME__ + "\"";
+    server->sendHeader("ETag", tag);
+    server->sendHeader("Cache-Control", "no-cache");
+    if (server->header("If-None-Match") == tag) return server->send(304);
     server->send_P(200, "text/html", PAGE_HTML);
   });
   server->on("/bridge/owly.py", [] { sendBridge(BRIDGE_PY, "owly.py", false); });
@@ -576,6 +691,11 @@ static void serve() {
   server->on("/api/status", onStatus);
   server->on("/api/time", HTTP_POST, onTime);
   server->on("/api/message", HTTP_POST, onMessage);
+  server->on("/api/shot", HTTP_POST, onShot);
+  server->on("/api/place", HTTP_POST, onPlace);
+  server->on("/api/weather", HTTP_POST, onWeather);
+  server->on("/api/cards", onCards);
+  server->on("/api/card", HTTP_POST, onCard);
   server->on("/api/settings", onSettings);
   server->on("/api/files", onFiles);
   server->on("/api/download", onDownload);
@@ -634,7 +754,7 @@ static bool room() {
   if (WiFi.getMode() != WIFI_OFF) return true;  // already paid for
   size_t free_ = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   Serial.printf("wifi: %u bytes of internal RAM free\n", (unsigned)free_);
-  if (free_ >= 60000) return true;  // a hotspot takes about 45 KB
+  if (free_ >= 52000) return true;  // a hotspot takes about 42 KB, and 30 KB were left after it in every test
   problem = "Not enough memory. Restart Owly first.";
   return false;
 }

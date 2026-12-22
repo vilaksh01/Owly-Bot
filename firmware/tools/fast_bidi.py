@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 # LVGL reorders every line of every label for right-to-left scripts, even plain English. That cost
 # up to a quarter of the drawing time. This patches the downloaded LVGL so only lines that contain
 # Hebrew or Arabic letters are reordered.

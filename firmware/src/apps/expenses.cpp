@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Expenses: an amount, a category, done. Kept in flash and, with a card, in /owly/expenses.csv.
 #include <time.h>
 
@@ -7,6 +8,8 @@
 #include "core/state.h"
 #include "ui/fonts.h"
 #include "ui/ui_kit.h"
+#include "core/lang.h"
+#include "core/settings.h"
 
 namespace {
 
@@ -41,10 +44,10 @@ String whenWords(uint32_t stamp) {
   localtime_r(&now, &today);
   localtime_r(&before, &yesterday);
   auto same = [&](const struct tm& d) { return d.tm_year == t.tm_year && d.tm_yday == t.tm_yday; };
-  if (same(today)) return "Today " + timeOfDay(t.tm_hour, t.tm_min);
-  if (same(yesterday)) return "Yesterday " + timeOfDay(t.tm_hour, t.tm_min);
+  if (same(today)) return T("Today") + " " + timeOfDay(t.tm_hour, t.tm_min);
+  if (same(yesterday)) return T("Yesterday") + " " + timeOfDay(t.tm_hour, t.tm_min);
   char date[12];
-  strftime(date, sizeof(date), "%d %b", &t);
+  dateText(date, sizeof(date), DATE_SHORT, t.tm_wday, t.tm_mday, t.tm_mon, cfg.lang);
   return date;
 }
 

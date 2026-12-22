@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Where a card app lives: its picture below the header, and its finger and right circle.
 #include <M5Unified.h>
 #include <lvgl.h>

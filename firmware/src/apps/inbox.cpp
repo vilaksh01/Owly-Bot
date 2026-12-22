@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The notification centre: everything recent, newest first.
 #include "apps/apps.h"
 #include "net/ble.h"

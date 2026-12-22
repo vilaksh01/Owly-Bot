@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 # Turns the photographs in assets/walls into byte arrays the firmware carries, so Owly has
 # wallpapers without a card. Runs before each build; writes src/ui/walls_data.h.
 from pathlib import Path

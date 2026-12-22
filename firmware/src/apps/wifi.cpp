@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Wi-Fi: a hotspot or your own network, and the address of the control page as a QR code.
 #include "apps/apps.h"
 #include "net/net.h"

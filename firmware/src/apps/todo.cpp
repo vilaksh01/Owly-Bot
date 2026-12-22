@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // To do: tasks, and a reminder on any of them.
 #include <time.h>
 
@@ -11,6 +12,8 @@
 #include "core/state.h"
 #include "ui/fonts.h"
 #include "ui/ui_kit.h"
+#include "core/lang.h"
+#include "core/settings.h"
 
 namespace {
 
@@ -37,9 +40,9 @@ String dueWords(uint32_t due) {
   localtime_r(&then, &t);
   int days = (int)(due / 86400) - (int)(wall() / 86400);
   char date[16];
-  strftime(date, sizeof(date), days > 1 && days < 7 ? "%a" : "%d %b", &t);
-  String day = days == 0 ? "Today" : days == 1 ? "Tomorrow" : days == -1 ? "Yesterday" : date;
-  return (due <= wall() ? "Overdue - " : "") + day + " " + timeOfDay(t.tm_hour, t.tm_min);
+  dateText(date, sizeof(date), days > 1 && days < 7 ? DATE_WEEKDAY : DATE_SHORT, t.tm_wday, t.tm_mday, t.tm_mon, cfg.lang);
+  String day = days == 0 ? T("Today") : days == 1 ? T("Tomorrow") : days == -1 ? T("Yesterday") : String(date);
+  return (due <= wall() ? T("Overdue") + " - " : String()) + day + " " + timeOfDay(t.tm_hour, t.tm_min);
 }
 
 void show(View v) {

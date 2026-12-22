@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Scripts: write, change, delete and run the Lua scripts on the card, on the device itself.
 // The same files can be edited from the web page.
 #include "apps/apps.h"

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Scientific calculator. A large light answer, a strip of functions, a flat keypad with one
 // accent for operators. The answer shows while you type.
 #include "apps/apps.h"

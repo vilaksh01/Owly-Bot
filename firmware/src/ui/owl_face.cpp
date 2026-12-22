@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/owl_face.h"
 
 #include <math.h>
 
+#include "hal/beat.h"
 #include "services/owl.h"
 
 static const uint32_t EYE_WHITE = 0xF4F2EC, RIM = 0x17171C, PUPIL = 0x141418;
@@ -181,6 +183,30 @@ void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
       left.cutIn = right.cutIn = 42, left.cutOut = right.cutOut = 50;
       gape = 7 + sinf(age / 90.0f) * 4;  // panting
       break;
+    case OWL_GROOVE: {  // eyes shut in a smile, nodding to the music: on the beat when the microphone hears it
+      left.open = right.open = 0, left.shut = right.shut = 1;
+      float kick = beatPulse(millis());
+      y += kick >= 0 ? sinf(age / 166.0f) * 2 - kick * 9 : sinf(age / 83.0f) * 5;
+      shake = sinf(age / 166.0f) * 3;
+      break;
+    }
+    case OWL_CHARGING:  // taking a drink: sleepy, content
+      left.open = right.open = min(blink, 0.4f);
+      y += sinf(age / 700.0f) * 2;
+      gape = 3;
+      break;
+    case OWL_LOW:  // tired and a little cold
+      left.cutIn = right.cutIn = 14, left.cutOut = right.cutOut = 58;
+      left.pupil = right.pupil = 22, lookY = 0.8f, lookX *= 0.3f;
+      left.open = right.open = min(blink, 0.75f);
+      y += 5;
+      shake = age < 1800 ? (age / 60 % 2 ? 1 : -1) : 0;
+      break;
+    case OWL_FULL:  // full up, and pleased about it
+      left.open = right.open = 0, left.shut = right.shut = 1;
+      y += -fabsf(sinf(age / 150.0f)) * 5;
+      gape = age % 1400 < 300 ? 8 : 0;  // a small burp
+      break;
     default: break;
   }
 
@@ -199,6 +225,47 @@ void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
     c.fillSmoothCircle(302, 36 + fall, 7, ink(c, EYE_WHITE));
     c.fillTriangle(295, 34 + fall, 309, 34 + fall, 302, 18 + fall, ink(c, EYE_WHITE));
   }
+  if (mood == OWL_GROOVE) {  // headphones, and notes drifting off
+    uint32_t cups = ink(c, shade(SIGNAL, 0.85f)), band = ink(c, shade(SIGNAL, 0.6f));
+    for (int side = -1; side <= 1; side += 2) {
+      int cx = 160 + side * 148 + shake;
+      c.drawWideLine(cx - side * 2, y - 24, cx - side * 14, -6, 7, band);
+      c.fillRoundRect(cx - 13, y - 26, 26, 64, 11, cups);
+      c.fillRoundRect(cx - 7, y - 18, 14, 48, 7, ink(c, shade(SIGNAL, 0.45f)));
+    }
+    for (int i = 0; i < 2; i++) {
+      float rise = fmodf(age / 2000.0f + i * 0.5f, 1.0f);
+      int nx = 248 + sinf(rise * 7 + i) * 9 + i * 22, ny = 130 - rise * 112;
+      uint32_t colour = ink(c, shade(SIGNAL, 1.0f - rise * 0.7f));
+      c.fillSmoothCircle(nx, ny, 6, colour);
+      c.drawWideLine(nx + 5, ny, nx + 5, ny - 22, 3, colour);
+      c.drawWideLine(nx + 5, ny - 22, nx + 15, ny - 13, 3, colour);
+    }
+  }
+  if (mood == OWL_CHARGING) {  // a bolt that pulses while it drinks
+    float k = 1 + 0.12f * sinf(age / 160.0f);
+    int bx = 274, by = 14;
+    uint32_t bolt = ink(c, GO_GREEN);
+    c.fillTriangle(bx + 10 * k, by, bx - 12 * k, by + 34 * k, bx + 2 * k, by + 34 * k, bolt);
+    c.fillTriangle(bx + 2 * k, by + 28 * k, bx + 18 * k, by + 28 * k, bx - 4 * k, by + 66 * k, bolt);
+  }
+  if (mood == OWL_LOW) {  // a battery with a sliver left, blinking
+    uint32_t red = ink(c, SIGNAL);
+    c.drawRoundRect(256, 10, 46, 24, 5, red);
+    c.drawRoundRect(257, 11, 44, 22, 4, red);
+    c.fillRect(302, 17, 4, 10, red);
+    if (age / 450 % 2 == 0) c.fillRect(261, 15, 9, 14, red);
+  }
+  if (mood == OWL_FULL && age < 3600)
+    for (int i = 0; i < 5; i++) {  // sparkles that come and go
+      int phase = (age / 140 + i * 3) % 12;
+      if (phase > 6) continue;
+      int size = 4 + (phase < 3 ? phase : 6 - phase) * 3;
+      int sx = 30 + i * 62 + (i % 2) * 14, sy = i % 2 ? 150 : 24 + i * 5;
+      uint32_t spark = ink(c, i % 2 ? GO_GREEN : EYE_WHITE);
+      c.drawWideLine(sx - size, sy, sx + size, sy, 2, spark);
+      c.drawWideLine(sx, sy - size, sx, sy + size, 2, spark);
+    }
   if (mood == OWL_ASLEEP && age > 1400)
     for (int i = 0; i < 3; i++) {  // Zs that drift up and away, one after another
       float rise = fmodf((age - 1400) / 2400.0f + i / 3.0f, 1.0f), size = 12 + rise * 12;
@@ -238,6 +305,14 @@ OwlPose owlPose() {
       break;
     case OWL_GRUMPY: p.brow = 1, p.open = 0.55f, p.lookX = -1; break;
     case OWL_HOT: p.sweat = true, p.open = 0.6f; break;
+    case OWL_GROOVE: {
+      float kick = beatPulse(millis());
+      p.happy = true, p.bob = kick >= 0 ? -kick * 6 : sinf(age / 83.0f) * 3, p.lean = sinf(age / 166.0f) * 3;
+      break;
+    }
+    case OWL_CHARGING: p.open = 0.4f, p.bob = sinf(age / 700.0f) * 2; break;
+    case OWL_LOW: p.brow = -1, p.open = 0.6f, p.lookY = 1, p.lean = age < 1800 ? (age / 60 % 2 ? 1 : -1) : 0; break;
+    case OWL_FULL: p.happy = true, p.bob = -fabsf(sinf(age / 150.0f)) * 4; break;
     default: break;
   }
   return p;

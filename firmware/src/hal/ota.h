@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // New versions of Owly, over Wi-Fi or from the card. A file is only staged: it becomes the
 // running version after a tap on the device, and a version that fails to start is rolled back.
 #pragma once
