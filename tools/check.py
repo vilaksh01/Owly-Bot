@@ -6,6 +6,7 @@
     python3 tools/check.py            all of it (needs PlatformIO)
     python3 tools/check.py --quick    what runs in seconds, without building the firmware
 """
+import json
 import os
 import re
 import shutil
@@ -63,17 +64,26 @@ def layers():
     return found == known
 
 
+# PlatformIO's tool-cppcheck (cppcheck 2.22). Pinned, because a newer cppcheck finds new things: an unpinned one meant a
+# change passed on a machine with 2.11 and failed in CI with 2.22.
+CPPCHECK = "1.22200.0"
+
+
 def analyse(pio):
     # Our code only. Given the libraries' headers, cppcheck fails inside one and then silently skips
     # every file that includes it.
     tool = Path.home() / ".platformio" / "packages" / "tool-cppcheck" / "cppcheck"
-    if not tool.exists() and not run(pio, "pkg", "install", "-g", "-t", "platformio/tool-cppcheck"):
+    try:
+        installed = json.loads((tool.parent / "package.json").read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError):
+        installed = None
+    if installed != CPPCHECK and not run(pio, "pkg", "install", "-g", "-t", f"platformio/tool-cppcheck@{CPPCHECK}"):
         return False
     return run(str(tool.with_suffix(".exe") if os.name == "nt" else tool), "--quiet", "--error-exitcode=1",
                "--enable=warning,performance,portability", "--language=c++", "--std=c++17", "--inline-suppr",
                "--suppress=missingInclude", "--suppress=missingIncludeSystem", "--suppress=unknownMacro",
-               # Style checks that cppcheck 2.2x added: the 2.11 we developed against has no such check, and
-               # they fire on plain structs, hardware casts and the generated font files.
+               # Style checks that cppcheck 2.2x added. They fire on plain structs, hardware casts and the generated
+               # font files.
                "--suppress=uninitMemberVarNoCtor", "--suppress=dangerousTypeCast",
                "--suppress=noCopyConstructor", "--suppress=noOperatorEq", "--suppress=syntaxError:*/fonts/*",
                "-Ifirmware/src", "firmware/src")

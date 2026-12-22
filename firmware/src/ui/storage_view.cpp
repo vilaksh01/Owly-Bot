@@ -35,8 +35,8 @@ static void volumeCard_(lv_obj_t* list, Icon icon, const char* title, const Stri
   const int x = 12, w = 280;
   lv_obj_t* track = box(c, x, 56, w, 10, pal->raised, 5);
   lv_obj_set_style_clip_corner(track, true, 0);
-  uint64_t bytes[5];
-  int width[5];
+  uint64_t bytes[5] = {};
+  int width[5] = {};
   for (int i = 0; i < v.count; i++) bytes[i] = v.parts[i].bytes;
   barWidths(bytes, v.count, v.total, w, width);
   for (int i = 0, at = 0; i < v.count; i++) {
