@@ -21,6 +21,7 @@
 | [Reliability](RELIABILITY.md) | You want to know how it stays up, and what is unproven |
 | [Languages](LANGUAGES.md) | You can help translate |
 | [Community](COMMUNITY.md) | You made something, or want to share a program |
+| [Talking about Owly](PITCH.md) | You are showing it in a video, a post or a talk |
 | [Release checklist](RELEASE.md) | You are publishing a version, or checking a download |
 | [Working with a coding agent](../AGENTS.md) | You use Claude Code, Copilot, Cursor or Codex on Owly |
 | [Contributing](../CONTRIBUTING.md), [governance](../GOVERNANCE.md), [support](../SUPPORT.md) | You want to help, or to know how decisions are made |
