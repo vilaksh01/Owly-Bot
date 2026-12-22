@@ -1,7 +1,10 @@
 <h1 align="center"><img src="../docs/images/brand/pages/docs-troubleshooting.svg" alt="When something does not work" width="100%"></h1>
 
-Start with `python3 bridge/owly.py doctor`. It checks the bridge, the link to Owly and the agent hooks, and says
-how to fix each thing it finds. Then the list below.
+Something not working? Don't worry. Run this first. It looks over your setup and tells you what to fix.
+
+    python3 bridge/owly.py doctor
+
+If that doesn't sort it out, find your problem below.
 
 | What you see | Try |
 |---|---|

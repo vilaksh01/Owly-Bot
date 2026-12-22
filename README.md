@@ -2,7 +2,7 @@
   <img src="docs/images/brand/hero.svg" width="100%" alt="Owly: the little owl for your desk and pocket">
 </p>
 
-<h3 align="center">A desk pet that works with you.<br>See what your coding agent is doing, approve it and steer it from your desk.<br>It watches your phone and your music too, and has moods of its own.</h3>
+<h3 align="center">A little owl that lives on your desk.</h3>
 
 <p align="center">
   <a href="#install"><img alt="Get started" src="https://img.shields.io/badge/Get%20started-F0342B?style=for-the-badge"></a>
@@ -27,13 +27,12 @@
 </p>
 <p align="center"><sub>3D renders of M5Stack's Core2 case, with screens captured from a device.</sub></p>
 
-<table>
-<tr>
-<td width="33%" valign="top"><h3>Work</h3>See what your coding agents are doing. Approve, steer or stop them without leaving your chair.</td>
-<td width="33%" valign="top"><h3>Play</h3>An owl that winks, sulks, sleeps and dances. Feed it, dress it, level it up and meet other owls.</td>
-<td width="33%" valign="top"><h3>Make</h3>Write an app in a few lines of Lua and watch it run a moment later. Open source, down to the last pixel.</td>
-</tr>
-</table>
+Owly is a small gadget with a touch screen and an owl inside it. It blinks at you, gets sleepy at night and goes dizzy if you
+shake it. It also makes itself useful. It tells you when your phone rings, changes the song, holds your business card up
+for someone to scan, and lets you know when the AI helper writing your code needs an answer.
+
+You can change almost anything about it. If you can type ten lines, you can write your own app for Owly and see it on the
+screen a second later.
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
@@ -47,17 +46,15 @@
   <img src="docs/images/demo.gif" width="560" alt="A tour of the Agents screens: sessions, steps, changed files, steering, approval, question, limits and shortcuts">
 </p>
 
-Every Claude Code session is on one screen: working, waiting for you, finished or stopped. A permission request arrives with
-what it wants to do, and you answer it with a tap.
+Say you have asked Claude Code to fix a bug, and you go to make tea. A few minutes later Owly hoots. Claude wants to run
+a command and is waiting for you. You read it on the little screen, tap **Approve**, and carry on with your tea.
 
-| You can | How |
-|---|---|
-| **Approve** | Approve, deny, or leave it to the computer. A request too long to read in full cannot be approved from the device |
-| **Answer** | Multiple-choice questions come up as buttons |
-| **Steer** | Send a ready-made message or type your own, ask for a recap, or stop the run |
-| **Follow** | The steps it took, the files it changed, the last commits |
-| **Budget** | Five-hour and weekly use for each account |
-| **Shortcuts** | Keys that change with the app in front. Your own go in `~/.owly/actions.json` |
+From Owly you can:
+
+- say yes or no when it asks permission (if the request is too long to read on the screen, answer it at the computer)
+- pick an answer when it asks you a question
+- send it a message, ask how it is getting on, or tell it to stop
+- see which files it changed and how much of your usage is left
 
 <details>
 <summary><b>See all the agent screens</b></summary>
@@ -71,20 +68,24 @@ what it wants to do, and you answer it with a tap.
 
 </details>
 
-Add the hooks once. The command keeps a backup of your settings:
+To connect it, run this once. It saves a copy of your settings before changing them.
 
 ```sh
 ~/.owly/bridge/venv/bin/python ~/.owly/bridge/owly.py install claude
 ```
 
-Codex, Aider and any other command-line tool can report too, with `owly.py send` and `owly.py wrap`.
+Do you use a different tool? Codex, Aider and others can send their news to Owly too. See
+[Agents](docs/USER_GUIDE.md#agents).
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
 ## Your pet
 
-Owly has 23 moods. It is surprised when an agent waits for you, dizzy when you shake it, loved up when a job finishes,
-asleep at bedtime, and it misses you when you have been away. It learns the hours you usually keep.
+Owly has 23 faces. Give it a shake and it gets dizzy. Leave it alone and it yawns, then looks around for you. Play some
+music and it puts on headphones and nods along. Come back after a few days away and it tells you it missed you.
+
+It gets hungry, so give it a snack now and then. As you use it, it earns hats, scarves and even a crown. And if a friend
+has an Owly too, the two can spot each other and say hello.
 
 <p align="center">
   <img src="docs/images/owl-faces.png" width="760" alt="Every face the owl makes, from a real device">
@@ -106,8 +107,11 @@ asleep at bedtime, and it misses you when you have been away. It learns the hour
 </p>
 <p align="center"><sub>Notifications and calls &nbsp;·&nbsp; Your day at a glance &nbsp;·&nbsp; Weather where you are</sub></p>
 
-Music and volume work from Android phones and iPhones over plain Bluetooth, and the side lights follow the song.
-Notifications and calls arrive on Owly from an iPhone today. Android notifications are [on the roadmap](docs/ROADMAP.md).
+Pair Owly with your phone over Bluetooth and use it to play, pause, skip and turn the volume up. The lights on its
+sides dance to the song.
+
+With an iPhone, your messages and calls show up on Owly too. Android phones can't do that yet, but we
+[plan to add it](docs/ROADMAP.md).
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
@@ -118,45 +122,45 @@ Notifications and calls arrive on Owly from an iPhone today. Android notificatio
 </p>
 <p align="center"><sub>Pick an occasion &nbsp;·&nbsp; Preview it &nbsp;·&nbsp; Hold it out</sub></p>
 
-**Quick card** makes your business card in seconds. There are over forty templates for work, events, personal and kids, in
-nine hues, light or dark. The same screen makes a website, an email, a note, your token use, your owl and your top tracks.
-[More about cards](docs/USER_GUIDE.md#cards).
+Met someone and have no card on you? Tap **Quick card**, type your name and number, and hold Owly out. They point their
+phone's camera at it and you are in their contacts.
+
+There are more than forty designs, for work, for events and for children. You can also make a code for a website, an
+email address or a short note. [More about cards](docs/USER_GUIDE.md#cards).
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
 ## Your browser is the remote
 
-Turn on Wi-Fi on Owly, scan the code and type the PIN. There is nothing to install: the page is served by Owly itself,
-wears its colour and shows its mood.
+Turn on Wi-Fi on Owly, scan the code on its screen and type the PIN. A page opens in your browser, and you have nothing
+to install. From there you can write apps, edit your cards with a real keyboard, move files and update Owly.
 
 <p align="center">
   <img src="docs/images/web-code.png" width="49%" alt="The Code tab: a Lua app with Live ticked, edited in the browser">
   <img src="docs/images/web-home.png" width="49%" alt="The Home tab: the owl, battery, connections and a Get started list">
 </p>
 
-| Feature | What it does |
-|---|---|
-| **Live reload** | Tick **Live** and the app restarts on Owly moments after you stop typing. A mistake shows its line, and the last good version keeps running |
-| **Your own editor** | `owly.py watch ball.lua` runs the file every time you save, over Bluetooth, or over Wi-Fi with `--host` |
-| **Files and cards** | Manage the memory card, take a screenshot, edit your cards with a real keyboard |
-| **Updates** | Upload new firmware from the page, then confirm on Owly |
-| **Remote control** | From Owly: music, volume and a deck of shortcut keys. From the computer: send messages with `owly.py notify` or the web API |
+The best part is writing apps. Tick **Live**, start typing, and Owly runs your app again each time you pause. If you make a
+mistake it shows you the line, and the last version that worked keeps running. Prefer your own editor? That works
+[too](docs/USER_GUIDE.md#scripts-and-apps).
 
-The page is protected by a PIN but is not encrypted, so use it on networks you trust.
+The page is locked with a PIN, but what you send is not encrypted, so only use it on a network you trust.
 [More about the web page](docs/USER_GUIDE.md#wi-fi-and-the-web-page).
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
 ## Make it yours
 
-Eleven themes, wallpapers, screensavers, ten languages, clothes for the owl, folders of apps. [See every screen](docs/SCREENS.md).
+Pick your colours, a wallpaper and a screensaver. Dress the owl. Choose from ten languages.
+[See every screen](docs/SCREENS.md).
 
 <p align="center">
   <img src="docs/images/renders/yours.jpg" width="100%" alt="Apps, settings and Play mode">
 </p>
 <p align="center"><sub>Your apps &nbsp;·&nbsp; Your settings &nbsp;·&nbsp; Game pad, keyboard or mouse</sub></p>
 
-Here is a whole app. On the web page, choose **Code**, **+ App**, paste it in and press **Run**:
+Here is a complete app. It draws a green ball that rolls about as you tilt Owly. On the web page, choose **Code**, then
+**+ App**, paste it in and press **Run**.
 
 ```lua
 -- by: you
@@ -169,20 +173,15 @@ while true do
 end
 ```
 
-| To | Use |
-|---|---|
-| Tell Owly | `owly.py notify` from a script, cron or CI. The web API, with a PIN, for Home Assistant, Shortcuts or `curl`. JSON lines over Bluetooth or USB |
-| Do something | Tiles that press keys, open apps or run your own commands, and differ between an editor and a terminal |
-| Lua apps | Draw, touch, tilt, sound, lights, files, the web and your computer. A button that calls a webhook is ten lines |
-| Agents | Hooks for Claude Code, and `send` and `wrap` for anything else |
-
-[Automation](docs/AUTOMATION.md) has recipes, and the [protocol](docs/PROTOCOL.md) lists the exact messages.
+Owly can do more than draw balls. It can show a message when your program finishes, press keys on your computer, or call
+a web address when you tap a button. [Automation](docs/AUTOMATION.md) has examples to copy.
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
 ## Install
 
-You need an **M5Stack Core2** (the AWS edition also has side lights), a USB-C cable and, if you like, a microSD card (FAT32).
+You need an **M5Stack Core2** (the AWS edition has the lights on the sides), a USB-C cable and, if you have one, a microSD
+card formatted as FAT32.
 
 **1. Put Owly on the board.** Install [PlatformIO](https://platformio.org/install/cli), then:
 
@@ -197,18 +196,18 @@ Or flash a ready-made image from the [releases page](https://github.com/vilaksh0
 **2. Connect your phone or computer.** Open its Bluetooth settings and choose your Owly. An iPhone asks whether Owly may show
 its notifications; allow it.
 
-**3. Install the bridge on your computer.** It is needed for agents, shortcuts and music titles. Run this once:
+**3. Add the bridge to your computer.** This small program lets Owly talk to your coding agent, press shortcut keys and
+show song names. If you only use a phone, skip this step. Otherwise run this once:
 
 ```sh
 curl -fsSL https://github.com/vilaksh01/Owly-Bot/releases/latest/download/install-owly.sh | sh   # Mac, Linux
 ```
 
-On Windows, run `install-owly.cmd` from the releases page, or choose **Use with your computer** on Owly's web page, which picks
-the right one for your system. The installer checks what it downloads against a published checksum, asks before it changes
-anything of yours, and finds your Owly.
+On Windows, download `install-owly.cmd` from the releases page and run it. The installer checks its download and asks
+before it changes anything of yours.
 
-**4. Check it.** `~/.owly/bridge/venv/bin/python ~/.owly/bridge/owly.py doctor` (on Windows, the same with the paths in the
-installer's message) says what is working and how to fix what is not.
+**4. Check that all is well.** Run `~/.owly/bridge/venv/bin/python ~/.owly/bridge/owly.py doctor`. It tells you what works,
+and how to fix what doesn't. On Windows, use the paths the installer printed.
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
@@ -222,21 +221,23 @@ installer's message) says what is working and how to fix what is not.
 | Web page | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Game pad, keyboard, mouse | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-So far Owly has been tried on an iPhone and a Mac. Using another? [Tell us how it went](docs/TESTING.md).
+We have tried Owly with an iPhone and a Mac. If you use something else, please
+[tell us how it went](docs/TESTING.md).
 
-Under the hood: an ESP32 with a 320 x 240 touch screen, battery, motion sensor, microphone and speaker. No account, and
-nothing leaves your devices except what you ask for. [Hardware](docs/HARDWARE.md), [reliability](docs/RELIABILITY.md),
-[porting to your own board](docs/PORTING.md).
+Owly doesn't need an account. What it knows about you stays on your own devices. If you are curious about what is inside,
+see [Hardware](docs/HARDWARE.md), [reliability](docs/RELIABILITY.md) and
+[moving Owly to another board](docs/PORTING.md).
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
 ## Build on it
 
-Owly is a small platform as much as a gadget. Write apps in Lua, and let them drive your own lamp, robot or legs over
-Wi-Fi or through your computer. A wired accessory takes a short C++ driver today. Driving pins from Lua is
-[next on the roadmap](docs/ROADMAP.md). [Accessories and peripherals](docs/EXTENDING.md#accessories-and-peripherals).
+Would you like Owly to switch on a lamp, or steer a little robot? A Lua app can do that over Wi-Fi or through your
+computer. Parts wired straight to the board need a short driver in C++ for now.
+[Accessories](docs/EXTENDING.md#accessories-and-peripherals) explains how.
 
-No Core2 yet? The emulator runs Owly's own firmware on your computer and shows its screen in the browser:
+Don't have the board yet? You can try Owly on your computer. The same program runs there and shows its screen in your
+browser:
 
 ```sh
 pio pkg install -d firmware            # once: fetches the libraries
@@ -249,13 +250,13 @@ Tried on macOS. [What it can and cannot do](docs/EXTENDING.md#the-emulator).
 
 ## Join the flock
 
-Owly is made to be shared. A ten-line app, a new mood, a wallpaper, a translation, a case you printed or a report that
-something broke all count.
+You don't have to be an expert. A ten-line game, a wallpaper, a translation, a case you printed, or a note saying that
+something broke: each one helps.
 
-- Write your first program with [seven short sketches](docs/learn/README.md), made for beginners and children with a grown-up.
-- Share what you made on the [community page](docs/COMMUNITY.md), with your name on it.
-- Bring Owly to a [board you own](docs/PORTING.md).
-- Start with [CONTRIBUTING.md](CONTRIBUTING.md). Everyone who helps goes in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+- Never written a program? Try our [seven short lessons](docs/learn/README.md). Children can do them with a grown-up.
+- Made something? [Show it off](docs/COMMUNITY.md), with your name on it.
+- Want to change Owly itself? Start with [CONTRIBUTING.md](CONTRIBUTING.md). Everyone who helps is listed in
+  [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 | I want to | Read |
 |---|---|

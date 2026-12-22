@@ -7,6 +7,7 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 ### Since release
 - A 3D view of the device in the emulator, and a stand-in microphone for trying the dancing
 - 3D renders in the README, a landing page and `llms.txt`
+- Guides rewritten in plain English, and page titles in Owly's own handwriting
 
 ### Coding agents
 - See every Claude Code session: working, waiting, finished, stopped

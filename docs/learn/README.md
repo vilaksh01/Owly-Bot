@@ -1,31 +1,32 @@
 <h1 align="center"><img src="../../docs/images/brand/pages/docs-learn-readme.svg" alt="Learn to program with Owly" width="100%"></h1>
 
-These seven short programs take you from your first line of code to a small virtual pet. Each one
-runs on Owly's screen and teaches one new idea. You do not need any experience. They suit
-children from about nine years old, with an adult nearby to help.
+Would you like to make the owl say your name? Or build a tiny pet of your own? Start here.
+
+There are seven small programs. Each one teaches you one new thing, and each one works as soon as you run it. You don't
+need to know anything about programming. If you are about nine or older, you can do them with a grown-up nearby.
 
 ## Getting ready
 
-1. Connect Owly to your computer with Bluetooth and start the bridge. The
-   [user guide](../USER_GUIDE.md) shows how.
-2. Open the first program in any text editor.
-3. Run the command below. From then on, every time you save the file, Owly runs the new version.
+The easiest way is Owly's own web page. There is nothing to install.
 
-       python3 bridge/owly.py watch examples/01-hello.lua
+1. Turn on Wi-Fi on Owly and scan the code with your computer or tablet.
+2. Choose **Code > + App**.
+3. Paste in the first program and press **Run**. Look at Owly!
 
-You can also do this without installing anything. Open Owly's web page, choose
-**Scripts > + App**, paste a program in and press **Run**.
+If you like writing on your computer instead, connect Owly with Bluetooth, start the bridge
+([here is how](../USER_GUIDE.md)) and run this. Owly will run your program again every time you save it.
 
-If you do not have an Owly yet, the simulator runs the same programs in your browser:
+    python3 bridge/owly.py watch examples/01-hello.lua
+
+No Owly yet? You can still play. This runs the same programs in your browser:
 
     pip install -r tools/requirements.txt
     python3 tools/simulate.py examples/01-hello.lua
 
 ## How these programs work
 
-Each program draws a picture, shows it on the screen with `owly.flip()`, and then starts again.
-This happens about 30 times a second. If you change something a little each time, it looks like it
-is moving.
+Think of a flip book. You draw a picture, show it, then draw the next one a tiny bit different. Do that fast enough and
+things seem to move. Your program does the same, about 30 times a second.
 
     while true do
       owly.cls(0x101014)                                  -- clear the screen
@@ -33,9 +34,10 @@ is moving.
       owly.flip()                                         -- show it
     end
 
-The screen is 320 points wide and 210 points tall, and the point `0, 0` is in the top left corner.
-Colours are written as `0xRRGGBB`, which means the amounts of red, green and blue. To stop a
-program, touch the left circle under the screen.
+`owly.flip()` is the moment you turn the page.
+
+The screen is 320 points wide and 210 tall. The point `0, 0` is the top left corner. A colour is written as `0xRRGGBB`:
+how much red, green and blue to mix. `0xFF0000` is bright red. To stop a program, touch the left circle under the screen.
 
 ## The programs
 
@@ -51,13 +53,14 @@ program, touch the left circle under the screen.
 
 ## If something goes wrong
 
-Owly tells you which line has the mistake. Look at that line and the one above it. Very often an
-`end` or a bracket is missing. Your last working version keeps running while you fix it.
+Don't worry, this happens to everyone. Owly tells you which line it got stuck on. Look at that line and the one above it.
+Often an `end` or a bracket is missing. While you fix it, the last version that worked keeps running.
 
 ## What next
 
-All the commands are listed in [Scripts and apps](../USER_GUIDE.md#scripts-and-apps). If you make
-something you like, we would love to [see it](../COMMUNITY.md).
+Change things! Make the ball bigger, or the words pink. You won't break Owly by trying. All the commands are listed in
+[Scripts and apps](../USER_GUIDE.md#scripts-and-apps). When you have made something you like,
+[we would love to see it](../COMMUNITY.md).
 
 ## More projects
 
