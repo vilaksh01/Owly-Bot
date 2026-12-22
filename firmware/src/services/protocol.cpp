@@ -152,11 +152,15 @@ void protocolLine(uint16_t conn, const String& line) {
     st.toast.uid = st.notes[0].uid;
     alert(Alert::Normal, SIGNAL);
   } else if (cmd == "actions") {
-    st.actions.conn = conn;
-    st.actions.count = 0;
+    Actions* sheet = st.deckOf(conn);
+    for (auto& a : st.decks)
+      if (!sheet && !a.count) sheet = &a;
+    if (!sheet) sheet = &st.decks[0];
+    sheet->conn = conn;
+    sheet->count = 0;
     for (const char* name : d["list"].as<JsonArray>())
-      if (st.actions.count < Actions::MAX) st.actions.label[st.actions.count++] = plain(name ? name : "", 24);
-    for (int i = 0; i < st.actions.count; i++) st.actions.icon[i] = d["icons"][i] | "";
+      if (sheet->count < Actions::MAX) sheet->label[sheet->count++] = plain(name ? name : "", 24);
+    for (int i = 0; i < sheet->count; i++) sheet->icon[i] = d["icons"][i] | "";
     st.dirty = true;
   } else if (cmd == "np") {  // what a computer is playing
     static bool wasPlaying[8];
@@ -422,7 +426,7 @@ void protocolLater() {
 }
 
 void protocolDisconnected(uint16_t conn) {
-  if (st.actions.conn == conn) st.actions.count = 0;
+  if (Actions* sheet = st.deckOf(conn)) sheet->count = 0;
   mediaForget(conn);
   for (auto& s : st.sessions)
     if (s.used && s.conn == conn) s.used = false;

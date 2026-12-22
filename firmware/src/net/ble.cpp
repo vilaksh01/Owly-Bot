@@ -283,6 +283,11 @@ static void listDevices() {
     n++;
   }
   if (!targetAlive) st.target = n ? st.devices[0].conn : NO_CONN;
+  for (auto& a : st.decks) {  // a computer that left takes its keys with it: its number is reused
+    bool here = false;
+    for (int i = 0; i < n; i++) here |= st.devices[i].conn == a.conn;
+    if (!here) a.count = 0;
+  }
   st.computers = computers;
   st.phone = phoneConn != NO_CONN;
   st.dirty = true;

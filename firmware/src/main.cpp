@@ -417,7 +417,8 @@ static void serviceSerial() {
         st.noteCount = st.unread = 0;
         for (auto& s : st.sessions) s.used = false;
         for (auto& u : st.usage) u.used = false;  // only in memory: nothing is saved over
-        st.ask = Ask(), st.call = Call(), st.toast = Toast(), st.actions = Actions();
+        st.ask = Ask(), st.call = Call(), st.toast = Toast();
+        for (auto& a : st.decks) a = Actions();
         np = NowPlaying();
         st.phone = true, st.dirty = true;
       } else if (line == "owl lift" || line == "owl shake") {  // as if it had been moved

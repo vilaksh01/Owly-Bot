@@ -107,9 +107,15 @@ void updateDiscard() {}
 bool updateRepaint() { return false; }
 void updateConfirm() {}
 
-// ---- Bluetooth: on, with nothing connected
+// ---- Bluetooth: a pretend laptop (whose messages are what the browser types) and a pretend phone
 static bool radio = true;
-void bleBegin() {}
+void bleBegin() {
+  Device& laptop = st.devices[0];
+  laptop.used = laptop.bridge = laptop.media = true, laptop.conn = 0xFFFE, laptop.name = "Laptop";
+  Device& phone = st.devices[1];
+  phone.used = phone.phone = phone.media = true, phone.conn = 1, phone.name = "Phone";
+  st.target = laptop.conn, st.computers = 1, st.phone = true;
+}
 void blePoll() {}
 void bleSend(uint16_t, const String&) {}
 void bleDismiss(uint32_t) {}

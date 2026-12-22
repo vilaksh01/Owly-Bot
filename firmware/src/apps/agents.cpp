@@ -163,8 +163,9 @@ static void meter(lv_obj_t* c, int y, const char* name, int pct, const String& l
 
 // For a unit that changes hands: the accounts shown here, and what the card remembers of them.
 // A computer that is still signed in announces its account again within half a minute.
-static void onForgetAccounts(lv_event_t*) {
-  for (auto& u : st.usage) u = Usage();
+static void onForgetAccount(lv_event_t* e) {
+  int i = (int)(intptr_t)lv_event_get_user_data(e);
+  if (i >= 0 && i < MAX_USAGE) st.usage[i] = Usage();
   storeUsageChanged();
   storeFlush();
   st.dirty = true;
@@ -191,8 +192,10 @@ static void limits(lv_obj_t* scr) {
     if (status.length() && where.length()) status += " on " + where;
     bool known = u.h5 >= 0 || u.d7 >= 0;  // without limits there are no bars to draw
     int body = known ? 122 : 88;
-    bool footed = status.length() || (known && (!u.limitsMs || millis() - u.limitsMs > 10 * 60000));
-    lv_obj_t* c = card(list, footed ? body + 22 : body);
+    lv_obj_t* c = card(list, body + 38);  // the last row holds how it stands, and Remove for this account
+    lv_obj_t* remove = confirmButton(c, "Remove", "Tap again", 200, body - 2, 96, 34, onForgetAccount, &u - st.usage);
+    lv_obj_set_style_bg_color(remove, hex(pal->raised), 0);
+    lv_obj_set_ext_click_area(remove, 6);
     lv_obj_set_style_radius(c, 20, 0);
 
     label(c, u.account.length() ? u.account : u.agent, &owlyFont16, pal->text, 14, 10, 200);
@@ -217,13 +220,12 @@ static void limits(lv_obj_t* scr) {
       uint32_t minutes = (millis() - u.limitsMs) / 60000;
       age = "Read " + (minutes < 60 ? String(minutes) + " min" : String(minutes / 60) + " h") + " ago";
     }
-    if (age.length()) status = status.length() ? age + "  -  " + status : age;
+    if (age.length()) status = age;  // a stale figure says so: the row has room for one thing
     if (status.length()) {
-      box(c, 14, body + 6, 8, 8, working ? pal->accent : pal->dim, LV_RADIUS_CIRCLE);
-      label(c, status, &owlyFont12, working ? pal->text : pal->dim, 28, body + 2, 262);
+      box(c, 14, body + 11, 8, 8, working ? pal->accent : pal->dim, LV_RADIUS_CIRCLE);
+      label(c, status, &owlyFont12, working ? pal->text : pal->dim, 28, body + 7, 166);
     }
   }
-  confirmButton(list, "Remove accounts", "Tap again to remove", 0, 0, 304, 46, onForgetAccounts);
 }
 
 // ---------------------------------------------------------------- keys
@@ -246,23 +248,52 @@ static const Key OTHER_KEYS[] = {{"Home", "home", 0x223},      {"Back", "back", 
                                  {"Next", "next", 0xB5},       {"Previous", "prev", 0xB6},    {"Browser", "web", 0x196},
                                  {"Mail", "mail", 0x18A},      {"Calculator", "calc", 0x192}};
 
-static bool iphoneTarget() {
+// The device the keys drive: the one picked at the top, else the one in use, else one that sent keys.
+static uint16_t picked = 0xFFFF;
+static const Device* deviceOf(uint16_t conn) {
   for (auto& d : st.devices)
-    if (d.used && d.conn == st.target) return d.phone;
-  return false;
+    if (d.used && d.conn == conn) return &d;
+  return nullptr;
 }
-static bool ownKeys() { return !st.actions.count && st.target != 0xFFFF; }
+static uint16_t keysConn() {
+  if (deviceOf(picked)) return picked;
+  if (st.deckOf(st.target)) return st.target;
+  for (auto& a : st.decks)
+    if (a.count) return a.conn;
+  return st.target;
+}
+static bool iphoneKeys() {
+  const Device* d = deviceOf(keysConn());
+  return d && d->phone;
+}
+static bool ownKeys() { return !st.deckOf(keysConn()) && keysConn() != 0xFFFF; }
 static int keyCount() {
-  if (st.actions.count) return st.actions.count;
-  return ownKeys() ? (iphoneTarget() ? (int)(sizeof(IPHONE_KEYS) / sizeof(*IPHONE_KEYS)) : (int)(sizeof(OTHER_KEYS) / sizeof(*OTHER_KEYS))) : 0;
+  if (const Actions* a = st.deckOf(keysConn())) return a->count;
+  return ownKeys() ? (iphoneKeys() ? (int)(sizeof(IPHONE_KEYS) / sizeof(*IPHONE_KEYS)) : (int)(sizeof(OTHER_KEYS) / sizeof(*OTHER_KEYS))) : 0;
 }
-static const Key& ownKey(int i) { return iphoneTarget() ? IPHONE_KEYS[i] : OTHER_KEYS[i]; }
+static const Key& ownKey(int i) { return iphoneKeys() ? IPHONE_KEYS[i] : OTHER_KEYS[i]; }
 
 static void onRunAction(lv_event_t* e) {
   int i = (int)(intptr_t)lv_event_get_user_data(e);
-  if (ownKeys()) return bleMedia(ownKey(i).usage);
-  st.target = st.actions.conn;
+  bool media = ownKeys();
+  uint16_t usage = media ? ownKey(i).usage : 0;
+  st.target = keysConn();
+  if (media) return bleMedia(usage);
   bleAction(("x" + String(i)).c_str());  // the tap itself clicks and buzzes; no banner over the keys
+}
+
+static void onNextDevice(lv_event_t*) {
+  int at = 0;
+  for (int i = 0; i < MAX_DEVICES; i++)
+    if (st.devices[i].used && st.devices[i].conn == keysConn()) at = i;
+  for (int k = 1; k <= MAX_DEVICES; k++) {
+    const Device& d = st.devices[(at + k) % MAX_DEVICES];
+    if (d.used) {
+      picked = d.conn;
+      break;
+    }
+  }
+  rebuildPage();
 }
 
 static const char* symbolFor(const String& icon) {
@@ -299,14 +330,24 @@ static void keys(lv_obj_t* scr) {
   if (!keyCount()) return nothing(scr, "No shortcuts", "Run the Owly bridge on your computer");
   if (deck >= deckPages()) deck = 0;
   bool paged = deckPages() > 1;
-  int h = paged ? 78 : 81;
+  int top = 32, h = paged ? 78 : 81;
+  if (const Device* d = deviceOf(keysConn())) {  // whose keys these are; with two or more, a touch changes it
+    int devices = 0;
+    for (auto& x : st.devices) devices += x.used;
+    lv_obj_t* bar = button(scr, devices > 1 ? d->name + "  " + LV_SYMBOL_REFRESH : d->name, MARGIN, 30, 304, 28, pal->card, pal->text);
+    lv_obj_set_style_text_font(lv_obj_get_child(bar, 0), &owlyFont14, 0);
+    lv_obj_set_ext_click_area(bar, 6);
+    if (devices > 1) pressable(bar, onNextDevice);
+    top = 62, h = paged ? 63 : 66;
+  }
   for (int slot = 0; slot < 6; slot++) {
     int i = deck * 6 + slot;
     if (i >= keyCount()) break;
-    lv_obj_t* c = box(scr, 8 + (slot % 3) * 103, 32 + (slot / 3) * (h + 4), 98, h, pal->card, 18);
+    lv_obj_t* c = box(scr, 8 + (slot % 3) * 103, top + (slot / 3) * (h + 4), 98, h, pal->card, 18);
     lv_obj_set_style_bg_color(c, hex(pal->raised), LV_STATE_PRESSED);
-    String icon = ownKeys() ? ownKey(i).icon : st.actions.icon[i];
-    String words = ownKeys() ? ownKey(i).label : st.actions.label[i];
+    const Actions* a = st.deckOf(keysConn());
+    String icon = a ? a->icon[i] : String(ownKey(i).icon);
+    String words = a ? a->label[i] : String(ownKey(i).label);
     uint32_t ink = icon == "stop" ? SIGNAL : pal->text;
     Icon drawn;
     if (drawnIcon(icon, drawn)) glyph(c, 49 - 13, 20 - 13 + 2, 26, ink, drawn);
@@ -383,4 +424,4 @@ void agentsOpenDeck() {
   openPage(AGENTS);
 }
 
-const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck, true};  // the keys turn under the finger, as on Apps
+const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck, true, BOTTOM - 38, 60};  // the keys turn under the finger; the rest stays

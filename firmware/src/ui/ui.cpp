@@ -1653,9 +1653,10 @@ static void pollPager() {
   lv_indev_data_t at = {};
   readTouchPoint(&at);
   bool pressed = at.state == LV_INDEV_STATE_PRESSED;
+  int end = APPS_BY_PAGE[page]->pageEnd ? APPS_BY_PAGE[page]->pageEnd : 224;
   if (pressed && !down) {
     from = at.point;
-    watching = pagerAllowed() && from.y >= 30 && from.y < 224;
+    watching = pagerAllowed() && from.y >= 30 && from.y < end;
   }
   down = pressed;
   if (appsLifting()) watching = false;  // a dragged icon is not a page turn
@@ -1664,7 +1665,8 @@ static void pollPager() {
   if (abs(dy) > 24) watching = false;  // that is a swipe up or down
   if (!watching || abs(dx) < 14 || abs(dx) < 2 * abs(dy)) return;
   watching = false;
-  int result = pagerRun(PAGER, from.x, dx < 0 ? 1 : -1, 30, 194);
+  int top = APPS_BY_PAGE[page]->pageTop ? APPS_BY_PAGE[page]->pageTop : 30;
+  int result = pagerRun(PAGER, from.x, dx < 0 ? 1 : -1, top, end - top);
   if (!result) return;  // no page that way: it stays an ordinary swipe
   lv_indev_wait_release(touchInput);  // the drag is not also a tap
   if (result > 0) fxPage(dx < 0 ? 1 : -1);

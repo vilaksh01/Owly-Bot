@@ -125,7 +125,12 @@ struct State {
   Session sessions[MAX_SESSIONS];
   Usage usage[MAX_USAGE];
   Ask ask;
-  Actions actions;
+  Actions decks[MAX_DEVICES];  // each computer's own keys, so you can pick which one to drive
+  Actions* deckOf(uint16_t conn) {
+    for (auto& d : decks)
+      if (d.count && d.conn == conn) return &d;
+    return nullptr;
+  }
   Changes changes;
   Toast toast;
   Device devices[MAX_DEVICES];

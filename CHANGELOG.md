@@ -34,6 +34,9 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 - Emulator: the real firmware on your computer, shown in a browser
 
 ### Fixed
+- Swiping the shortcut keys no longer drags the tab bar
+- Keys: pick which connected computer or phone they drive
+- Limits: remove one account at a time
 - Settings, Storage and Files open about ten times faster
 - Demo mode no longer saves over your cards or place
 - Calculator, Apps, Agents and To-do screens read more cleanly
