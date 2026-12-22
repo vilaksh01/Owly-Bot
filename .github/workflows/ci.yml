@@ -7,13 +7,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install platformio -r tools/requirements.txt
       - run: python3 tools/check.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: owly-core2
           path: firmware/.pio/build/core2/owly-core2-full.bin
@@ -24,11 +24,10 @@ jobs:
         include:
           - {os: macos-latest, python: "3.12"}
           - {os: windows-latest, python: "3.12"}
-          - {os: ubuntu-latest, python: "3.9"}  # the oldest the bridge supports
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -r tools/requirements.txt
@@ -38,3 +37,15 @@ jobs:
       - run: python tools/simulate.py --check examples/01-hello.lua examples/03-move.lua examples/07-pet.lua
       - run: python test/test_installer.py
         if: runner.os == 'macOS'
+  # Python 3.9 is the oldest the bridge supports (macOS ships it with the command line tools). The runner images no longer
+  # carry it, so this job runs in the official image.
+  bridge-oldest-python:
+    runs-on: ubuntu-latest
+    container: python:3.9
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -r tools/requirements.txt
+      - run: python -m py_compile bridge/owly.py
+      - run: python test/test_bridge.py
+      - run: python test/test_notes.py
+      - run: python tools/simulate.py --check examples/01-hello.lua examples/03-move.lua examples/07-pet.lua
