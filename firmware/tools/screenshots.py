@@ -1,13 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Takes the pictures in docs/images from an Owly on USB, with made-up content only.
 
 Bluetooth is switched off and your messages are cleared from the screen first (until the next
 restart), so nothing personal can end up in a picture. Needs pyserial. Stop the bridge first.
     python firmware/tools/screenshots.py            (OWLY_PORT=/dev/... to choose the serial port)
+
+It also saves the frames of the agent demo to the folder in OWLY_FRAMES (default: docs/images/frames, ignored by
+git); `python firmware/tools/make_demo_gif.py` joins them into docs/images/demo.gif.
 """
 import glob, json, os, struct, sys, time, zlib, serial
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "images")
+FRAMES = os.environ.get("OWLY_FRAMES") or os.path.join(OUT, "frames")
 W, H = 320, 240
 MOODS = {"awake": 0, "wink": 1, "happy": 2, "surprised": 4, "asleep": 6, "angry": 7, "sad": 8, "focused": 9,
          "side-eye": 10, "dizzy": 11, "love": 12, "yawn": 13, "curious": 14, "playful": 16, "grumpy": 17, "hot": 18}
@@ -70,6 +75,27 @@ def png(name, rows):
     print("wrote", name + ".png")
 
 
+def frame(name, rows):
+    os.makedirs(FRAMES, exist_ok=True)
+    with open(os.path.join(FRAMES, name + ".ppm"), "wb") as f:
+        f.write(b"P6 %d %d 255\n" % (len(rows[0]) // 3, len(rows)) + b"".join(rows))
+
+
+# The theme of each picture: (appearance 1 dark / 2 light, colour index in THEMES). Owly has eleven; showing several is
+# the point. Anything not listed is dark with the brand colour, Signal.
+LOOKS = {"home": (1, 0), "home-busy": (1, 0), "agents": (1, 1), "inbox": (1, 3), "apps": (1, 8), "calc": (1, 1),
+         "clock": (1, 9), "settings": (1, 8), "pet": (2, 10), "meet": (2, 10), "setup": (1, 0), "weather": (1, 9),
+         "cards": (1, 3), "cards-new": (1, 1), "cards-work": (1, 1), "cards-preview": (1, 8), "card": (1, 0),
+         "card-dots": (1, 9), "card-owl": (1, 3), "play": (1, 6), "music": (1, 2)}
+
+
+def grab(name):
+    """Takes the picture of the screen as it is, in the theme chosen for it."""
+    appearance, colour = LOOKS.get(name, (1, 0))
+    say(f"look {appearance} {colour}", 1.2)
+    png(name, shot())
+
+
 def half(rows):
     """Half size, each pixel the average of four."""
     out = []
@@ -83,16 +109,16 @@ def half(rows):
 
 def page(number, name, wait=2.0):
     say(f"page {number}", wait)
-    png(name, shot())
+    grab(name)
 
 
 time.sleep(8)                      # opening the port restarts the board
 say("demo", 4)
 say("demo", 1)                     # again, once the links have closed
 say("petname Pebble", 0.5)        # not the owner's own owl's name
-say("look 1 2", 1.5)               # Ocean, the look a new Owly starts with; not saved
+say("look 1 0", 1.5)               # dark, in the brand colour; not saved. Each picture then sets its own look
 say("page 0", 1.5)
-png("home", shot())
+grab("home")
 page(1, "apps")
 page(10, "calc")
 page(15, "clock")
@@ -106,22 +132,48 @@ send(cmd="agent", sid="demo-2", agent="codex", host="desktop", state="waiting", 
      task="Write the release notes", msg="Needs you")
 time.sleep(8)                      # let the pop-ups go
 say("page 0", 1.5)
-png("home-busy", shot())
+grab("home-busy")
 page(3, "agents")
 page(2, "inbox")
-page(4, "music")
+
+# The weather and the cards, with a made-up place and made-up cards (the place is taken away again)
+send(cmd="place", name="Springfield", lat=39.78, lon=-89.65)
+send(cmd="weather", t=214, code=2, day=1, hi=24, lo=14, rain=20, wind=11)
+page(19, "weather")
+send(cmd="place", off=True)
+say("card clear", 1)
+say("card test", 2)
+page(20, "cards")
+say("touch 272 43", 1.5)           # New
+grab("cards-new")
+say("touch 160 94", 1.5)           # Work
+grab("cards-work")
+say("touch 160 92", 1.8)           # the first template, as a preview before it becomes a card
+grab("cards-preview")
+say("page 20", 1.5)
+say("touch 160 75", 1.8)           # the first card, shown
+grab("card")
+say("touch 22 14", 1.2)
+say("touch 160 160", 1.8)          # the third card
+grab("card-dots")
+say("touch 22 14", 1.2)
+say("drag 160 200 160 100", 1.0)   # the fourth, the owl's, is below the fold
+say("touch 160 205", 1.8)
+grab("card-owl")
+say("card clear", 1)
+page(8, "play")
 
 say("demo", 1)
 page(7, "pet")
 page(9, "settings")
 say("page 0", 1)
 say("friend Pip 1", 2.0)           # a made-up owl arrives; the greeting closes by itself
-png("meet", shot())
+grab("meet")
 time.sleep(9)
 say("friends forget", 1)
 say("page 0", 1)                  # wakes the screen
 say("welcome", 2.5)                # first-time setup, as a new owner sees it
-png("setup", shot())
+grab("setup")
 say("touch 56 210", 1.5)           # Skip
 say("saver 5", 2)                  # the night owl
 faces = []
@@ -136,5 +188,27 @@ sheet = []
 for i in range(0, len(faces), 4):
     sheet += [b"".join(parts) for parts in zip(*faces[i:i + 4])]
 png("owl", sheet)
+say("page 0", 1)
+# The agent demo: working, asking, approved, carrying on, finished (frames only; make_demo_gif.py joins them)
+say("look 1 0", 1.2)
+say("page 0", 1)
+send(cmd="agent", sid="demo-3", agent="claude", host="laptop", state="running", proj="owly", task="Fix the build",
+     msg="Reading build.log", doing="Reading build.log")
+time.sleep(2)
+frame("1-working", shot())
+send(cmd="ask", id="a1", agent="claude", tool="Bash", hint="npm test", host="laptop")
+time.sleep(2)
+frame("2-needs-you", shot())
+say("allow", 2)
+send(cmd="agent", sid="demo-3", agent="claude", host="laptop", state="running", proj="owly", task="Fix the build",
+     msg="Running npm test", doing="Running npm test")
+time.sleep(2)
+frame("3-approved", shot())
+send(cmd="agent", sid="demo-3", agent="claude", host="laptop", state="done", proj="owly", task="Fix the build",
+     msg="Build passes")
+time.sleep(2)
+frame("4-done", shot())
+say("page 3", 2)
+frame("5-agents", shot())
 say("page 0", 1)
 print("Done. Restart Owly to get Bluetooth and your messages back.")
