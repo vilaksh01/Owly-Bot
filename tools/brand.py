@@ -11,6 +11,7 @@ those pictures change:
     python3 tools/brand.py
 """
 import base64
+import json
 import re
 from pathlib import Path
 
@@ -49,11 +50,30 @@ def wordmark(x, y, scale, still=False):
             f'stroke="{INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>')
 
 
-def picture(name, x, y, size):
-    """A render of the device, floating gently."""
-    data = base64.b64encode((IMAGES / "renders" / f"owl-{name}.jpg").read_bytes()).decode()
-    return (f'<g class="bob"><image x="{x}" y="{y}" width="{size}" height="{size}" '
-            f'href="data:image/jpeg;base64,{data}"/></g>')
+# The faces the owl goes through, two seconds each.
+FACES = ("awake", "happy", "love", "wink", "music", "asleep", "dizzy", "surprised")
+
+
+def jpeg(name):
+    return "data:image/jpeg;base64," + base64.b64encode((IMAGES / "renders" / f"{name}.jpg").read_bytes()).decode()
+
+
+def picture(first, x, y, size):
+    """A render of the device, floating gently, whose owl changes its face. It starts with `first`."""
+    shots = json.loads((IMAGES / "renders" / "owl-faces.json").read_text())["big" if size > 340 else "small"]
+    (left, top, right, bottom), k = shots["box"], size / shots["side"]
+    cut = "big" if size > 340 else "small"
+    order = FACES[FACES.index(first):] + FACES[:FACES.index(first)]
+    turn, whole = 2, 2 * len(order)
+    style = (f"@keyframes face{{0%{{opacity:1}}{100 / len(order)}%,100%{{opacity:0}}}}"
+             f".face{{opacity:0;animation:face {whole}s step-end infinite}}.face.first{{opacity:1}}")
+    faces = ""
+    for i, mood in enumerate(order):
+        face, first_face = jpeg(f"owl-face-{mood}-{cut}"), "" if i else " first"
+        faces += (f'<image class="face{first_face}" style="animation-delay:{i * turn - whole}s" x="{x + left * k:.1f}" '
+                  f'y="{y + top * k:.1f}" width="{(right - left) * k:.1f}" height="{(bottom - top) * k:.1f}" href="{face}"/>')
+    return (f'<style>{style}</style><g class="bob"><image x="{x}" y="{y}" width="{size}" height="{size}" '
+            f'href="{jpeg("owl-device-" + cut)}"/>{faces}</g>')
 
 
 BOB = ("@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}.bob{animation:bob 4s ease-in-out infinite}"
@@ -66,7 +86,7 @@ def hero():
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
             f'aria-label="Owly, a desk pet that works with you">'
             f'<style>{BOB}</style><rect width="{w}" height="{h}" rx="32" fill="{PAPER}"/>'
-            f'{picture("banner", 90, 8, 404)}{wordmark(636, 46, 2.2)}'
+            f'{picture("awake", 90, 8, 404)}{wordmark(636, 46, 2.2)}'
             f'<rect x="632" y="248" width="96" height="9" rx="4.5" fill="{THEMES[0][1]}"/>'
             f'{owlhand.write("A desk pet that works with you", 632, 302, min(26, 26 * 530 / owlhand.width("A desk pet that works with you", 26)), INK)}'
             f'{owlhand.write("Agents, phone, music, cards and a pet", 632, 342, 18, DIM)}'
