@@ -65,6 +65,28 @@ def owl():
             f'{beak(0, 30)}</g>')
 
 
+# The word as the boot animation writes it: the same points as firmware/src/ui/splash.cpp, one stroke weight.
+# Each letter with when it starts and how long it takes to draw, in seconds.
+LETTERS = (
+    ('M88 85a26 26 0 1 1 -.1 0', 0.0, 0.7),
+    ('M124 104L134 136L146 112L158 136L168 104', 0.6, 0.6),
+    ('M190 76L190 130L198 137', 1.1, 0.4),
+    ('M212 104L228 136L246 104L228 136L218 158L208 160', 1.5, 0.7),
+)
+
+
+def wordmark(x, y, scale):
+    """"Owly" written by hand, letter after letter, again every few seconds."""
+    style = "".join(
+        f"@keyframes w{i}{{0%,{start / 12 * 100:.2f}%{{stroke-dashoffset:1;opacity:0}}{start / 12 * 100 + .1:.2f}%{{opacity:1}}"
+        f"{(start + lasts) / 12 * 100:.2f}%,96%{{stroke-dashoffset:0;opacity:1}}100%{{stroke-dashoffset:0;opacity:0}}}}"
+        f".w{i}{{animation:w{i} 12s ease-in-out infinite}}" for i, (_, start, lasts) in enumerate(LETTERS))
+    strokes = "".join(f'<path class="w{i}" d="{d}" pathLength="1" stroke-dasharray="1 1"/>'
+                      for i, (d, _, _) in enumerate(LETTERS))
+    return (f'<style>{style}</style><g transform="translate({x} {y}) scale({scale}) translate(-62 -76)" fill="none" '
+            f'stroke="#F5F3EE" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>')
+
+
 def hero():
     w, h = 1200, 420
     style = (
@@ -83,16 +105,16 @@ def hero():
         f'<circle class="star" cx="{x}" cy="{y}" r="{r}" fill="{THEMES[i % len(THEMES)][1]}" style="animation-delay:{i * .37:.2f}s"/>'
         for i, (x, y, r) in enumerate([(70, 70, 4), (130, 350, 3), (520, 40, 3), (610, 380, 4), (1140, 60, 4),
                                        (1090, 360, 3), (980, 30, 2), (40, 220, 2), (690, 70, 2), (1170, 220, 3)]))
-    dots = "".join(f'<circle cx="{640 + i * 34}" cy="330" r="11" fill="{c}"/>' for i, (_, c) in enumerate(THEMES))
+    dots = "".join(f'<circle cx="{640 + i * 34}" cy="376" r="11" fill="{c}"/>' for i, (_, c) in enumerate(THEMES))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
             f'aria-label="Owly, a pocket companion with an owl on it" font-family="{FONT}">'
             f'<style>{style}</style><rect width="{w}" height="{h}" rx="32" fill="{INK}"/>{stars}'
             f'<rect x="100" y="70" width="420" height="280" rx="56" fill="{PANEL}" stroke="{RIM}" stroke-width="3"/>'
             f'<g transform="translate(310 188) scale(1.12)">{owl()}</g>'
-            f'<text x="626" y="178" font-size="128" font-weight="800" fill="{TEXT}" letter-spacing="-3">Owly</text>'
-            f'<rect class="accent" x="632" y="200" width="96" height="9" rx="4.5" fill="{THEMES[0][1]}"/>'
-            f'<text x="630" y="250" font-size="31" font-weight="600" fill="{TEXT}">The little owl for your desk and pocket</text>'
-            f'<text x="630" y="290" font-size="23" fill="{DIM}">Coding agents · Phone · Music · Cards · A pet that reacts</text>'
+            f'{wordmark(636, 46, 2.2)}'
+            f'<rect class="accent" x="632" y="248" width="96" height="9" rx="4.5" fill="{THEMES[0][1]}"/>'
+            f'<text x="630" y="300" font-size="31" font-weight="600" fill="{TEXT}">The little owl for your desk and pocket</text>'
+            f'<text x="630" y="340" font-size="23" fill="{DIM}">Coding agents · Phone · Music · Cards · A pet that reacts</text>'
             f'{dots}</svg>')
 
 

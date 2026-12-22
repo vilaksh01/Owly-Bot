@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
+// Stand-ins for what needs a radio or a chip. The screen, the owl, the apps and the lights are the
+// firmware's own code; here Bluetooth and Wi-Fi are simply absent, and the battery is full.
+#include <Arduino.h>
+#include <lvgl.h>
+
+#include "core/state.h"
+#include "hal/beat.h"
+#include "hal/board.h"
+#include "hal/ota.h"
+#include "hal/power.h"
+#include "hal/recorder.h"
+#include "hal/volumes.h"
+#include "net/ble.h"
+#include "net/net.h"
+#include "services/play.h"
+
+uint32_t simLights[10];
+
+// ---- messages (the device keeps these beside its Bluetooth code)
+void addMessage(uint32_t uid, const String& app, const String& title, const String& body, uint32_t color, const String& at) {
+  for (int i = min(st.noteCount, MAX_NOTES - 1); i > 0; i--) st.notes[i] = st.notes[i - 1];
+  Note& n = st.notes[0];
+  n.clearsOnPhone = false, n.fromPhone = false, n.source = "";
+  n.uid = uid, n.app = app, n.title = title, n.body = body, n.color = color, n.at = at.length() ? at : String("now");
+  if (st.noteCount < MAX_NOTES) st.noteCount++;
+  st.dirty = true;
+}
+void addEvent(const String& who, const String& title, const String& body, uint32_t color) {
+  static uint32_t next = LOCAL_IDS;
+  addMessage(next++, who, title, body, color, "");
+}
+
+// ---- power and board
+void powerBegin() {}
+bool powerPoll(bool) { return false; }
+int batteryPercent() { return 100; }
+bool cableIn() { return true; }
+int powerWarning() { return -1; }
+void powerOffNow(bool) {}
+void powerReport(Stream&) {}
+namespace board {
+const char* unitTag() { return "EMU"; }
+float chipTemperature() { return 35; }
+void powerOff() {}
+}
+
+// ---- microphone and recordings
+void beatPoll(bool) {}
+void beatYield() {}
+bool beatListening() { return false; }
+float beatPulse(uint32_t, uint32_t) { return -1; }  // -1: no microphone, so the lights keep a groove of their own
+void beatBands(float& a, float& b, float& c) { a = b = c = 0; }
+void beatReport(Print&) {}
+void recorderPoll() {}
+bool recStart() { return false; }
+void recStop() {}
+void recTogglePause() {}
+bool recActive() { return false; }
+bool recPaused() { return false; }
+uint32_t recMillis() { return 0; }
+uint8_t recLevel() { return 0; }
+const char* recError() { return "No microphone here"; }
+bool playStart(const String&) { return false; }
+void playStop() {}
+void playTogglePause() {}
+bool playActive() { return false; }
+bool playPaused() { return false; }
+float playProgress() { return 0; }
+uint32_t playTotalMillis() { return 0; }
+uint32_t wavMillis(uint32_t size) { return size / 32; }
+
+// ---- storage sizes
+Volume volumeInside() {
+  Volume v;
+  v.present = v.binary = true, v.total = 16 << 20, v.used = 11 << 20;
+  return v;
+}
+Volume volumeCard() {
+  Volume v;
+  v.present = true, v.total = 8ULL << 30, v.used = 1 << 20;
+  return v;
+}
+String sizeLabel(uint64_t b, bool binary) {
+  const double k = binary ? 1024 : 1000;
+  if (b >= k * k * k) return String(b / (k * k * k), 1) + " GB";
+  if (b >= k * k) return String(b / (k * k), 1) + " MB";
+  return String((unsigned)(b / k)) + " KB";
+}
+String volumeSummary() { return "Internal 68%, SD 0%"; }
+void volumesPoll() {}
+void volumesWarm() {}
+
+// ---- updates
+static const String none;
+bool updateStart(size_t) { return false; }
+bool updateChunk(const uint8_t*, size_t) { return false; }
+bool updateFinish() { return false; }
+void updateCancel() {}
+const String& updateProblem() { return none; }
+bool updateOnCard() { return false; }
+void updateFromCard() {}
+bool updateWaiting() { return false; }
+void updateInstall() {}
+void updateDiscard() {}
+bool updateRepaint() { return false; }
+void updateConfirm() {}
+
+// ---- Bluetooth: on, with nothing connected
+static bool radio = true;
+void bleBegin() {}
+void blePoll() {}
+void bleSend(uint16_t, const String&) {}
+void bleDismiss(uint32_t) {}
+void bleCall(bool) {}
+void bleForgetAll() {}
+int bleBondCount() { return 0; }
+void bleBonds(Print&) {}
+void bleDisconnect(uint16_t, bool) {}
+void bleAcceptAll() {}
+void blePairing(bool) {}
+void bleDisconnectAll() {}
+void bleSetOn(bool on) { radio = on; }
+bool bleOn() { return radio; }
+int bleAway() { return 0; }
+String bleAwayName(int) { return String(); }
+void bleAllow(int) {}
+bool bleFull() { return false; }
+void bleRename(uint16_t, const String&) {}
+void bleText(const String&) {}
+void bleHello(uint16_t, const String&, const String&) {}
+void bleActivity(uint16_t, uint32_t) {}
+void bleMedia(uint16_t) {}
+void bleAction(const char*) {}
+void bleMode(bool) {}
+void bleSeek(float) {}
+uint32_t blePasskey() { return 0; }
+const char* bleName() { return "Owly EMU"; }
+int bleRssi(uint16_t) { return -50; }
+void bleCard(const uint8_t*, bool) {}
+bool bleHeard(uint8_t*, int&) { return false; }
+
+// ---- Wi-Fi: off
+void netPoll() {}
+void netTimezone(long) {}
+void netSetZone(long) {}
+bool netZoneKnown() { return true; }
+void netAskTime() {}
+long netZone() { return 0; }
+void netStation() {}
+void netJoin(const String&) {}
+void netAuto() {}
+bool netKnown(const String&) { return false; }
+void netForget(const String&) {}
+int netKnownCount() { return 0; }
+String netKnownName(int) { return String(); }
+String netFailed() { return String(); }
+void netHotspot() {}
+void netOff() {}
+NetMode netMode() { return NetMode::Off; }
+bool netOnline() { return false; }
+String netName() { return String(); }
+String netKey() { return String(); }
+String netAddress() { return String(); }
+String netWebName() { return "owly-emu.local"; }
+String netPin() { return "000000"; }
+const char* netProblem() { return "No Wi-Fi in the emulator"; }
+void netDoneLooking() {}
+String netSaved() { return String(); }
+void netSave(const String&, const String&) {}
+void netScan(bool) {}
+int netScanCount() { return 0; }
+String netScanName(int) { return String(); }
+bool netScanLocked(int) { return false; }
+
+// ---- Play mode needs a real host to steer
+static PlayState state;
+bool playModeActive() { return false; }
+void playModeBoot() {}
+void playModeSwitch(bool) {}
+void playBegin() {}
+void playPoll() {}
+bool playConnected() { return false; }
+const PlayState& playState() { return state; }
+PlayObject playObject() { return PlayObject::Wheel; }
+PlayOutput playOutput() { return PlayOutput::Pad; }
+String playGame() { return String(); }
+void playSetGame(const String&) {}
+void playSetObject(PlayObject) {}
+void playSetOutput(PlayOutput) {}
+void playRecentre() {}
+void playTouch(bool) {}
+const char* playObjectName(PlayObject) { return "Wheel"; }
+const char* playOutputName(PlayOutput) { return "Game pad"; }
+
+// ---- LVGL's memory: the computer's own
+extern "C" {
+void lv_mem_init(void) {}
+void lv_mem_deinit(void) {}
+void* lv_malloc_core(size_t n) { return malloc(n); }
+void* lv_realloc_core(void* p, size_t n) { return realloc(p, n); }
+void lv_free_core(void* p) { free(p); }
+void lv_mem_monitor_core(lv_mem_monitor_t*) {}
+lv_result_t lv_mem_test_core(void) { return LV_RESULT_OK; }
+}

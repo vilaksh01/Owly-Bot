@@ -26,25 +26,14 @@ phones and computers: [TESTING.md](TESTING.md).
 
 ### The simulator
 
-`python3 tools/simulate.py my-app.lua` runs a Lua program against a drawing of the screen, and
-`firmware/test/run.sh` runs the firmware's logic on a computer. Neither runs the real screens. To do that:
+`python3 firmware/sim/build.py --run` runs the real firmware and shows its screen in a browser
+([what works](EXTENDING.md#the-emulator)). Still to build, in this order:
 
-1. Build `src/ui`, `src/apps`, `src/core` and LVGL for macOS, Windows and Linux. LVGL has an SDL driver, so the
-   display is a window and the mouse is the touch screen.
-2. Add stand-ins for the board in `firmware/sim/`: `String`, `millis()`, `Preferences` (a file), `SD` (a folder),
-   the display, touch, motion sensor, speaker, lights and battery.
-3. Add a panel that starts a fake music player, sends a notification or starts an agent that asks for approval, using the
-   messages in [PROTOCOL.md](PROTOCOL.md).
-4. Compile the same code with Emscripten, so it runs in a browser.
-5. Point the `*_e2e.py` tests at it, so they run in CI without hardware.
-
-The aim is the real firmware in a browser, on a laptop or a phone, not a lookalike: a 3D Core2 to turn around, with its
-screen to touch, its three circles and side button, side lights that glow, sound, and sliders or the phone's own sensors for
-tilt, shake and battery. The same stand-ins are where a virtual body would go: legs, hands and motors you can watch move and
-program in Lua before any are soldered to a real Owly.
-
-The firmware cannot build without the board libraries yet, because `ui/` and `apps/` still reach into `hal/` and
-`net/`. [ARCHITECTURE.md](ARCHITECTURE.md) lists where. Each of those is a small change on its own, and a good way to start.
+1. A build that runs inside the browser itself (Emscripten), so a phone or a laptop needs nothing installed.
+2. A 3D Core2 to turn around, with glowing side lights.
+3. Sound, tilt and shake (from a phone's own sensors), and pretend music and agents with more in them.
+4. A virtual body: legs, hands and motors to program in Lua before any are soldered to a real Owly.
+5. The `*_e2e.py` tests pointed at it, so they run in CI without hardware.
 
 ## Later
 

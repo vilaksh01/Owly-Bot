@@ -486,7 +486,9 @@ extern "C" bool verifyRollbackLater() { return true; }
 
 void setup() {
   auto m5cfg = M5.config();
+#ifdef ARDUINO
   m5cfg.serial_baudrate = 115200;
+#endif
   M5.begin(m5cfg);
   // Anything over 16 bytes goes to the 8 MB of external RAM unless it asks otherwise: the
   // internal RAM is what Wi-Fi and Bluetooth need, and running out of it froze the device.

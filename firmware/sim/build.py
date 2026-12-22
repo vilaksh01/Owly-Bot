@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
+"""Builds the emulator: Owly's own firmware as a program on this computer, its screen shown in a browser.
+
+    python3 firmware/sim/build.py --run        then open http://127.0.0.1:8765
+
+Needs a C++ compiler, SDL2 (brew install sdl2, apt install libsdl2-dev) and the firmware's libraries, which
+`pio pkg install -d firmware` fetches. Tried on macOS only.
+"""
+import os
+import shutil
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+SIM = Path(__file__).resolve().parent
+FIRMWARE = SIM.parent
+LIBS = FIRMWARE / ".pio/libdeps/core2"
+BUILD = SIM / "build"
+# What talks to a radio or a chip; hardware.cpp stands in for all of it.
+REPLACED = {"hal/power.cpp", "hal/board.cpp", "hal/beat.cpp", "hal/recorder.cpp", "hal/volumes.cpp", "hal/ota.cpp",
+            "hal/lv_memory.cpp", "services/play.cpp"}
+
+
+def sources():
+    own = [p for p in (FIRMWARE / "src").rglob("*.c*")
+           if p.relative_to(FIRMWARE / "src").as_posix() not in REPLACED and "src/net/" not in p.as_posix()]
+    libraries = [p for folder in ("M5GFX/src", "M5Unified/src", "lvgl/src") for p in (LIBS / folder).rglob("*")
+                 if p.suffix in (".c", ".cpp")]
+    lua = [p for p in (FIRMWARE / "lib/lua").rglob("*") if p.suffix in (".c", ".cpp")]
+    return own + libraries + lua + list(SIM.glob("*.cpp"))
+
+
+def main():
+    if not LIBS.exists():
+        sys.exit("the libraries are missing: pio pkg install -d firmware")
+    if not shutil.which("sdl2-config"):
+        sys.exit("SDL2 is missing")
+    sdl = subprocess.check_output(["sdl2-config", "--cflags"], text=True).split()
+    sdl_libs = subprocess.check_output(["sdl2-config", "--libs"], text=True).split()
+    prefix = subprocess.check_output(["sdl2-config", "--prefix"], text=True).strip()
+    include = [SIM / "shim", FIRMWARE / "src", FIRMWARE / "include", FIRMWARE / "lib/lua", LIBS / "M5GFX/src",
+               LIBS / "M5Unified/src", LIBS / "ArduinoJson/src", LIBS / "lvgl", LIBS / "lvgl/include"]
+    flags = ["-O1", "-w", "-DLV_CONF_INCLUDE_SIMPLE", "-DARDUINOJSON_ENABLE_ARDUINO_STRING=1",
+             "-DM5GFX_BOARD=board_M5StackCore2", f"-I{prefix}/include", *sdl, *[f"-I{p}" for p in include]]
+    BUILD.mkdir(exist_ok=True)
+    # A changed header rebuilds everything: simpler than tracking who includes what.
+    headers = max(p.stat().st_mtime for folder in (FIRMWARE / "src", SIM) for p in folder.rglob("*.h"))
+
+    def compile_one(source):
+        out = BUILD / (source.relative_to(FIRMWARE).as_posix().replace("/", "_").lstrip("._") + ".o")
+        if out.exists() and out.stat().st_mtime > max(source.stat().st_mtime, headers):
+            return out, ""
+        ours = ["-include", "Arduino.h", "-include", "bus.h"] if LIBS not in source.parents else []
+        command = ["clang", *flags] if source.suffix == ".c" else ["clang++", "-std=c++17", *flags, *ours]
+        done = subprocess.run([*command, "-c", str(source), "-o", str(out)], capture_output=True, text=True)
+        return out, done.stderr
+
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        results = list(pool.map(compile_one, sources()))
+    errors = [e for _, e in results if "error" in e]
+    if errors:
+        sys.exit(errors[0][:3000])
+    emoji = BUILD / "emoji.s"
+    start, end = "_binary_assets_emoji_bin_start", "_binary_assets_emoji_bin_end"  # the names the firmware asks for
+    emoji.write_text("".join([".data\n", f".global {start}\n", f".global {end}\n", f"{start}:\n",
+                              f'.incbin "{FIRMWARE / "assets/emoji.bin"}"\n', f"{end}:\n"]))
+    subprocess.run(["clang", "-c", str(emoji), "-o", str(BUILD / "emoji.o")], check=True)
+    program = BUILD / "owly-sim"
+    link = subprocess.run(["clang++", *[str(o) for o, _ in results], str(BUILD / "emoji.o"), *sdl_libs, "-pthread",
+                           "-o", str(program)], capture_output=True, text=True)
+    if link.returncode:
+        sys.exit("\n".join(line for line in link.stderr.splitlines() if not line.startswith("ld: warning"))[:3000])
+    print("built", program.relative_to(FIRMWARE.parent))
+    if "--run" in sys.argv:
+        card = BUILD / "card"
+        apps = card / "owly/apps"
+        if not apps.exists():
+            apps.mkdir(parents=True)
+            for app in (FIRMWARE.parent / "examples").glob("*.lua"):
+                shutil.copy(app, apps)
+        os.execve(program, [str(program)], {**os.environ, "OWLY_SIM_CARD": str(card)})
+
+
+if __name__ == "__main__":
+    main()

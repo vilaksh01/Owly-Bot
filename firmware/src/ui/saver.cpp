@@ -120,7 +120,7 @@ void clockFrame(Scene& s) {
     M5.Display.setTextDatum(lgfx::middle_center);
     M5.Display.setTextColor(rgb(0x8A8A94), rgb(0));
     M5.Display.setTextPadding(320);
-    M5.Display.drawString(*half ? String(half) + "  -  " + date : String(date), 160, 192);
+    M5.Display.drawString((*half ? String(half) + "  -  " + date : String(date)).c_str(), 160, 192);
     M5.Display.setTextPadding(0);
   }
   M5.Display.endWrite();

@@ -30,6 +30,9 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 - Web page for code, cards, files and updates
 - Themes, wallpapers, screensavers, folders, ten languages
 
+### Try it without the device
+- Emulator: the real firmware on your computer, shown in a browser
+
 ### Fixed
 - Settings, Storage and Files open about ten times faster
 - Demo mode no longer saves over your cards or place

@@ -357,7 +357,7 @@ static int l_text(lua_State* L) {  // text(x, y, words, colour, size 1-4, centre
   c.setFont(fonts[size - 1]);
   c.setTextColor(ink);
   c.setTextDatum(centred ? middle_center : top_left);
-  c.drawString(String(text).substring(0, 200), x, y);
+  c.drawString(String(text).substring(0, 200).c_str(), x, y);
   return 0;
 }
 static int l_flip(lua_State* L) {  // show what was drawn

@@ -141,8 +141,8 @@ def authorship():
 
 def headers():
     """Every first-party source file says whose it is and under what licence, so that nobody has to guess and a copy keeps it."""
-    skip = ("firmware/src/ui/fonts/", "walls_data.h", "bridge_files.h", "build_info.h", "__pycache__", ".venv")
-    roots = [("firmware/src", (".cpp", ".h")), ("firmware/test", (".cpp", ".sh")), ("firmware/tools", (".py",)),
+    skip = ("firmware/src/ui/fonts/", "walls_data.h", "bridge_files.h", "build_info.h", "__pycache__", ".venv", "firmware/sim/build/")
+    roots = [("firmware/src", (".cpp", ".h")), ("firmware/test", (".cpp", ".sh")), ("firmware/tools", (".py",)), ("firmware/sim", (".cpp", ".h", ".py")),
              ("bridge", (".py", ".sh")), ("tools", (".py",)), ("test", (".py",))]
     bare = []
     for folder, kinds in roots:
@@ -209,7 +209,7 @@ def lint():
     if not ruff:
         print("skipped: python lint (pip install -r tools/requirements.txt)")
         return True
-    return run(ruff, "check", "--no-cache", "bridge", "tools", "test", "firmware/tools")
+    return run(ruff, "check", "--no-cache", "bridge", "tools", "test", "firmware/tools", "firmware/sim")
 
 
 def design():

@@ -227,8 +227,14 @@ Owly is a small platform as much as a gadget. Write apps in Lua, and let them dr
 Wi-Fi or through your computer. A wired accessory takes a short C++ driver today. Driving pins from Lua is
 [next on the roadmap](docs/ROADMAP.md). [Accessories and peripherals](docs/EXTENDING.md#accessories-and-peripherals).
 
-No Core2 yet? `python3 tools/simulate.py examples/07-pet.lua` runs a Lua app in your browser. A full emulator of the device
-is [on the roadmap](docs/ROADMAP.md#the-simulator).
+No Core2 yet? The emulator runs Owly's own firmware on your computer and shows its screen in the browser:
+
+```sh
+pio pkg install -d firmware            # once: fetches the libraries
+python3 firmware/sim/build.py --run    # then open http://127.0.0.1:8765
+```
+
+Tried on macOS. [What it can and cannot do](docs/EXTENDING.md#the-emulator).
 
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 

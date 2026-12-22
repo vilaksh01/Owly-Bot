@@ -13,6 +13,20 @@ in the [user guide](USER_GUIDE.md#scripts-and-apps).
 Without a device, `python3 tools/simulate.py my-app.lua` runs a program against a drawing of the screen
 (`pip install -r tools/requirements.txt` first). `python3 tools/check.py` runs every file in `examples/` this way.
 
+## The emulator
+
+`python3 firmware/sim/build.py --run` builds the firmware for your computer and serves it at `http://127.0.0.1:8765`. It
+needs a C++ compiler, SDL2 and the libraries (`pio pkg install -d firmware`). Only macOS has been tried.
+
+| Works | Not there yet |
+|---|---|
+| Every screen, touch, swipes, the three circles | Bluetooth, Wi-Fi and the web page |
+| The owl, its moods, the screensavers | Sound, the microphone and recordings |
+| Lua apps, from `firmware/sim/build/card/owly/apps` | Tilt from a real sensor, Play mode |
+| Side lights, messages, agent requests | Keeping settings after you close it |
+
+The firmware's own code draws everything. `firmware/sim/hardware.cpp` stands in for the radios and chips.
+
 ## Change how Owly looks
 
 You need to build the firmware once ([README](../README.md#install)).

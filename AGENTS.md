@@ -10,6 +10,7 @@ change you are making in the table below before you start. Most of the rules are
   `services/` are links and background work, `ui/` and `apps/` are screens, and `script/` is Lua. What may use what:
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - `bridge/owly.py` is the computer side. It is one file on purpose, because the device hands it out.
+- `firmware/sim/` is the emulator: the same firmware on a computer, with stand-ins for the hardware.
 - `test/` has the bridge tests, and `*_e2e.py` files that press a real device over USB.
 - `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `simulate.py`, and `brand.py` and
   `web_shots.py` for the README's art and web pictures.
