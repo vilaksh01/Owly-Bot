@@ -1,5 +1,6 @@
 @echo off
 rem SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 rem Owly bridge setup for Windows. Run it once; it asks before changing anything of yours.
 setlocal
 title Owly bridge setup

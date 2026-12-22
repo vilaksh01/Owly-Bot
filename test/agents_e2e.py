@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Every agent screen and button, end to end: Claude Code's hooks -> bridge -> Bluetooth -> device.
 
 A stand-in Claude session works in a throwaway git project; this script presses the device's screen

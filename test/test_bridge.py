@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Checks of the bridge that need no device: python test/test_bridge.py"""
 import asyncio, io, json, os, sys, tempfile, time
 BRIDGE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bridge")
@@ -136,7 +137,7 @@ d = owly.Daemon()
 m = {"sid": "a", "event": "TaskCreated", "step": {"id": "1", "name": "Build"}}; d.task_progress(m); assert m["todo"] == {"done": 0, "of": 1, "now": "Build"}
 m = {"sid": "a", "event": "TaskCompleted", "step": {"id": "1", "name": "Build"}}; d.task_progress(m); assert m["todo"] == {"done": 1, "of": 1, "now": ""}
 owly.OS_NAME = "mac"; owly.keys_allowed = lambda: False
-pressed = []; owly.press = lambda spec: pressed.append(spec)
+pressed = []; real_press = owly.press; owly.press = lambda spec: pressed.append(spec)
 assert "Accessibility" in owly.send_keys({"keys": "enter"}) and not pressed
 
 async def question():
@@ -211,3 +212,240 @@ assert owly.pick_owly(["Owly 3A7F", "Owly 91C0"], "") is None
 assert owly.pick_owly(["Owly 3A7F", "Owly 91C0"], "91C0") == "Owly 91C0"
 assert owly.pick_owly(["Owly 3A7F"], "91C0") is None and owly.pick_owly([], "") is None
 print("device choice checks passed")
+
+# ---- the music controls: which command moves the player, and nothing odd gets through
+which = owly.shutil.which
+try:
+    owly.OS_NAME = "linux"
+    owly.shutil.which = lambda name: "/bin/" + name if name == "playerctl" else None
+    assert owly.seek_command(61.5) == ["playerctl", "position", "61.5"]
+    assert owly.mode_command("repeat", {}) == ["playerctl", "loop", "Playlist"]  # off, then all, then one
+    assert owly.mode_command("repeat", {"rep": 2}) == ["playerctl", "loop", "Track"]
+    assert owly.mode_command("repeat", {"rep": 1}) == ["playerctl", "loop", "None"]
+    assert owly.mode_command("shuffle", {"shuf": 0}) == ["playerctl", "shuffle", "On"]
+    assert owly.mode_command("shuffle", {"shuf": 1}) == ["playerctl", "shuffle", "Off"]
+    owly.shutil.which = lambda name: None
+    assert owly.seek_command(5) is None and owly.mode_command("shuffle", {}) is None  # nothing to ask: nothing happens
+    owly.OS_NAME = "mac"
+    owly.output = lambda command, timeout=3: ""  # no player is open
+    assert owly.seek_command(5) is None and owly.mode_command("repeat", {"app": "Safari"}) is None
+    owly.shutil.which = lambda name: "/bin/media-control" if name == "media-control" else None
+    assert owly.seek_command(90) == ["media-control", "seek", "90"]
+    assert owly.mode_command("repeat", {"rep": 2}) == ["media-control", "repeat", "track"]
+    assert owly.mode_command("shuffle", {"shuf": 1}) == ["media-control", "shuffle", "off"]
+    owly.shutil.which = lambda name: None
+    assert owly.mode_command("repeat", {"app": "Music", "rep": 0}) == \
+        ["osascript", "-e", 'tell application "Music" to set song repeat to all']
+    assert owly.mode_command("shuffle", {"app": "Spotify", "shuf": 0}) == \
+        ["osascript", "-e", 'tell application "Spotify" to set shuffling to true']
+    ran = []
+    owly.output = lambda command, timeout=3: ran.append(command) or ""
+    owly.OS_NAME = "linux"
+    owly.shutil.which = lambda name: "/bin/playerctl"
+    async def seeks():
+        for bad in ("5", None, -3, float("nan"), 10 ** 9, True and "x"):
+            await owly.seek(bad)  # not a number a player should be given
+        assert ran == []
+        await owly.seek(12.34)
+        assert ran == [["playerctl", "position", "12.3"]], ran
+    asyncio.run(seeks())
+finally:
+    owly.shutil.which = which
+print("music control checks passed")
+
+# ---- agent sync: an interrupted turn, helpers, and the hooks Owly has installed
+def transcript(*records):
+    path = os.path.join(tempfile.mkdtemp(), "t.jsonl")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(json.dumps(r) for r in records) + "\n")
+    return path
+ask = {"type": "user", "message": {"role": "user", "content": "fix it"}}
+work = {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "On it"}]}}
+stop_text = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user]"}]}}
+stop_tool = {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user for tool use]"}]}}
+result = {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "ok"}]}}
+assert owly.was_interrupted(transcript(ask, work, stop_text))
+assert owly.was_interrupted(transcript(ask, work, stop_tool))
+assert owly.was_interrupted(transcript(ask, work, {"type": "summary"}, stop_text))  # other records between do not matter
+assert not owly.was_interrupted(transcript(ask, work))
+assert not owly.was_interrupted(transcript(ask, work, stop_text, work))  # it carried on
+assert not owly.was_interrupted(transcript(ask, work, result))
+assert owly.was_interrupted(transcript(stop_text, {**work, "isSidechain": True}))  # a helper's words are not the turn carrying on
+assert not owly.was_interrupted(transcript(ask, {**stop_text, "isSidechain": True}))
+assert not owly.was_interrupted("/nonexistent") and not owly.was_interrupted(None)
+broken = transcript(ask)
+with open(broken, "a") as f: f.write("{not json\n")
+assert not owly.was_interrupted(broken)
+
+async def interrupted_session():
+    wire = []
+    d = owly.Daemon()
+    async def raw(b): wire.append(json.loads(b))
+    d.send_raw = raw
+    path = transcript(ask, work)
+    d.transcripts["abc"] = path
+    d.memory["agent", "abc"] = (time.time() - 10, {"cmd": "agent", "sid": "abc", "agent": "claude", "state": "running", "msg": "core2"})
+    for task in (d.watch_interrupts(),):
+        pass
+    d.memory["usage", "work"] = (time.time() - 10, {"cmd": "usage", "acct": "work"})  # not a session: left alone
+    async def one_round():
+        task = asyncio.create_task(d.watch_interrupts())
+        await asyncio.sleep(3.3)
+        task.cancel()
+    await one_round()
+    assert wire == [], wire  # nothing said it stopped
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(stop_text) + "\n")
+    await one_round()
+    assert len(wire) == 1 and wire[0]["state"] == "idle" and wire[0]["msg"] == "Interrupted" and wire[0]["sid"] == "abc", wire
+    await one_round()
+    assert len(wire) == 1, "said twice"
+asyncio.run(interrupted_session())
+
+sent_local.clear()
+for event, extra in (("SubagentStart", {"agent_type": "Explore"}), ("SubagentStop", {}), ("PreCompact", {}),
+                     ("PostToolUseFailure", {"tool_name": "Bash"}),
+                     ("PostToolUseFailure", {"tool_name": "Bash", "is_interrupt": True}), ("Interrupt", {})):
+    sys.stdin = io.StringIO(json.dumps({"hook_event_name": event, "session_id": "abc", "cwd": "/x/core2",
+                                        "transcript_path": "/x/t.jsonl", **extra}))
+    sys.stdout = io.StringIO()
+    owly.run_hook(A)
+    assert sys.stdout.getvalue() == "", event
+    sys.stdout = sys.__stdout__
+assert [(m.get("state"), m.get("doing") or m.get("msg")) for m in sent_local[-6:]] == [
+    ("running", "Helper: Explore"), ("running", "Helper finished"), ("running", "Making room"),
+    ("running", "Bash failed"), ("idle", "Interrupted"), ("idle", "Interrupted")], sent_local[-6:]
+assert all(m["tp"] == "/x/t.jsonl" for m in sent_local[-6:])
+
+version = owly.claude_version
+try:
+    owly.claude_version = lambda: (2, 1, 143)
+    assert owly.claude_events() == owly.CLAUDE_EVENTS + owly.CLAUDE_NEWER
+    owly.claude_version = lambda: (2, 0, 9)
+    assert owly.claude_events() == owly.CLAUDE_EVENTS  # too old to know the newer ones: they are not added
+    owly.claude_version = lambda: None
+    assert owly.claude_events() == owly.CLAUDE_EVENTS
+    folder = tempfile.mkdtemp()
+    assert owly.hook_report(folder) == ([], owly.CLAUDE_EVENTS, [])  # no settings at all
+    class B(A): wait, uninstall, config_dir = 30, False, None
+    owly.install_into(B, __import__("pathlib").Path(folder) / "settings.json", owly.CLAUDE_EVENTS)
+    have, missing, gone = owly.hook_report(folder)
+    assert sorted(have) == sorted(owly.CLAUDE_EVENTS) and missing == [] and gone == [], (have, missing, gone)
+    settings = json.load(open(os.path.join(folder, "settings.json")))
+    settings["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": "echo mine"}]})  # yours stay yours
+    settings["hooks"]["Stop"][0]["hooks"][0]["args"][0] = "/nonexistent/owly.py"
+    json.dump(settings, open(os.path.join(folder, "settings.json"), "w"))
+    assert owly.hook_report(folder)[2] == ["/nonexistent/owly.py"], owly.hook_report(folder)
+    assert not owly.daemon_up() or True  # depends on the computer: only that it answers
+finally:
+    owly.claude_version = version
+print("agent sync checks passed")
+
+# ---- the deck's own keys, as the commands that would be run (nothing is pressed)
+ran, kept = [], (owly.checked, owly.OS_NAME, owly.shutil.which)
+owly.checked = lambda command: ran.append(command)
+owly.press = real_press
+try:
+    owly.OS_NAME = "mac"
+    owly.press("ctrl+`")
+    owly.press("mod+/")
+    owly.press("mod+shift+p")
+    assert ran == [["osascript", "-e", 'tell application "System Events" to key code 50 using {control down}'],
+                   ["osascript", "-e", 'tell application "System Events" to key code 44 using {command down}'],
+                   ["osascript", "-e", 'tell application "System Events" to keystroke "p" using {command down, shift down}']], ran
+    ran.clear()
+    owly.OS_NAME = "linux"
+    owly.shutil.which = lambda name: "/usr/bin/xdotool" if name == "xdotool" else None
+    os.environ.pop("WAYLAND_DISPLAY", None)
+    owly.press("ctrl+`")
+    owly.press("mod+/")
+    assert ran == [["xdotool", "key", "--clearmodifiers", "ctrl+grave"], ["xdotool", "key", "--clearmodifiers", "ctrl+slash"]], ran
+    ran.clear()
+    owly.shutil.which = lambda name: "/usr/bin/ydotool" if name == "ydotool" else None
+    owly.press("ctrl+`")
+    assert ran == [["ydotool", "key", "29:1", "41:1", "41:0", "29:0"]], ran
+    for spec in {k for a in owly.starter_actions() for k in (a.get("keys") if isinstance(a.get("keys"), list) else [a.get("keys")]) if k}:
+        for system, table in (("mac", None), ("linux", owly.EVDEV)):
+            for key in owly.keys_of(spec)[-1:]:
+                assert len(key) > 1 or key.isalnum() or key in (owly.MAC_CODES if system == "mac" else owly.EVDEV), (spec, key)
+finally:
+    owly.checked, owly.OS_NAME, owly.shutil.which = kept
+print("deck key checks passed")
+
+# ---- a key that means one thing in an editor and another in a terminal or a browser
+sent = []
+owly.keys_allowed = lambda: True
+owly.press = lambda spec: sent.append(("keys", spec))
+owly.type_text = lambda text: sent.append(("type", text))
+action = {"label": "New chat", "icon": "new", **owly.NEW_CHAT, "keys": "mod+shift+o"}
+for front, want in (("Code", ("keys", "mod+shift+esc")), ("main.py - owly - Visual Studio Code", ("keys", "mod+shift+esc")),
+                    ("Cursor", ("keys", "mod+shift+esc")), ("Terminal", ("type", "/clear")), ("iTerm2", ("type", "/clear")),
+                    ("Windows PowerShell", ("type", "/clear")), ("Google Chrome", ("keys", "mod+shift+o")),
+                    ("Claude", ("keys", "mod+shift+o")), ("Xcode", ("keys", "mod+shift+o")), ("", ("keys", "mod+shift+o"))):
+    owly.foreground_app = lambda front=front: front
+    sent.clear()
+    assert owly.send_keys(action) == "", front
+    assert sent == [want], (front, sent)
+assert owly.in_front({"keys": "a", "when": [{"app": "(", "keys": "b"}]}) == {"keys": "a", "when": [{"app": "(", "keys": "b"}]}  # a bad pattern is skipped
+assert owly.upgraded([{"label": "New chat", "icon": "new", "keys": "mod+shift+o"}]) == [{"label": "New chat", "icon": "new", "keys": "mod+shift+o", **owly.NEW_CHAT}]
+mine = {"label": "New chat", "icon": "new", "keys": "mod+n"}
+assert owly.upgraded([mine]) == [mine]  # what you changed stays
+assert [a for a in owly.starter_actions() if a["label"] == "New chat"][0]["when"] == owly.NEW_CHAT["when"]
+assert not [a for a in owly.starter_actions() if a["label"] != "New chat" and "when" in a]
+print("app-aware key checks passed")
+
+# ---- place and weather: nothing leaves the computer here, the lookups are answered from a table
+asked = []
+def fake_web(address, timeout=10):
+    asked.append(address)
+    if "geocoding" in address:
+        return {"results": [{"name": "Springfield", "latitude": 39.7817, "longitude": -89.6501, "country": "US"}]} if "Springfield" in address else {}
+    return {"current": {"temperature_2m": 21.44, "weather_code": 61, "is_day": 0, "wind_speed_10m": 12.6},
+            "daily": {"temperature_2m_max": [24.5], "temperature_2m_min": [-3.4], "precipitation_probability_max": [80]}}
+owly.web_json = fake_web
+assert owly.find_place("Springfield") == {"name": "Springfield", "lat": 39.782, "lon": -89.65}
+assert owly.find_place("Nowhere") is None
+assert "name=Springfield" in asked[0] and "count=1" in asked[0]
+assert owly.place_message({"name": "A" * 40, "lat": 1.5, "lon": 2.5}) == {"cmd": "place", "name": "A" * 23, "lat": 1.5, "lon": 2.5}
+assert owly.place_message(None) == {"cmd": "place", "off": True}
+got = owly.fetch_weather({"lat": 39.782, "lon": -89.65})
+assert got == {"cmd": "weather", "t": 214, "code": 61, "day": 0, "hi": 24, "lo": -3, "rain": 80, "wind": 13}, got
+assert "latitude=39.782" in asked[-1] and "forecast_days=1" in asked[-1] and "owly" not in asked[-1].lower().replace("owly-bridge", "")
+assert owly.weather_message({"current": {}}) is None and owly.weather_message({}) is None
+assert owly.weather_message({"current": {"temperature_2m": 1, "weather_code": 0}, "daily": {"temperature_2m_max": [], "temperature_2m_min": [0], "precipitation_probability_max": [0]}}) is None
+assert owly.weather_message({"current": {"temperature_2m": 1, "weather_code": 0}, "daily": {"temperature_2m_max": [2], "temperature_2m_min": [0], "precipitation_probability_max": [None]}})["rain"] == 0
+assert owly.parse_here("48.8566 2.3522") == (48.8566, 2.3522)
+assert owly.parse_here("Latitude: -33.8688\nLongitude: 151.2093\nAccuracy: 65 m") == (-33.8688, 151.2093)
+assert owly.parse_here("0.0 0.0") is None and owly.parse_here("nothing") is None and owly.parse_here("95.0 10.0") is None
+with tempfile.TemporaryDirectory() as folder:
+    owly.PLACE_FILE = pathlib.Path(folder) / "sub" / "place.json"
+    assert owly.read_place() is None
+    owly.run_place(type("A", (), {"off": False, "here": False, "name": ["Springfield"]}))
+    assert owly.read_place() == {"name": "Springfield", "lat": 39.782, "lon": -89.65}
+    assert sent_local[-1]["cmd"] == "place" and sent_local[-1]["name"] == "Springfield"
+    owly.run_place(type("A", (), {"off": True, "here": False, "name": []}))
+    assert owly.read_place() is None and sent_local[-1] == {"cmd": "place", "off": True}
+    owly.PLACE_FILE.parent.mkdir(exist_ok=True)
+    owly.PLACE_FILE.write_text('{"name": 5}')
+    assert owly.read_place() is None  # damaged: no place, no crash
+print("place and weather checks passed")
+
+# ---- a town typed on Owly is looked up by the bridge, and the answer goes back
+async def typed_town():
+    d = owly.Daemon(); told = []
+    async def send(m): told.append(m); return True
+    d.send = send
+    owly.find_place = lambda name: {"name": name, "lat": 1.5, "lon": 2.5} if name == "Paris" else None
+    owly.fetch_weather = lambda place: {"cmd": "weather", "t": 100, "code": 0, "day": 1, "hi": 9, "lo": 3, "rain": 0, "wind": 5}
+    with tempfile.TemporaryDirectory() as folder:
+        owly.PLACE_FILE = pathlib.Path(folder) / "place.json"
+        await d.find_for_device("Paris")
+        assert [m["cmd"] for m in told] == ["place", "weather"] and told[0]["name"] == "Paris", told
+        assert json.loads(owly.PLACE_FILE.read_text())["name"] == "Paris"
+        told.clear(); await d.find_for_device("Nowhere")
+        assert told == [{"cmd": "did", "what": "place", "host": owly.HOST, "problem": "Not found"}], told
+        owly.find_place = lambda name: (_ for _ in ()).throw(OSError("offline"))
+        told.clear(); await d.find_for_device("Paris")
+        assert told[0]["problem"] == "No internet", told
+asyncio.run(typed_town())
+print("typed town checks passed")

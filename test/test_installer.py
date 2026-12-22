@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """The Mac and Linux installer, fetching from a release on this machine. Run: python test/test_installer.py"""
 import functools
 import hashlib

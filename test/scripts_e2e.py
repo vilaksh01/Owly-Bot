@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """The on-device script manager, pressed through over USB: create, edit, run, undo, rename, delete.
 
 Needs Owly on USB with a card in it, and pyserial. It makes a script called "hi", then removes it.

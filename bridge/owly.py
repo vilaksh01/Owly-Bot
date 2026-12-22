@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Owly bridge: connects the AI agents on this computer (macOS, Windows, Linux) to Owly.
+Made by Sumit (vilaksh01), https://github.com/vilaksh01/Owly-Bot
 
   owly.py run                      keep the Bluetooth link open (leave it running)
   owly.py autostart                start "run" automatically when you log in
@@ -18,6 +20,7 @@ import ctypes
 import getpass
 import hashlib
 import json
+import math
 import re
 import os
 import platform
@@ -269,6 +272,9 @@ def do_action(name):
 #   "keys": "mod+shift+o"    a shortcut for the app in front ("mod" is Cmd on a Mac, Ctrl elsewhere);
 #                            a list presses several in turn
 #   "type": "continue"       types the text, then Return
+#   "when": [{"app": "code|cursor", "keys": "mod+shift+esc"}]
+#                            the same key does different things in different apps: the first rule whose "app"
+#                            (a pattern) matches the app in front replaces the entry's own keys or text
 #   "run":  ["git", ...]     runs a command and sends the end of its output back to the device
 #   "open": "teams"          starts an app: teams, outlook, calculator, browser, files, vscode,
 #                            or any app name, path or address of your own
@@ -277,18 +283,29 @@ CONTROL_LIFE = 15 * 60  # seconds a stop or message waits for the session to tak
 MAX_ACTIONS = 30  # five pages of six on the device
 
 
+# A new chat is mod+shift+o on the Claude and ChatGPT websites and apps. In VS Code that is "Go to Symbol", which
+# types an @, so there it opens Claude Code in a new tab (mod+shift+esc); in a terminal it clears the session.
+EDITORS = r"\b(code|cursor|windsurf|vscodium)\b|visual studio code"
+TERMINALS = (r"terminal|iterm|warp|ghostty|kitty|alacritty|wezterm|konsole|xterm|tilix|hyper|powershell|"
+             r"cmd\.exe|command prompt")
+NEW_CHAT = {"when": [{"app": EDITORS, "keys": "mod+shift+esc"}, {"app": TERMINALS, "type": "/clear"}]}
+# What older versions wrote, and what replaces it when the file still holds it unchanged.
+OLD_STARTERS = [({"label": "New chat", "icon": "new", "keys": "mod+shift+o"}, NEW_CHAT)]
+
+
 def starter_actions():
     """Five pages of six: AI chats and agents, everyday shortcuts, code (VS Code's keys), meetings,
     apps to open."""
     screenshot = {"mac": "cmd+shift+4", "windows": "win+shift+s", "linux": "print"}[OS_NAME]
     redo = "ctrl+y" if OS_NAME == "windows" else "mod+shift+z"
+    format_ = "ctrl+shift+i" if OS_NAME == "linux" else "shift+alt+f"  # VS Code: Format Document
     pages = [
         [("Accept", "ok", "enter"), ("Stop", "stop", "esc"), ("Mode", "mode", "shift+tab"),
          ("Continue", "play", None), ("Paste + send", "paste", ["mod+v", "enter"]), ("New chat", "new", "mod+shift+o")],
         [("Copy", "copy", "mod+c"), ("Paste", "paste", "mod+v"), ("Screenshot", "image", screenshot),
          ("Undo", "undo", "mod+z"), ("Redo", "mode", redo), ("Save", "save", "mod+s")],
         [("Run", "play", "f5"), ("Stop run", "stop", "shift+f5"), ("Terminal", "keyboard", "ctrl+`"),
-         ("Format", "edit", "shift+alt+f"), ("Search", "eye", "mod+shift+f"), ("Commands", "list", "mod+shift+p")],
+         ("Format", "edit", format_), ("Search", "eye", "mod+shift+f"), ("Commands", "list", "mod+shift+p")],
         # The meeting app has to be in front. Teams, then Google Meet, then Zoom.
         [("Teams mic", "stop", "mod+shift+m"), ("Teams camera", "eye", "mod+shift+o"),
          ("Teams leave", "lock", "mod+shift+h"), ("Meet mic", "stop", "mod+d"), ("Meet camera", "eye", "mod+e"),
@@ -298,6 +315,7 @@ def starter_actions():
     for label, icon, keys in (key for page in pages for key in page):
         entry = {"label": label, "icon": icon}
         entry.update({"keys": keys} if keys else {"type": "continue"})
+        entry.update(NEW_CHAT if label == "New chat" else {})
         actions.append(entry)
     for label, icon, app in APP_PAGE:
         actions.append({"label": label, "icon": icon, "open": app})
@@ -348,6 +366,18 @@ def open_app(name):
     return f"Could not open {name} on {HOST}"[:120]
 
 
+def upgraded(entries):
+    """Entries that are still exactly what an older version wrote get what it should have written; anything you
+    changed stays as it is."""
+    out = []
+    for entry in entries:
+        for old, extra in OLD_STARTERS:
+            if entry == old:
+                entry = {**entry, **extra}
+        out.append(entry)
+    return out
+
+
 def load_actions():
     """Read ~/.owly/actions.json, writing a starter file the first time."""
     try:
@@ -355,6 +385,7 @@ def load_actions():
             ACTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
             ACTIONS_FILE.write_text(json.dumps(starter_actions(), indent=2) + "\n")
         entries = json.loads(ACTIONS_FILE.read_text())
+        entries = upgraded(entries)
         return [e for e in entries if e.get("label") and (
             isinstance(e.get("run"), (list, str)) or isinstance(e.get("keys"), (list, str))
             or isinstance(e.get("type"), str) or isinstance(e.get("open"), str))][:MAX_ACTIONS]
@@ -367,10 +398,14 @@ MAC_CODES = {"enter": 36, "esc": 53, "tab": 48, "space": 49, "backspace": 51, "d
              "up": 126, "down": 125, "left": 123, "right": 124, "print": 105}
 MAC_CODES.update(zip((f"f{n}" for n in range(1, 13)), (122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111)))
 MAC_CODES.update(zip("1234567890", (18, 19, 20, 21, 23, 22, 26, 28, 25, 29)))
+# Punctuation by key, not as typed text: macOS ignores a typed ` or / while Control or Command is held.
+MAC_CODES.update({"`": 50, "-": 27, "=": 24, "[": 33, "]": 30, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "\\": 42})
 MAC_HELD = {"cmd": "command down", "shift": "shift down", "ctrl": "control down", "alt": "option down"}
 X_NAMES = {"enter": "Return", "esc": "Escape", "tab": "Tab", "space": "space", "backspace": "BackSpace",
            "delete": "Delete", "up": "Up", "down": "Down", "left": "Left", "right": "Right",
-           "print": "Print", "cmd": "super", "win": "super", "`": "grave"}
+           "print": "Print", "cmd": "super", "win": "super", "`": "grave", "-": "minus", "=": "equal",
+           "[": "bracketleft", "]": "bracketright", ";": "semicolon", "'": "apostrophe", ",": "comma",
+           ".": "period", "/": "slash", "\\": "backslash"}
 X_NAMES.update({f"f{n}": f"F{n}" for n in range(1, 13)})
 WIN_CODES = {"enter": 0x0D, "esc": 0x1B, "tab": 0x09, "space": 0x20, "backspace": 0x08, "delete": 0x2E,
              "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27, "print": 0x2C, "shift": 0x10,
@@ -392,7 +427,7 @@ def checked(command):
 # Wayland desktops (Ubuntu's default) refuse xdotool: ydotool types there, through its own daemon.
 EVDEV = {"ctrl": 29, "shift": 42, "alt": 56, "cmd": 125, "win": 125, "enter": 28, "esc": 1, "tab": 15,
          "space": 57, "backspace": 14, "delete": 111, "up": 103, "down": 108, "left": 105, "right": 106,
-         "print": 99, "`": 41}
+         "print": 99, "`": 41, "-": 12, "=": 13, "[": 26, "]": 27, ";": 39, "'": 40, "\\": 43, ",": 51, ".": 52, "/": 53}
 EVDEV.update({letter: code for row, first in (("qwertyuiop", 16), ("asdfghjkl", 30), ("zxcvbnm", 44))
               for code, letter in enumerate(row, first)})
 EVDEV.update({f"f{n}": code for n, code in enumerate((59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88), 1)})
@@ -481,10 +516,23 @@ def keys_help():
     return f"Mac Settings > Privacy & Security > Accessibility: press +, add {responsible_app()}, restart the bridge"
 
 
+def in_front(action):
+    """The action as it applies to the app in front: the first "when" rule that matches replaces the keys or text."""
+    for rule in action.get("when") or []:
+        try:
+            if isinstance(rule, dict) and re.search(str(rule.get("app", "")), foreground_app() or "", re.I):
+                rest = {k: v for k, v in action.items() if k not in ("keys", "type", "when")}
+                return {**rest, **{k: v for k, v in rule.items() if k in ("keys", "type")}}
+        except re.error as error:
+            print("actions.json: the pattern", rule.get("app"), "-", error)
+    return action
+
+
 def send_keys(action):
     """Returns "" on success, else what to tell the user."""
     if not keys_allowed():
         return keys_help()  # trying anyway would bring up the system's prompt on every tap
+    action = in_front(action)
     try:
         if "type" in action:
             type_text(str(action["type"])[:200])
@@ -498,6 +546,8 @@ def send_keys(action):
         print("keys:", error)
         if OS_NAME == "mac" and ("not allowed" in str(error) or "1002" in str(error)):
             return keys_help()
+        if OS_NAME == "mac" and ("-1743" in str(error) or "not authorized" in str(error).lower()):
+            return f"Mac Settings > Privacy & Security > Automation: let {responsible_app()} control System Events"
         return str(error)[:120]
 
 
@@ -563,21 +613,28 @@ def now_playing_mac():
             info = None
         if info and info.get("title"):
             bundle = str(info.get("bundleIdentifier", ""))
-            return {"title": info["title"], "artist": info.get("artist", ""), "app": bundle.split(".")[-1],
-                    "playing": bool(info.get("playing")), "dur": info.get("duration") or 0,
-                    "pos": info.get("elapsedTimeNow") or info.get("elapsedTime") or 0}
+            track = {"title": info["title"], "artist": info.get("artist", ""), "app": bundle.split(".")[-1],
+                     "playing": bool(info.get("playing")), "dur": info.get("duration") or 0,
+                     "pos": info.get("elapsedTimeNow") or info.get("elapsedTime") or 0}
+            if "repeatMode" in info:  # 1 off, 2 one, 3 all; shuffle: 1 off, 2 albums, 3 tracks
+                track["rep"] = {2: 1, 3: 2}.get(info["repeatMode"], 0)
+            if "shuffleMode" in info:
+                track["shuf"] = int(info["shuffleMode"] > 1)
+            return track
     paused = None
-    for app, divisor in (("Spotify", 1000), ("Music", 1)):
+    for app, divisor, modes in (("Spotify", 1000, "shuffling & tab & repeating"),
+                                ("Music", 1, "shuffle enabled & tab & song repeat")):
         if not output(["pgrep", "-x", app]):
             continue
         parts = output(["osascript", "-e", f"""tell application "{app}"
             set t to current track
-            return (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (duration of t) & tab & player position
+            return (player state as string) & tab & (name of t) & tab & (artist of t) & tab & (duration of t) & tab & player position & tab & {modes}
         end tell"""]).split("\t")
-        if len(parts) == 5:
-            state, title, artist, length, position = parts
+        if len(parts) == 7:
+            state, title, artist, length, position, shuffle, repeat = parts
             track = {"title": title, "artist": artist, "app": app, "playing": state == "playing",
-                     "dur": float(length.replace(",", ".")) / divisor, "pos": float(position.replace(",", "."))}
+                     "dur": float(length.replace(",", ".")) / divisor, "pos": float(position.replace(",", ".")),
+                     "shuf": int(shuffle == "true"), "rep": {"one": 1, "all": 2, "true": 2}.get(repeat, 0)}
             if track["playing"]:
                 return track
             paused = track
@@ -594,8 +651,14 @@ def now_playing_linux():
     parts = output(["playerctl", "metadata", "--format", form]).split("\t")
     if len(parts) != 6 or not parts[1]:
         return None
-    return {"title": parts[1], "artist": parts[2], "app": parts[5], "playing": parts[0] == "Playing",
-            "dur": int(parts[3] or 0) / 1e6, "pos": int(parts[4] or 0) / 1e6}
+    track = {"title": parts[1], "artist": parts[2], "app": parts[5], "playing": parts[0] == "Playing",
+             "dur": int(parts[3] or 0) / 1e6, "pos": int(parts[4] or 0) / 1e6}
+    loop, shuffle = output(["playerctl", "loop"]), output(["playerctl", "shuffle"])  # players that cannot say, are skipped
+    if loop:
+        track["rep"] = {"Track": 1, "Playlist": 2}.get(loop, 0)
+    if shuffle:
+        track["shuf"] = int(shuffle == "On")
+    return track
 
 
 async def now_playing_windows():
@@ -609,10 +672,16 @@ async def now_playing_windows():
             return None
         props = await session.try_get_media_properties_async()
         timeline = session.get_timeline_properties()
-        return {"title": props.title, "artist": props.artist,
-                "app": session.source_app_user_model_id.split("!")[-1].split(".")[0],
-                "playing": int(session.get_playback_info().playback_status) == 4,
-                "dur": timeline.end_time.total_seconds(), "pos": timeline.position.total_seconds()}
+        info = session.get_playback_info()
+        track = {"title": props.title, "artist": props.artist,
+                 "app": session.source_app_user_model_id.split("!")[-1].split(".")[0],
+                 "playing": int(info.playback_status) == 4,
+                 "dur": timeline.end_time.total_seconds(), "pos": timeline.position.total_seconds()}
+        if info.auto_repeat_mode is not None:  # 0 none, 1 track, 2 list
+            track["rep"] = int(info.auto_repeat_mode.value)
+        if info.is_shuffle_active is not None:
+            track["shuf"] = int(bool(info.is_shuffle_active.value))
+        return track
     except OSError:
         return None
 
@@ -621,6 +690,106 @@ async def now_playing():
     if OS_NAME == "windows":
         return await now_playing_windows()
     return await asyncio.to_thread(now_playing_mac if OS_NAME == "mac" else now_playing_linux)
+
+
+REPEAT_ORDER = {0: 2, 2: 1, 1: 0}  # off, all, one, off: the order players use
+
+
+def mode_command(what, track):
+    """The command that advances shuffle or repeat on the player in use, or None where nothing can."""
+    rep, shuf = track.get("rep") or 0, track.get("shuf") or 0
+    after = REPEAT_ORDER.get(rep, 0)
+    if OS_NAME == "mac":
+        if shutil.which("media-control"):
+            if what == "repeat":
+                return ["media-control", "repeat", ("off", "track", "playlist")[after]]
+            return ["media-control", "shuffle", "off" if shuf else "tracks"]
+        app = track.get("app")
+        if app == "Music":
+            script = f"set song repeat to {('off', 'one', 'all')[after]}" if what == "repeat" \
+                else f"set shuffle enabled to {'false' if shuf else 'true'}"
+        elif app == "Spotify":  # it can only repeat everything
+            script = f"set repeating to {'false' if rep else 'true'}" if what == "repeat" \
+                else f"set shuffling to {'false' if shuf else 'true'}"
+        else:
+            return None
+        return ["osascript", "-e", f'tell application "{app}" to {script}']
+    if OS_NAME == "linux" and shutil.which("playerctl"):
+        if what == "repeat":
+            return ["playerctl", "loop", ("None", "Track", "Playlist")[after]]
+        return ["playerctl", "shuffle", "Off" if shuf else "On"]
+    return None
+
+
+def run_ok(command, timeout=6):
+    """(worked, what it said when it did not): a player that is asked and does nothing should be heard."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return False, str(error)[:60]
+    return done.returncode == 0, (done.stderr or done.stdout).strip().splitlines()[-1][:60] if done.returncode else ""
+
+
+async def advance(what):
+    """Step shuffle or repeat on to its next setting, as the device's button asks. "" when done,
+    else the reason it was not."""
+    if what not in ("shuffle", "repeat"):
+        return "Unknown"
+    track = await now_playing()
+    if not track:
+        return "Nothing is playing"
+    if OS_NAME == "windows":
+        try:  # optional: pip install winsdk
+            from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+            session = (await Manager.request_async()).get_current_session()
+            if not session:
+                return "No player"
+            if what == "repeat":
+                await session.try_change_auto_repeat_mode_async(REPEAT_ORDER.get(track.get("rep") or 0, 0))  # same numbers
+            else:
+                await session.try_change_shuffle_active_async(not track.get("shuf"))
+            return ""
+        except ImportError:
+            return "Needs: pip install winsdk"
+        except OSError as error:
+            return str(error)[:60]
+    command = await asyncio.to_thread(mode_command, what, track)
+    if not command:
+        return "This player cannot"
+    ok, why = await asyncio.to_thread(run_ok, command)
+    return "" if ok else (why or "The player refused")
+
+
+def seek_command(seconds):
+    """The command that moves the player to this second, or None where nothing can."""
+    if OS_NAME == "mac":
+        if shutil.which("media-control"):
+            return ["media-control", "seek", str(seconds)]
+        for app in ("Spotify", "Music"):  # the two players that can be told, whichever is open
+            if output(["pgrep", "-x", app]):
+                return ["osascript", "-e", f'tell application "{app}" to set player position to {seconds}']
+    elif OS_NAME == "linux" and shutil.which("playerctl"):
+        return ["playerctl", "position", str(seconds)]
+    return None
+
+
+async def seek(seconds):
+    """Jump to a second of what is playing. The device only says where; how is decided here."""
+    if not isinstance(seconds, (int, float)) or not 0 <= seconds < 86400:
+        return
+    seconds = round(float(seconds), 1)
+    if OS_NAME == "windows":
+        try:  # optional: pip install winsdk
+            from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+            session = (await Manager.request_async()).get_current_session()
+            if session:
+                await session.try_change_playback_position_async(int(seconds * 10_000_000))  # 100 ns steps
+        except (ImportError, OSError):
+            pass
+        return
+    command = await asyncio.to_thread(seek_command, seconds)
+    if command:
+        await asyncio.to_thread(output, command)
 
 # Approving from a tiny screen is only safe if you can read the whole request there.
 REMOTE_TOOLS = {"Bash", "PowerShell", "Read", "Glob", "Grep", "WebFetch", "WebSearch"}
@@ -638,6 +807,15 @@ def to_daemon(message, wait=0.0):
         return json.loads(reply) if reply else None
     except (OSError, ValueError):
         return None
+
+
+def daemon_up():
+    """Is the bridge listening on this computer?"""
+    try:
+        socket.create_connection(("127.0.0.1", PORT), timeout=0.3).close()
+        return True
+    except OSError:
+        return False
 
 
 APP_LIMIT = 24 * 1024  # what Owly takes for one app
@@ -974,6 +1152,36 @@ def answered(tool_input, question, label):
                                    "updatedInput": {**tool_input, "answers": {question: label}}}}
 
 
+INTERRUPTED = "[Request interrupted"
+
+
+def was_interrupted(path):
+    """True when the last thing in the transcript is you stopping the turn with Esc. That ends it
+    without a Stop event, so the session would look busy until the device forgot it. The layout is
+    not a public interface: anything unexpected says no, and Owly shows what it did before."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 60_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (OSError, TypeError):
+        return False
+    for line in reversed(lines):
+        try:
+            record = json.loads(line)
+            if record.get("type") not in ("user", "assistant") or record.get("isSidechain"):
+                continue
+            if record["type"] == "assistant":
+                return False
+            content = record["message"]["content"]
+            parts = content if isinstance(content, list) else [{"type": "text", "text": content}]
+            return any(isinstance(p, dict) and p.get("type") == "text"
+                       and str(p.get("text", "")).startswith(INTERRUPTED) for p in parts)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return False
+
+
 # ---------------------------------------------------------------- control from the device
 def hook_output(event, reply):
     """What a hook prints so that Claude Code does what was asked on the device, or None."""
@@ -1039,6 +1247,8 @@ def run_hook(args):
         if folder:
             message["cwd"] = folder  # stays on this computer: the daemon keeps it
             message["proj"] = project[:24]
+        if agent == "claude" and data.get("transcript_path"):
+            message["tp"] = str(data["transcript_path"])  # stays on this computer too
         if os.environ.get("CLAUDE_CONFIG_DIR") and agent == "claude":
             message["folder"] = os.environ["CLAUDE_CONFIG_DIR"]  # so the daemon finds the account
         if agent == "claude" and event in ("PostToolUse", "Stop", "SessionStart"):
@@ -1107,6 +1317,16 @@ def run_hook(args):
         report("done", event=event, made=["done", reply[:200]], **({"reply": reply, "full": full} if reply else {}))
     elif event == "SessionEnd":
         report("gone", event=event)
+    elif event in ("Interrupt", "PostToolUseFailure") and (event == "Interrupt" or data.get("is_interrupt")):
+        report("idle", msg="Interrupted", event=event)
+    elif event == "PostToolUseFailure":
+        report("running", event=event, doing=one_line(f"{data.get('tool_name', 'A step')} failed", 48))
+    elif event == "SubagentStart":
+        report("running", event=event, doing=one_line("Helper: " + str(data.get("agent_type") or "agent"), 48))
+    elif event == "SubagentStop":
+        report("running", event=event, doing="Helper finished")
+    elif event == "PreCompact":
+        report("running", event=event, doing="Making room")
 
 
 def usage_message(data, account):
@@ -1293,7 +1513,71 @@ def run_statusline(args):
     if message:
         parts += [f"{label} {message[key]}%" for label, key in (("5h", "h5"), ("7d", "d7"))
                   if key in message]
+    if not daemon_up():
+        parts.append("Owly off")  # the hooks have nobody to tell: owly.py doctor says why
     print(" | ".join(p for p in parts if p))
+
+
+def autostart_path():
+    if OS_NAME == "mac":
+        return Path.home() / "Library/LaunchAgents/local.owly.bridge.plist"
+    if OS_NAME == "linux":
+        return Path.home() / ".config/systemd/user/owly.service"
+    return Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup/owly.vbs"
+
+
+def hook_report(folder):
+    """What Owly has installed in one Claude folder: (events with a hook, events missing, programs that no longer exist)."""
+    try:
+        hooks = json.loads((Path(folder) / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
+    except (OSError, ValueError, AttributeError):
+        return [], list(CLAUDE_EVENTS), []
+    have, gone = [], []
+    for event, groups in hooks.items():
+        for group in groups if isinstance(groups, list) else []:
+            for handler in group.get("hooks", []) if isinstance(group, dict) else []:
+                if not is_ours(handler):
+                    continue
+                have.append(event)
+                for path in [handler.get("command", "").split(" ")[0].strip('"&')] + list(handler.get("args", [])[:1]):
+                    if path.startswith(("/", "~")) or path[1:3] == ":\\" or path[1:3] == ":/":
+                        if not Path(path).expanduser().exists() and path not in gone:
+                            gone.append(path)
+    return sorted(set(have)), [e for e in claude_events() if e not in have], gone
+
+
+def run_doctor(args):
+    """Says what works and what does not, with the command that fixes each. No secrets are read."""
+    bad = []
+
+    def check(ok, text, fix=""):
+        print(("ok    " if ok else "FIX   ") + text)
+        if not ok:
+            bad.append(text)
+            if fix:
+                print("      " + fix)
+
+    import importlib.util
+    check(importlib.util.find_spec("bleak") is not None, "Bluetooth library",
+          "Run the install script again, or: " + sys.executable + " -m pip install bleak")
+    check(daemon_up(), "The bridge is running",
+          "Start it with: owly.py run   (and: owly.py autostart, to start it when you sign in)")
+    check(autostart_path().exists(), "It starts when you sign in", "Run: owly.py autostart")
+    check((Path.home() / ".owly/device.json").exists(), "Your Owly is chosen", "Run: owly.py device")
+    version = claude_version()
+    if version:
+        print("ok    Claude Code " + ".".join(map(str, version)))
+    else:
+        print("      Claude Code is not on the PATH, so its version is not known")
+    folders = [folder for folder, _ in claude_accounts()] or [Path.home() / ".claude"]
+    for folder in folders:
+        have, missing, gone = hook_report(folder)
+        name = str(folder).replace(str(Path.home()), "~")
+        check(bool(have) and not missing and not gone, f"Claude hooks in {name} ({len(have)} of {len(claude_events())})",
+              "Run: owly.py install claude" + (f"   (missing: {', '.join(missing)})" if missing and have else "")
+              + (f"   (not found: {', '.join(gone)})" if gone else ""))
+    print("Everything works." if not bad else f"{len(bad)} to fix.")
+    sys.exit(1 if bad else 0)
 
 
 def run_wrap(args):
@@ -1316,6 +1600,28 @@ def run_wrap(args):
 # ---------------------------------------------------------------- install into agents
 CLAUDE_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse",
                  "TaskCreated", "TaskCompleted", "Notification", "Stop", "StopFailure", "SessionEnd"]
+# Helpers, a failed step and making room: added only when Claude Code is known to be recent enough, since
+# an event it does not know may make it refuse the whole settings file.
+CLAUDE_NEWER = ["SubagentStart", "SubagentStop", "PostToolUseFailure", "PreCompact"]
+NEWER_FROM = (2, 1, 0)
+
+
+def claude_version():
+    """Claude Code's version as a tuple, or None if it is not on the PATH or says something else."""
+    program = shutil.which("claude")
+    for place in ("~/.claude/local/claude", "~/.local/bin/claude"):  # the installers' own places: often an alias, not on the PATH
+        program = program or (str(Path(place).expanduser()) if Path(place).expanduser().exists() else None)
+    try:
+        said = subprocess.run([program, "--version"], capture_output=True, text=True, timeout=10).stdout if program else ""
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.match(r"(\d+)\.(\d+)\.(\d+)", said.strip())
+    return tuple(int(n) for n in found.groups()) if found else None
+
+
+def claude_events():
+    version = claude_version()
+    return CLAUDE_EVENTS + (CLAUDE_NEWER if version and version >= NEWER_FROM else [])
 CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PermissionRequest", "PostToolUse", "Stop",
                 "SessionEnd"]
 
@@ -1341,7 +1647,7 @@ def run_install(args):
     else:  # every account on this computer
         folders = [folder for folder, _ in claude_accounts()] or [Path.home() / ".claude"]
     for folder in folders:
-        install_into(args, Path(folder).expanduser() / "settings.json", CLAUDE_EVENTS)
+        install_into(args, Path(folder).expanduser() / "settings.json", claude_events())
 
 
 def install_into(args, path, events):
@@ -1470,6 +1776,8 @@ def foreground_app():
     try:
         if sys.platform == "darwin":
             front = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=3).stdout.strip()
+            if not front or front.startswith("!!"):  # "!!none": nothing is in front, as when the screen is locked
+                return ""
             out = subprocess.run(["lsappinfo", "info", "-only", "name", front],
                                  capture_output=True, text=True, timeout=3).stdout
             return out.split("=")[-1].strip().strip('"')
@@ -1837,6 +2145,216 @@ def run_device(args):
     print(f"This computer now keeps to Owly {code}.")
 
 
+# ---------------------------------------------------------------- place and weather
+# Owly has no GPS. You say where you are (or this computer works it out, if you let it), and the
+# weather for that place comes from Open-Meteo, which needs no account or key. Only a place name
+# or two coordinates leave this computer.
+PLACE_FILE = Path(os.environ.get("OWLY_PLACE", Path.home() / ".owly" / "place.json"))
+WEATHER_EVERY = 1800
+
+
+def web_json(address, timeout=10):
+    request = urllib.request.Request(address, headers={"User-Agent": "owly-bridge"})
+    with urllib.request.urlopen(request, timeout=timeout) as reply:
+        return json.loads(reply.read(200000))
+
+
+def find_place(name):
+    """The first match for a town or city, as {name, lat, lon}, or None."""
+    query = urllib.parse.urlencode({"name": name, "count": 1, "language": "en", "format": "json"})
+    found = (web_json("https://geocoding-api.open-meteo.com/v1/search?" + query).get("results") or [None])[0]
+    if not found or "latitude" not in found or "longitude" not in found:
+        return None
+    return {"name": str(found.get("name", name))[:23], "lat": round(float(found["latitude"]), 3),
+            "lon": round(float(found["longitude"]), 3)}
+
+
+def place_message(place):
+    if not place:
+        return {"cmd": "place", "off": True}
+    return {"cmd": "place", "name": str(place["name"])[:23], "lat": place["lat"], "lon": place["lon"]}
+
+
+def weather_message(data):
+    """Open-Meteo's forecast for today as the line Owly takes, or None if it is not what we asked for."""
+    try:
+        now, day = data["current"], data["daily"]
+        return {"cmd": "weather", "t": int(round(float(now["temperature_2m"]) * 10)),
+                "code": int(now["weather_code"]), "day": int(now.get("is_day", 1)),
+                "hi": int(round(float(day["temperature_2m_max"][0]))),
+                "lo": int(round(float(day["temperature_2m_min"][0]))),
+                "rain": int(round(float(day["precipitation_probability_max"][0] or 0))),
+                "wind": int(round(float(now.get("wind_speed_10m", 0))))}
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+def fetch_weather(place):
+    query = urllib.parse.urlencode({
+        "latitude": place["lat"], "longitude": place["lon"], "forecast_days": 1, "timezone": "auto",
+        "current": "temperature_2m,weather_code,is_day,wind_speed_10m",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max"})
+    return weather_message(web_json("https://api.open-meteo.com/v1/forecast?" + query))
+
+
+def read_place():
+    try:
+        place = json.loads(PLACE_FILE.read_text())
+        float(place["lat"]), float(place["lon"]), str(place["name"])
+        return place
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def parse_here(text):
+    """Latitude and longitude from what a computer's own location tool prints, or None."""
+    numbers = re.findall(r"(-?\d{1,3}\.\d+)", text)
+    if len(numbers) < 2:
+        return None
+    lat, lon = float(numbers[0]), float(numbers[1])
+    return (lat, lon) if abs(lat) <= 90 and abs(lon) <= 180 and (lat or lon) else None
+
+
+# The Mac's own Location Services, asked by a small program built once from this text (needs the
+# Xcode command line tools, which `xcode-select --install` gives). The first run asks you to allow it.
+WHERE_SWIFT = """import CoreLocation
+import Foundation
+final class Ask: NSObject, CLLocationManagerDelegate {
+  let manager = CLLocationManager()
+  override init() { super.init(); manager.delegate = self; manager.desiredAccuracy = kCLLocationAccuracyHundredMeters }
+  func decide() {
+    switch manager.authorizationStatus {
+    case .notDetermined: manager.requestWhenInUseAuthorization()
+    case .denied, .restricted:
+      FileHandle.standardError.write(Data("denied\\n".utf8))
+      exit(2)
+    default: manager.requestLocation()
+    }
+  }
+  func locationManagerDidChangeAuthorization(_ m: CLLocationManager) { decide() }
+  func locationManager(_ m: CLLocationManager, didUpdateLocations l: [CLLocation]) {
+    if let c = l.last { print("\\(c.coordinate.latitude) \\(c.coordinate.longitude) \\(Int(c.horizontalAccuracy))"); exit(0) }
+  }
+  func locationManager(_ m: CLLocationManager, didFailWithError e: Error) {
+    let code = (e as NSError).code
+    if code == 0 { return }  // no position yet: it tries again
+    FileHandle.standardError.write(Data("error \\(code)\\n".utf8))
+    exit(code == 1 ? 2 : 1)
+  }
+}
+let ask = Ask()
+RunLoop.main.run()
+"""
+WHERE_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.owly.where</string>
+<key>NSLocationUsageDescription</key><string>Owly shows the weather where this computer is.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Owly shows the weather where this computer is.</string>
+</dict></plist>
+"""
+WHERE_TOOL = Path.home() / ".owly" / "owly-where"
+
+
+def mac_where(build=False):
+    """The location helper's path, building it first when asked and when there is a compiler."""
+    if WHERE_TOOL.exists():
+        return str(WHERE_TOOL)
+    swiftc = shutil.which("swiftc") or output(["xcrun", "--find", "swiftc"])
+    if not build or not swiftc:
+        return None
+    import tempfile
+    print("Building a small location helper (once)...", file=sys.stderr)
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / "where.swift").write_text(WHERE_SWIFT)
+        (Path(folder) / "Info.plist").write_text(WHERE_PLIST)
+        WHERE_TOOL.parent.mkdir(parents=True, exist_ok=True)
+        done = subprocess.run([swiftc, "-O", str(Path(folder) / "where.swift"), "-o", str(WHERE_TOOL), "-Xlinker",
+                               "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker",
+                               str(Path(folder) / "Info.plist")], capture_output=True, text=True, timeout=240)
+    if done.returncode:
+        try:
+            WHERE_TOOL.unlink()
+        except OSError:
+            pass
+        print("Could not build it:", done.stderr.strip()[-300:], file=sys.stderr)
+        return None
+    return str(WHERE_TOOL)
+
+
+def where_am_i(build=False):
+    """This computer's own idea of where it is, as ((lat, lon), hint). It asks the system, never a website."""
+    command, hint = None, ""
+    if OS_NAME == "mac":
+        tool = shutil.which("CoreLocationCLI")
+        if tool:
+            command = [tool, "-once", "-format", "%latitude %longitude"]
+        elif mac_where(build):
+            command = [mac_where()]
+        hint = ("Run ~/.owly/owly-where once in Terminal and choose Allow, or turn it on in System Settings > "
+                "Privacy & Security > Location Services. Without the Xcode command line tools "
+                "(xcode-select --install), say a city instead.")
+    elif OS_NAME == "windows":
+        script = ("Add-Type -AssemblyName System.Device;$w=New-Object System.Device.Location.GeoCoordinateWatcher;"
+                  "$w.Start();$t=0;while($w.Status -ne 'Ready' -and $t -lt 20){Start-Sleep -Milliseconds 500;$t++};"
+                  "$c=$w.Position.Location;'{0} {1}' -f $c.Latitude,$c.Longitude")
+        command = ["powershell", "-NoProfile", "-Command", script]
+        hint = "Turn Location on in Windows settings, or say a city."
+    else:
+        tool = shutil.which("where-am-i") or next(
+            (p for p in ("/usr/libexec/geoclue-2.0/demos/where-am-i", "/usr/lib/geoclue-2.0/demos/where-am-i")
+             if os.path.exists(p)), None)
+        command = [tool, "-t", "10"] if tool else None
+        hint = "Install geoclue (its where-am-i), or say a city."
+    if not command:
+        return None, hint
+    return parse_here(output(command, timeout=60) or ""), hint
+
+
+def moved_far(place, lat, lon, km=2.0):
+    """Whether (lat, lon) is more than `km` from the saved place: a flat-earth guess is plenty here."""
+    dy = (lat - float(place["lat"])) * 111.0
+    dx = (lon - float(place["lon"])) * 111.0 * max(0.2, abs(math.cos(math.radians(lat))))
+    return dx * dx + dy * dy > km * km
+
+
+def run_place(args):
+    if args.off:
+        try:
+            PLACE_FILE.unlink()
+        except OSError:
+            pass
+        to_daemon(place_message(None))
+        print("Place forgotten.")
+        return
+    if args.here:
+        found, hint = where_am_i(build=True)
+        if not found:
+            print("Could not tell where this computer is.", hint)
+            sys.exit(1)
+        lat, lon = found
+        name = " ".join(args.name) or "Here"
+        place = {"name": name[:23], "lat": round(lat, 3), "lon": round(lon, 3)}
+        if args.follow:
+            place["follow"] = True
+    elif args.name:
+        try:
+            place = find_place(" ".join(args.name))
+        except (OSError, ValueError) as error:
+            print("Could not look it up:", error)
+            sys.exit(1)
+        if not place:
+            print("No such place. Try the name of a nearby town.")
+            sys.exit(1)
+    else:
+        place = read_place()
+        print(f"Place: {place['name']} (near {place['lat']:.1f}, {place['lon']:.1f})" if place else "No place yet. Run: owly.py place CITY")
+        return
+    PLACE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PLACE_FILE.write_text(json.dumps(place))
+    to_daemon(place_message(place))
+    print(f"Place: {place['name']} (near {place['lat']:.1f}, {place['lon']:.1f})")
+
+
 # ---------------------------------------------------------------- the daemon
 MAX_LINE = 5500  # the device drops a line of 6000 bytes or more
 APP_PART = 1800  # characters of an app in one line, escaped or not
@@ -1867,12 +2385,14 @@ class Daemon:
         self.accounts = set()    # names last announced
         self.tasks = {}          # session -> {task id: done}
         self.projects = {}       # session -> the folder it works in
+        self.transcripts = {}    # session -> its transcript file, to notice an interrupt
         self.replies = {}        # session -> the last thing it said, in full
         self.flow = {}           # session -> the steps it took, oldest first
         self.said = {}           # session -> the last thing it wrote
         self.meter = TokenMeter()
         self.usage_due = None    # set when an agent finishes: the limits have just moved
         self.usage_known = False  # Claude Code is giving its own figures
+        self.nudge = None        # set to look at what is playing now
         self.lock = None         # one message at a time; made on first use, inside the loop
         self.answer = None       # (what is awaited, future) while a sync asks the device something
         self.pushed = None       # (name, future) while an app is on its way to the device
@@ -1920,11 +2440,20 @@ class Daemon:
                 else:
                     do_action(name)
                 continue
+            if message.get("cmd") == "seek":
+                asyncio.create_task(seek(message.get("to")))
+                continue
+            if message.get("cmd") == "mode":
+                asyncio.create_task(self.change_mode(message.get("what")))
+                continue
             if message.get("cmd") in ("halt", "steer"):
                 self.take_control(message)
                 continue
             if message.get("cmd") in ("changes", "copy", "open"):
                 asyncio.create_task(self.about_project(message))
+                continue
+            if message.get("cmd") == "find":  # a town typed on Owly: look it up here and send the place and its weather
+                asyncio.create_task(self.find_for_device(str(message.get("name", ""))[:40]))
                 continue
             if message.get("cmd") == "dirty":
                 self.dirty = True
@@ -1989,21 +2518,54 @@ class Daemon:
         while True:
             track = await now_playing()
             if track:
-                key = (track["title"], track["artist"], track["playing"])
+                key = (track["title"], track["artist"], track["playing"], track.get("rep"), track.get("shuf"))
                 drift = 0.0
                 if sent and track["dur"]:  # without a length there is no position to follow
                     expected = sent[1] + (time.time() - at if sent[0][2] else 0)
                     drift = abs(track["pos"] - expected)
                 if not sent or key != sent[0] or drift > 3:
+                    modes = {k: track[k] for k in ("rep", "shuf") if k in track}  # not every player can say
                     await self.send({"cmd": "np", "title": str(track["title"])[:64],
                                      "artist": str(track["artist"])[:40], "app": str(track["app"])[:16],
                                      "playing": track["playing"], "dur": round(track["dur"]),
-                                     "pos": round(track["pos"])})
+                                     "pos": round(track["pos"]), **modes})
                     sent, at = (key, track["pos"]), time.time()
             elif sent:
                 await self.send({"cmd": "np", "title": "", "playing": False})
                 sent = None
-            await asyncio.sleep(2)
+            try:
+                await asyncio.wait_for(self.nudge.wait(), 2)  # a change you asked for does not wait out the two seconds
+            except asyncio.TimeoutError:
+                pass
+            self.nudge.clear()
+
+    async def find_for_device(self, name):
+        """Owly was given a town to look up. Keep it, so the weather follows from now on, and say if it is not found."""
+        try:
+            place = await asyncio.to_thread(find_place, name)
+        except (OSError, ValueError):
+            return await self.send({"cmd": "did", "what": "place", "host": HOST, "problem": "No internet"})
+        if not place:
+            return await self.send({"cmd": "did", "what": "place", "host": HOST, "problem": "Not found"})
+        await asyncio.to_thread(PLACE_FILE.parent.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(PLACE_FILE.write_text, json.dumps(place))
+        await self.send(place_message(place))
+        try:
+            message = await asyncio.to_thread(fetch_weather, place)
+        except (OSError, ValueError):
+            message = None
+        if message:
+            self.memory[("weather", "")] = (time.time(), message)
+            await self.send(message)
+
+    async def change_mode(self, what):
+        """Shuffle or repeat, then say how it went, and show the new setting at once."""
+        problem = await advance(what)
+        if problem:
+            await self.send({"cmd": "did", "what": "mode", "host": HOST, "problem": problem})
+        elif self.nudge:
+            await asyncio.sleep(0.4)  # the player takes a moment to say it changed
+            self.nudge.set()
 
     async def ask_device(self, message):
         """Send one sync message and wait for its answer."""
@@ -2221,6 +2783,51 @@ class Daemon:
                     told, active = time.time(), idle < 5
             await asyncio.sleep(2)
 
+    async def watch_interrupts(self):
+        """A turn you stop with Esc sends no Stop: say so, so that the device does not keep a dot breathing."""
+        while True:
+            await asyncio.sleep(3)
+            now = time.time()
+            for key, (saved, message) in list(self.memory.items()):
+                path = self.transcripts.get(key[1]) if key[0] == "agent" else None
+                if not path or message.get("state") != "running" or now - saved < 3:
+                    continue
+                if await asyncio.to_thread(was_interrupted, path):
+                    wire = {**message, "state": "idle", "msg": "Interrupted"}
+                    self.memory[key] = (now, wire)
+                    self.time_work(message, wire)
+                    await self.send(wire)
+
+    async def watch_weather(self):
+        """Keep the weather for your place fresh on Owly: on each new link, then every half hour."""
+        link, due, retry, followed = None, 0.0, 0.0, 0.0
+        while True:
+            await asyncio.sleep(10)
+            now, place = time.time(), await asyncio.to_thread(read_place)
+            if not (self.send_raw and place and now >= retry):
+                continue
+            if self.send_raw is link and now < due and not place.get("follow"):
+                continue
+            try:
+                if place.get("follow") and now - followed > 600:  # a laptop moves: ask its own location again
+                    followed = now
+                    found, _ = await asyncio.to_thread(where_am_i)
+                    if found and moved_far(place, *found):
+                        place = {**place, "lat": round(found[0], 3), "lon": round(found[1], 3)}
+                        await asyncio.to_thread(PLACE_FILE.write_text, json.dumps(place))
+                        due = 0.0
+                if self.send_raw is link and now < due:
+                    continue
+                await self.send(place_message(place))
+                message = await asyncio.to_thread(fetch_weather, place)
+            except (OSError, ValueError) as error:  # offline for now
+                print("weather:", error)
+                message = None
+            if message and await self.send(message):
+                link, due = self.send_raw, now + WEATHER_EVERY
+            else:
+                retry = now + 120
+
     async def local_client(self, reader, writer):
         try:
             message = json.loads(await asyncio.wait_for(reader.readline(), 5))
@@ -2253,6 +2860,8 @@ class Daemon:
                     self.folders.add(str(message["folder"]))
                 if message.get("cwd"):
                     self.projects[message.get("sid")] = str(message["cwd"])
+                if message.get("tp"):
+                    self.transcripts[message.get("sid")] = str(message["tp"])
                 if message.get("full"):
                     self.replies[message.get("sid")] = str(message["full"])
                 said = message.get("said")
@@ -2262,7 +2871,7 @@ class Daemon:
                 if message.get("made"):
                     add_step(self.flow.setdefault(message.get("sid"), []), *message["made"])
                 wire = {k: v for k, v in message.items()
-                        if k not in ("event", "key", "want", "folder", "cwd", "full", "made", "said")}
+                        if k not in ("event", "key", "want", "folder", "cwd", "tp", "full", "made", "said")}
                 if message.get("cmd") == "agent":
                     reply = self.deliver(message.get("sid"), message.get("event"))
                     if message.get("want"):  # answer the hook first: the radio can take a moment
@@ -2283,6 +2892,7 @@ class Daemon:
                         self.control.pop(wire.get("sid"), None)
                         self.meta.pop(wire.get("sid"), None)
                         self.projects.pop(wire.get("sid"), None)
+                        self.transcripts.pop(wire.get("sid"), None)
                         self.replies.pop(wire.get("sid"), None)
                     else:
                         before = self.memory.get(("agent", wire.get("sid")), (0, {}))[1]
@@ -2389,11 +2999,14 @@ class Daemon:
 
     async def main(self, serial_port):
         self.usage_due = asyncio.Event()
+        self.nudge = asyncio.Event()
         server = await asyncio.start_server(self.local_client, "127.0.0.1", PORT, limit=1 << 20)  # a whole reply fits
         async with server:
             self.limits = asyncio.create_task(self.watch_codexbar())  # ends at once without it
             self.own_limits = asyncio.create_task(self.watch_claude_usage())
             self.presence = asyncio.create_task(self.watch_presence())
+            self.interrupts = asyncio.create_task(self.watch_interrupts())
+            self.weather = asyncio.create_task(self.watch_weather())
             if not keys_allowed():
                 print("Deck key shortcuts are off.", keys_help())
             await (self.usb(serial_port) if serial_port else self.bluetooth())
@@ -2402,6 +3015,7 @@ class Daemon:
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--version", action="version", version="Owly bridge, made by Sumit (vilaksh01): https://github.com/vilaksh01/Owly-Bot")
     sub = p.add_subparsers(dest="do", required=True)
 
     s = sub.add_parser("run")
@@ -2418,6 +3032,12 @@ def main():
     s.add_argument("folder", nargs="?", help="for example a folder inside your Obsidian vault")
     s.add_argument("--off", action="store_true")
 
+    s = sub.add_parser("place", help="where you are, for the weather and the map on Owly")
+    s.add_argument("name", nargs="*", help="a town or city; with --here, what to call this place")
+    s.add_argument("--here", action="store_true", help="ask this computer's own location service")
+    s.add_argument("--follow", action="store_true", help="with --here: keep following this computer as it moves")
+    s.add_argument("--off", action="store_true")
+
     s = sub.add_parser("notify")
     s.add_argument("--app", default=HOST)
     s.add_argument("--title", required=True)
@@ -2431,6 +3051,8 @@ def main():
     s = sub.add_parser("statusline")
     s.add_argument("--account")
     s.add_argument("--wrap", metavar="COMMAND")
+
+    sub.add_parser("doctor", help="check the bridge, the device and the hooks, and say how to fix each")
 
     s = sub.add_parser("install")
     s.add_argument("agent", choices=["claude", "codex"])
@@ -2479,6 +3101,8 @@ def main():
         run_device(args)
     elif args.do == "notes":
         run_notes(args)
+    elif args.do == "place":
+        run_place(args)
     elif args.do == "watch":
         run_watch(args)
     elif args.do == "add":
@@ -2492,6 +3116,8 @@ def main():
         run_statusline(args)
     elif args.do == "install":
         run_install(args)
+    elif args.do == "doctor":
+        run_doctor(args)
     elif args.do == "send":
         to_daemon(agent_message(args.agent, account_label(args.agent, args.account),
                                 args.sid or args.agent,

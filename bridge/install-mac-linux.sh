@@ -1,5 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 # Owly bridge setup for macOS and Linux. Run it once; it asks before changing anything of yours.
 set -e
 DIR="$HOME/.owly/bridge"

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Notes and to-do sync, against a stand-in for the device. Run: python test/test_notes.py"""
 import asyncio
 import sys
