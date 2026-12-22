@@ -19,6 +19,7 @@
 | [Languages](LANGUAGES.md) | You can help translate |
 | [Simulator](SIMULATOR.md) | You want to try it without a device |
 | [Community](COMMUNITY.md), [Showcase](SHOWCASE.md), [Stories](STORIES.md) | You made something, or want to see what others made |
+| [Working with a coding agent](../AGENTS.md) | You use Claude Code, Copilot, Cursor or Codex on Owly: which page governs which change |
 | [Credit](ATTRIBUTION.md) | You want your name on what you made |
 | [Release checklist](RELEASE.md) | You are publishing a version |
 | [Governance](../GOVERNANCE.md) and [support](../SUPPORT.md) | You want to know how decisions are made, or where to ask |
