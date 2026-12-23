@@ -43,7 +43,11 @@ screen a second later.
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" width="560" alt="A tour of the Agents screens: sessions, steps, changed files, steering, approval, question, limits and shortcuts">
+  <a href="https://www.youtube.com/watch?v=Ok2RIjve-gs">
+    <img src="docs/images/video-cover.jpg" width="560" alt="Owly, a tiny OS for your desk pet: watch it on YouTube">
+  </a>
+  <br>
+  <a href="https://www.youtube.com/watch?v=Ok2RIjve-gs">▶ Watch the video</a>
 </p>
 
 Say you have asked Claude Code to fix a bug, and you go to make tea. A few minutes later Owly hoots. Claude wants to run
