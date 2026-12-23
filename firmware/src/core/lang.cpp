@@ -130,6 +130,7 @@ static const Row ROWS[] = {
     {"Select game", {"Elige un juego", "Choisis un jeu", "Spiel wählen", "Escolha um jogo", "Pumili ng laro", "Pilih game", "选择游戏", "ゲームを選択", "게임 선택"}},
     {"Motion controller", {"Mando de movimiento", "Manette de mouvement", "Bewegungscontroller", "Controle de movimento", "Motion controller", "Pengendali gerak", "体感控制器", "モーションコントローラー", "모션 컨트롤러"}},
     {"Game name", {"Nombre del juego", "Nom du jeu", "Spielname", "Nome do jogo", "Pangalan ng laro", "Nama game", "游戏名称", "ゲーム名", "게임 이름"}},
+    {"Pull", {"Tirar", "Tirer", "Ziehen", "Puxar", "Hila", "Tarik", "拉杆", "引く", "당기기"}},
     {"Exit Play", {"Salir de Jugar", "Quitter Jeux", "Spielen beenden", "Sair de Jogar", "Lumabas sa Laro", "Keluar dari Main", "退出游戏", "ゲームを終了", "게임 종료"}},
     {"Could not record", {"No se pudo grabar", "Enregistrement impossible", "Aufnahme nicht möglich", "Não foi possível gravar", "Hindi makapag-record", "Tidak bisa merekam", "无法录音", "録音できません", "녹음할 수 없음"}},
     {"Cannot play this file", {"No se puede reproducir este archivo", "Lecture impossible de ce fichier", "Datei nicht abspielbar", "Não é possível reproduzir este arquivo", "Hindi mapatugtog ang file na ito", "Berkas ini tidak bisa diputar", "无法播放此文件", "このファイルは再生できません", "이 파일은 재생할 수 없어요"}},

@@ -70,10 +70,10 @@ allows, so it scans, and numbers and addresses are never broken in the middle. *
 
 ## Play mode
 
-Owly restarts as a separate Bluetooth device, "Owly Play", which is a game pad, a keyboard, a swipe
-maker or a **mouse** (lean to move, a key to click, the other to right-click, a finger on the screen
-to scroll). Its pairings are kept apart from your usual ones. **Try it** on every host: it is built
-and its maths is tested, but it needs trying with a game, a phone and a computer.
+A mouse or a game pad over the everyday connection: no restart, and you pick which computer or phone it controls. The
+mouse screen is a touchpad with a scroll strip, Left and Right. Games are played by tilting and flicking, and Owly
+chooses whether to send that as a game pad or as swipes. The cue has a Pull button with power and spin. **Try it** on every host: it is built and its rules
+are tested, but it needs trying with real games, phones and computers.
 
 ## Connect
 

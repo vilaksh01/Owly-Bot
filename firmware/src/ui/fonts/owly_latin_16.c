@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 16 px
  * Bpp: 4
- * Opts: --font Montserrat-Medium.ttf -r 0xA0-0x17F,0x1A0-0x1B0,0x218-0x21B,0x400-0x45F,0x490-0x491,0x1E00-0x1EF9,0x2010-0x2026,0x20AC,0x20B9,0x20BD,0x2122 -r 0x3C0,0x2212,0x221A --size 16 --bpp 4 --no-kerning --no-compress --format lvgl --lv-include lvgl.h --lv-font-name owly_latin_16 -o out/owly_latin_16.c
+ * Opts: --font Montserrat-Medium.ttf -r 0xA0-0x17F,0x1A0-0x1B0,0x218-0x21B,0x400-0x45F,0x490-0x491,0x1E00-0x1EF9,0x2010-0x2026,0x20AC,0x20B9,0x20BD,0x2122 -r 0x3C0,0x2212,0x221A --size 16 --bpp 4 --no-kerning --no-compress --format lvgl --lv-include lvgl.h --lv-font-name owly_latin_16 -o owly_latin_16.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

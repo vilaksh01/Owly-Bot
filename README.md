@@ -157,7 +157,7 @@ Pick your colours, a wallpaper and a screensaver. Dress the owl. Choose from ten
 <p align="center">
   <img src="docs/images/renders/yours.jpg" width="100%" alt="Apps, settings and Play mode">
 </p>
-<p align="center"><sub>Your apps &nbsp;·&nbsp; Your settings &nbsp;·&nbsp; Game pad, keyboard or mouse</sub></p>
+<p align="center"><sub>Your apps &nbsp;·&nbsp; Your settings &nbsp;·&nbsp; Game pad or mouse</sub></p>
 
 Here is a complete app. It draws a green ball that rolls about as you tilt Owly. On the web page, choose **Code**, then
 **+ App**, paste it in and press **Run**.
@@ -219,7 +219,7 @@ and how to fix what doesn't. On Windows, use the paths the installer printed.
 | Notifications and calls | ✓ | soon | | | |
 | Coding agents and shortcuts | | | ✓ | ✓ | ✓ |
 | Web page | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Game pad, keyboard, mouse | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Game pad, mouse | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 We have tried Owly with an iPhone and a Mac. If you use something else, please
 [tell us how it went](docs/TESTING.md).

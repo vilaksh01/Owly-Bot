@@ -19,6 +19,7 @@
 #include "core/store.h"
 #include "hal/power.h"
 #include "ui/ui.h"
+#include "services/play.h"
 
 static const uint32_t SESSION_TTL_MS = 30UL * 60 * 1000;
 static const uint32_t DESKTOP_TTL_MS = 35UL * 1000;  // desktop heartbeats every ~10 s
@@ -151,6 +152,13 @@ void protocolLine(uint16_t conn, const String& line) {
     toast(st.notes[0].app + ": " + st.notes[0].title, st.notes[0].body, st.notes[0].color);
     st.toast.uid = st.notes[0].uid;
     alert(Alert::Normal, SIGNAL);
+  } else if (cmd == "game") {  // which game is in front, and optionally what to hold for it
+    char name[32];
+    strlcpy(name, d["name"] | "", sizeof(name));
+    if (name[0]) playSetGame(name);
+    int held = d["object"] | -1;
+    if (held >= 0 && held < (int)PlayObject::Mouse) playSetObject((PlayObject)held);
+    st.dirty = true;
   } else if (cmd == "actions") {
     Actions* sheet = st.deckOf(conn);
     for (auto& a : st.decks)

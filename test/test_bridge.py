@@ -470,3 +470,25 @@ async def typed_town():
         assert told[0]["problem"] == "No internet", told
 asyncio.run(typed_town())
 print("typed town checks passed")
+
+
+async def play_mode_watch():
+    d = owly.Daemon()
+    seen = []
+
+    async def watch():
+        seen.append("watching")
+        await asyncio.sleep(60)
+
+    d.watch_games = watch
+    d.received(b'{"cmd":"play","on":true}\n{"cmd":"play","on":true}\n')  # said twice, watched once
+    await asyncio.sleep(0.01)
+    task = d.game_watch
+    assert seen == ["watching"] and task, seen
+    d.received(b'{"cmd":"play","on":false}\n')
+    await asyncio.sleep(0.01)
+    assert task.cancelled() and d.game_watch is None
+
+
+asyncio.run(play_mode_watch())
+print("play mode checks passed")

@@ -16,7 +16,7 @@ is what I saw" is as good as a success.
 | **iPhone** | Cards: scan a business card with the Camera app; Play mode with AssistiveTouch | Does Contacts offer to add it? Does the pointer move? |
 | **Any phone** | Scan a card, a Map code and the Credits code | Does each open the right thing? |
 | **Mac** | `owly.py place --here` (allow the helper once) and `owly.py doctor` | Does the weather match where you are? |
-| **A game** | Play mode as a game pad or keys | Which game, which controls felt right? |
+| **A game** | A game in Play mode | Which game, which controls felt right? |
 | **Another board** | [PORTING.md](PORTING.md) | What did you have to change? |
 
 ## How to tell us

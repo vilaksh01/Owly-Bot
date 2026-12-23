@@ -2375,6 +2375,7 @@ def fitted(message):
 class Daemon:
     def __init__(self):
         self.send_raw = None     # async function(bytes) while the device is connected
+        self.game_watch = None   # the task that names the game in front, while Owly is a controller
         self.rx = b""
         self.pending = {}        # ask id -> (future, ask message)
         self.memory = {}         # last state per session/account, replayed after reconnect
@@ -2454,6 +2455,9 @@ class Daemon:
                 continue
             if message.get("cmd") == "find":  # a town typed on Owly: look it up here and send the place and its weather
                 asyncio.create_task(self.find_for_device(str(message.get("name", ""))[:40]))
+                continue
+            if message.get("cmd") == "play":
+                self.play_mode(bool(message.get("on")))
                 continue
             if message.get("cmd") == "dirty":
                 self.dirty = True
@@ -2906,8 +2910,16 @@ class Daemon:
         finally:
             writer.close()
 
+    def play_mode(self, on):
+        """Owly says when it starts and stops being a controller."""
+        if on and not self.game_watch:
+            self.game_watch = asyncio.create_task(self.watch_games())
+        elif not on and self.game_watch:
+            self.game_watch.cancel()
+            self.game_watch = None
+
     async def watch_games(self):
-        """While connected to "Owly Play", say which game is in front. Only names that look
+        """While Owly is a controller, say which game is in front. Only names that look
         like games are sent."""
         last = ""
         while True:
@@ -2954,19 +2966,14 @@ class Daemon:
                     print("connected to", name or device.name)
                     if not code:
                         keep_code(owly_code(name))  # it paired, so it is yours
-                    if (name or device.name or "").startswith("Owly Play"):
-                        watcher = asyncio.create_task(self.watch_games())
-                        await gone.wait()
-                        watcher.cancel()
-                    else:
-                        await self.connected()
-                        media = asyncio.create_task(self.watch_media())
-                        accounts = asyncio.create_task(self.watch_accounts())
-                        notes = asyncio.create_task(self.watch_notes())
-                        await gone.wait()
-                        notes.cancel()
-                        media.cancel()
-                        accounts.cancel()
+                    await self.connected()
+                    media = asyncio.create_task(self.watch_media())
+                    accounts = asyncio.create_task(self.watch_accounts())
+                    notes = asyncio.create_task(self.watch_notes())
+                    await gone.wait()
+                    notes.cancel()
+                    media.cancel()
+                    accounts.cancel()
                     print("disconnected")
             except Exception as error:
                 print("bluetooth:", error)
@@ -2974,6 +2981,7 @@ class Daemon:
                       "system's Bluetooth settings first (see README).")
                 await asyncio.sleep(5)
             finally:
+                self.play_mode(False)
                 self.send_raw = None
 
     async def usb(self, port):

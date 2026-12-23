@@ -497,7 +497,7 @@ static void lightsPoll() {
   if (!boosted) M5.Power.setExtOutput(boosted = true);
   darkLeds();
   frame(anim == Anim::None ? 0 : (float)(now - animStart) / animLength, now);
-  strip.setBrightness(cfg.lights == 1 ? 150 : 255);
+  strip.setBrightness(cfg.lights == 1 ? 70 : 140);  // at full strength they glare across a desk
   showLeds();
   lit = true;
 }

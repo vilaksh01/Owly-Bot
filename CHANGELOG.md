@@ -4,11 +4,18 @@
 
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
-### Since release
+### Latest
 - A 3D view of the device in the emulator, and a stand-in microphone for trying the dancing
 - 3D renders in the README, a landing page and `llms.txt`
-- Guides rewritten in plain English, and page titles in Owly's own handwriting
 - `owly.py mcp`: AI apps can put messages, questions and their own little apps on Owly
+- Guides rewritten in plain English, and page titles in Owly's own handwriting
+- Play mode no longer restarts Owly or uses a second Bluetooth name. Forget Owly and pair it again once on each device
+- Choose which computer or phone you control. The mouse is now a touchpad with a scroll strip, Left and Right
+- The cue has a Pull button with power and spin
+- The touchpad follows from the first pixel, goes further on a quick swipe and shows where your finger is
+- Pick only what you are doing. Owly chooses mouse, game pad or swipes itself, and Keys mode is gone
+- New `play` and `game` messages between Owly and the bridge
+- Softer side lights on both Low and High
 
 ### Coding agents
 - See every Claude Code session: working, waiting, finished, stopped
@@ -24,7 +31,7 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 - Notifications and calls from an iPhone (Android is planned)
 - Music, volume, seek, shuffle and repeat
 - Shortcut keys that follow the app in front
-- Game pad, keyboard or mouse in Play mode
+- Game pad or mouse in Play mode
 
 ### Every day
 - Weather, clock, timers, focus, to-do, notes, voice notes

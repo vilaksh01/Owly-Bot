@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 40 px
  * Bpp: 4
- * Opts: --font Montserrat-Light.ttf --symbols 0123456789.+-−einfaEro()  --size 40 --bpp 4 --no-compress --format lvgl --lv-include lvgl.h --lv-font-name owly_digits_40 -o out/owly_digits_40.c
+ * Opts: --font Montserrat-Light.ttf --symbols 0123456789.+-−einfaEro()  --size 40 --bpp 4 --no-compress --format lvgl --lv-include lvgl.h --lv-font-name owly_digits_40 -o owly_digits_40.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

@@ -12,6 +12,7 @@ void uiShowPowerMenu();
 void uiShowCall();             // bring the call screen back
 void uiShowKeyboard();
 bool uiScreenOn();
+bool uiCovered();  // a call, a question or anything else that wants the screen is over the page
 void uiShowPage(int page);     // used by the USB test commands
 void uiButton(int which, bool held);  // 0 left, 1 middle, 2 right
 void uiTouch(int x, int y, int ms = 120);           // a simulated finger tap, for USB testing

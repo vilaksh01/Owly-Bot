@@ -50,6 +50,7 @@ theme and a count of waves (4 bits each), a number for the unit, what the owl we
 | Message | Meaning |
 | --- | --- |
 | `{"cmd":"hello","host":"work-pc","os":"windows"}` | Introduce yourself; send first |
+| `{"cmd":"game","name":"Asphalt","object":0}` | The game in front, while Owly is a controller. `object` (0 wheel, 1 board, 2 bat, 3 cue, 4 runner, 5 plane) is optional |
 | `{"time":[1785398400,19800]}` | UTC seconds and time zone offset (an iPhone's time wins) |
 | `{"cmd":"note","app":"CI","title":"Build","body":"passed"}` | Message in the inbox |
 | `{"cmd":"agent","agent":"claude","acct":"work","host":"pc","sid":"1","state":"waiting","msg":"api"}` | Agent status: `running`, `waiting`, `done`, `idle`, `gone`. Optional: `doing` (what it is doing now), `model`, `ctx` (percent of context used), `task`, `reply`, `todo` (`{"done","of","now"}`), `heard` (your stop or message was picked up), `ran` (seconds this piece of work has taken: sent when a session is told again after a reconnect) |
@@ -84,6 +85,7 @@ Icons: `ok stop mode play paste new copy undo save image list edit lock eye home
 | `{"cmd":"text","text":"..."}` | Put this on the clipboard |
 | `{"cmd":"seek","to":61.5}` | Move the player to this second |
 | `{"cmd":"mode","what":"repeat"}` | Step `repeat` (off, all, one) or `shuffle` to its next setting. The next `np` says what it is now |
+| `{"cmd":"play","on":true}` | Owly is a controller (or, with `false`, no longer): say which game is in front |
 | `{"cmd":"dirty"}` | A task or note changed on the device: sync when convenient |
 | `{"cmd":"sync","id":7,"card":9,"tasks":[["Buy milk",0,0]],"notes":[["Idea.md",3826002220]]}` | `id` changes if the to-do list was wiped, `card` with the card (0: none). A note's number is the FNV-1a hash of its bytes, `null` if it is too long to carry |
 | `{"cmd":"md","name":"Idea.md","text":"..."}` / `{"cmd":"md_ok","name":"Idea.md","ok":true}` | Answers to `md_get`, and to a write or delete |
