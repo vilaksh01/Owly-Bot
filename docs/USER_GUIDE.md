@@ -274,14 +274,40 @@ but it is still inside the code.
 
 ## Play
 
-Owly can be a game controller. **Play** restarts it as a second Bluetooth device called **Owly Play**: a game pad, a
-keyboard, a swiper or a **mouse**. Your usual connections are not touched. Name your game, or pick what to be, then hold
-Owly like a steering wheel. Tilt to steer, flick to jump or turn, and use the two keys at the bottom as buttons.
+Owly can be a mouse or a game controller for your computer, tablet or phone. Open **Play** and tap **Start**. There is
+nothing to restart, and your agents, messages and music stay connected.
 
-As a mouse, lean to move the pointer (lean more to go faster). The left key clicks and the right key right-clicks. Touch
-the screen and leaning scrolls instead. Hold a key while you lean to drag. It should work with Windows, Mac, Linux and
-Android, and with an iPhone through AssistiveTouch (Settings > Accessibility > Touch > AssistiveTouch > Pointer
-Devices). We haven't tried them all ([Testing](TESTING.md)). Hold the middle button to leave Play.
+Updating from an older Owly? Forget Owly in your Bluetooth settings and pair it again, once on each device. Until you
+do, the computer or phone only knows Owly as a remote and ignores the mouse and the game pad.
+
+**Choosing.** The name at the top left is who you are controlling. Tap it for the next one. The key beside it is what
+you are doing: Mouse, or the thing to hold in a game. That is all you pick. Owly works out how to send it: as a mouse,
+as a game pad, or as swipes for games you drag on (and for games on an iPhone, which ignores game pads like this one).
+
+**The mouse.** The big area is a touchpad: slide to move, tap to click. Slide up or down the strip beside it to scroll.
+**Left** and **Right** are under it. Hold **Left** and slide with another finger to drag.
+
+**Games.** Pick the thing to hold: a steering wheel, a skateboard, a bat, a snooker cue, a runner or a plane. Or name
+your game with the pencil and Owly picks. Tilt to steer and flick to jump or turn. The two round keys at the bottom are buttons, and the
+middle one sets "straight ahead" to how you are holding Owly now.
+
+**The cue.** Hold **Pull** on the screen. The cue draws back and gets stronger the longer you hold. Twist Owly for spin,
+then let go to shoot. First lean Owly to put the pointer on the white ball. Owly then drags back and lets go, the way
+you would with a finger.
+
+**Calls and questions.** They still come through, and the controller pauses while you answer.
+
+**Leaving.** Tap the cross, or hold the middle button.
+
+**If it does not work**
+
+- Nothing moves at all? Forget Owly on that computer or phone and pair it again.
+- On an iPhone or iPad, turn on AssistiveTouch to use the mouse (Settings > Accessibility > Touch > AssistiveTouch).
+- Some Windows games only accept Xbox controllers, or only a mouse or keyboard. Those will not follow the wheel.
+- A game on a phone ignores the wheel or the bat? It only understands touch. Pick **Runner**, which swipes.
+- There is no Start button or direction pad, so use the keyboard or screen for the game's menus.
+
+Play is new. We have not tried every computer, phone and game yet ([Testing](TESTING.md)). Tell us what you find.
 
 ## The bridge (Mac, Windows, Linux)
 

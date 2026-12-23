@@ -20,3 +20,14 @@ int pointerSteps(float lean, float seconds, float topPerSecond, float& carry) {
   if (whole < -127) whole = -127;
   return whole;
 }
+
+int padSteps(int delta, float& carry) {
+  float size = delta < 0 ? -delta : delta;
+  float gain = 1.5f + (size * 0.3f < 4.5f ? size * 0.3f : 4.5f);
+  float want = delta * gain + carry;
+  int steps = (int)want;
+  carry = want - steps;
+  return steps;
+}
+
+bool padTap(int dx, int dy, unsigned long ms) { return dx >= -8 && dx <= 8 && dy >= -8 && dy <= 8 && ms < 350; }

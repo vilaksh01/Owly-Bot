@@ -96,6 +96,7 @@ static void request(Page target, int direction) {
 
 void openPage(Page target) {
   if (target == page) return;
+  if (playModeActive()) return;  // a notice must not take the controller away, nor add to where Back goes
   if (target == HOME) {
     depth = 0;
     request(HOME, -1);
@@ -288,7 +289,8 @@ static void slide(int direction) {
 }
 
 static void onGesture(lv_event_t*) {
-  if (page == APPRUN || appsLifting()) return;  // swipes on an app's screen belong to the app; so does a dragged icon
+  // swipes on an app's screen or the controller belong to them; so does a dragged icon
+  if (page == APPRUN || playModeActive() || appsLifting()) return;
   lv_dir_t d = lv_indev_get_gesture_dir(lv_indev_active());
   int startY = M5.Touch.getDetail().base_y;
   // Pulled down from the top (anywhere on Home): the right half is controls, the left notifications.
@@ -1067,6 +1069,14 @@ static void onToastDrag(lv_event_t* e) {
   }
 }
 
+bool uiCovered() {
+  for (uint32_t i = 0; i < lv_obj_get_child_count(lv_layer_top()); i++) {
+    lv_obj_t* layer = lv_obj_get_child(lv_layer_top(), i);
+    if (layer != toastBox && !lv_obj_is_hidden(layer)) return true;  // a notice only drops over the top
+  }
+  return false;
+}
+
 static void pollToast() {
   static bool leaving = false;
   // Nothing drops over a screen that wants an answer or your typing. The message is still in Inbox.
@@ -1791,7 +1801,8 @@ void uiPoll() {
     lastMinute = now;
     st.dirty = true;
   }
-  if (!busy && !splash && APPS_BY_PAGE[page]->tick) APPS_BY_PAGE[page]->tick(now);
+  // The controller screen is pressed and held, so it must hear its app while fingers are down.
+  if ((!busy || (playModeActive() && !animating())) && !splash && APPS_BY_PAGE[page]->tick) APPS_BY_PAGE[page]->tick(now);
   if (now - lastSecond > 500) {
     lastSecond = now;
     refreshHeader();

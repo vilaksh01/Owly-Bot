@@ -207,25 +207,31 @@ int netScanCount() { return 0; }
 String netScanName(int) { return String(); }
 bool netScanLocked(int) { return false; }
 
-// ---- Play mode needs a real host to steer
+// ---- Play mode: the screens work, with nothing on the other end to steer
 static PlayState state;
-bool playModeActive() { return false; }
+static bool playing = false;
+static PlayObject object = PlayObject::Wheel;
+bool playModeActive() { return playing; }
 void playModeBoot() {}
-void playModeSwitch(bool) {}
-void playBegin() {}
+void playModeSwitch(bool on) { playing = on; }
 void playPoll() {}
+void playNextDevice() {}
 bool playConnected() { return false; }
 const PlayState& playState() { return state; }
-PlayObject playObject() { return PlayObject::Wheel; }
-PlayOutput playOutput() { return PlayOutput::Pad; }
+PlayObject playObject() { return object; }
+PlayOutput playOutput() { return playOutputFor(object, false); }
 String playGame() { return String(); }
 void playSetGame(const String&) {}
-void playSetObject(PlayObject) {}
-void playSetOutput(PlayOutput) {}
+void playSetObject(PlayObject o) { object = o; }
 void playRecentre() {}
 void playTouch(bool) {}
-const char* playObjectName(PlayObject) { return "Wheel"; }
-const char* playOutputName(PlayOutput) { return "Game pad"; }
+void playMouse(bool left, bool right, int, int, int) { state.b = left, state.a = right; }
+void playClick() {}
+void playPull(bool down) { state.power = down ? 0.5f : 0; }
+const char* playObjectName(PlayObject o) {
+  static const char* const NAMES[] = {"Wheel", "Board", "Paddle", "Cue", "Runner", "Plane", "Mouse"};
+  return NAMES[(int)o];
+}
 
 // ---- LVGL's memory: the computer's own
 extern "C" {

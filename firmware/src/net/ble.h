@@ -26,6 +26,10 @@ void bleText(const String& text);                // to the selected computer's c
 void bleHello(uint16_t conn, const String& name, const String& os);  // a bridge introduced itself
 void bleActivity(uint16_t conn, uint32_t idleSeconds);  // keys and media follow the computer in use
 void bleMedia(uint16_t usage);                   // media key to the selected device
+// Play: a mouse and a game pad on the same connection, so nothing restarts. They go to the selected device.
+void blePlay(bool on);  // on: answer quickly, and stay with the chosen device
+void bleMouse(uint8_t buttons, int8_t x, int8_t y, int8_t wheel);
+void blePad(const uint8_t* report, size_t size);  // core/controller's pad report
 void bleAction(const char* name);                // command for the selected computer's bridge
 void bleMode(bool shuffle);                      // step shuffle (or repeat) to its next setting
 void bleSeek(float seconds);                     // a computer: go to this second. An iPhone: skip 15 s (forward if positive)

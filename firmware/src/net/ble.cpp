@@ -217,13 +217,22 @@ static uint16_t phoneConn = NO_CONN;
 static uint32_t phoneSince = 0;  // when this link to the iPhone was made
 
 static NimBLEHIDDevice* hid;
-static NimBLECharacteristic* mediaKeys;
+static NimBLECharacteristic *mediaKeys, *mouseReport, *padInput;
+static bool playing = false;
 
-// A "consumer control" remote: play, skip, volume. Not a keyboard, so phones keep
-// their on-screen keyboard.
+// A remote (play, skip, volume), a mouse and a game pad. No keyboard, so phones keep their on-screen
+// keyboard and computers do not ask to set one up.
 static uint8_t REPORT_MAP[] = {0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x01, 0x15, 0x00, 0x26,
                                0xFF, 0x03, 0x19, 0x00, 0x2A, 0xFF, 0x03, 0x75, 0x10, 0x95, 0x01,
-                               0x81, 0x00, 0xC0};
+                               0x81, 0x00, 0xC0,
+    // 2: mouse, three buttons, movement and a wheel
+    0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x85, 0x02, 0x09, 0x01, 0xA1, 0x00, 0x05, 0x09, 0x19, 0x01, 0x29, 0x03,
+    0x15, 0x00, 0x25, 0x01, 0x95, 0x03, 0x75, 0x01, 0x81, 0x02, 0x95, 0x01, 0x75, 0x05, 0x81, 0x01, 0x05, 0x01,
+    0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06, 0xC0, 0xC0,
+    // 3: game pad, 16 buttons and two sticks
+    0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0x85, 0x03, 0x05, 0x09, 0x19, 0x01, 0x29, 0x10, 0x15, 0x00, 0x25, 0x01,
+    0x75, 0x01, 0x95, 0x10, 0x81, 0x02, 0x05, 0x01, 0x15, 0x81, 0x25, 0x7F, 0x09, 0x30, 0x09, 0x31, 0x09, 0x32,
+    0x09, 0x35, 0x75, 0x08, 0x95, 0x04, 0x81, 0x02, 0xC0};
 
 static bool isBlocked(const NimBLEAddress& a) {
   for (auto& b : blocked)
@@ -316,7 +325,7 @@ class ServerCb : public NimBLEServerCallbacks {
     uint32_t bit = 1u << (info.getConnHandle() & 31);
     if (info.getConnLatency() > 4 && !(askedToWake & bit)) {
       askedToWake |= bit;
-      server->updateConnParams(info.getConnHandle(), 12, 24, 0, 500);  // 15-30 ms, drop after 5 s
+      server->updateConnParams(info.getConnHandle(), playing ? 9 : 12, playing ? 12 : 24, 0, 500);  // ms x 1.25; 5 s
     }
   }
   uint32_t onPassKeyDisplay() override {
@@ -709,6 +718,8 @@ static void startServices() {
   hid->setReportMap(REPORT_MAP, sizeof(REPORT_MAP));
   mediaKeys = hid->getInputReport(1);
   mediaKeys->setCallbacks(new MediaCb());
+  mouseReport = hid->getInputReport(2);
+  padInput = hid->getInputReport(3);
 }
 
 static NimBLEAdvertisementData usualAdvert, swiftAdvert;
@@ -992,6 +1003,7 @@ void bleActivity(uint16_t conn, uint32_t idleSeconds) {
   l->activeMs = (millis() - min<uint32_t>(idleSeconds, 86400) * 1000) | 1;
   if (idleSeconds >= 5 || st.target == conn) return;
   // Move to this computer once the chosen one has been left alone. A phone you chose stays chosen.
+  if (playing) return;
   if (Link* chosen = linkFor(st.target, false)) {
     if (!chosen->bridge) return;
     if (chosen->activeMs && millis() - chosen->activeMs < 20000) return;
@@ -1006,6 +1018,22 @@ void bleMedia(uint16_t usage) {
   mediaKeys->notify((const uint8_t*)&usage, 2, st.target);
   delay(8);
   mediaKeys->notify((const uint8_t*)&up, 2, st.target);
+}
+
+void blePlay(bool on) {
+  playing = on;
+  if (st.target == NO_CONN) return;
+  // 11.25 to 15 ms while playing, then back to the everyday 15 to 30
+  server->updateConnParams(st.target, on ? 9 : 12, on ? 12 : 24, 0, 500);
+}
+
+void bleMouse(uint8_t buttons, int8_t x, int8_t y, int8_t wheel) {
+  uint8_t report[4] = {buttons, (uint8_t)x, (uint8_t)y, (uint8_t)wheel};
+  if (st.target != NO_CONN) mouseReport->notify(report, sizeof(report), st.target);
+}
+
+void blePad(const uint8_t* report, size_t size) {
+  if (st.target != NO_CONN) padInput->notify(report, size, st.target);
 }
 
 void bleAction(const char* name) {

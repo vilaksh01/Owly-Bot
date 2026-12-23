@@ -73,6 +73,14 @@ def convert(converter, font, chars, size, bpp, name):
                            "--no-kerning", "--no-compress", "--format", "lvgl", "--lv-include", "lvgl.h",
                            "--lv-font-name", name, "-o", os.path.join(OUT, name + ".c")]
     subprocess.run(command, check=True)
+    # The converter writes its command line into the file: keep this computer's folders out of it.
+    path = os.path.join(OUT, name + ".c")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    for full in (font, path):
+        text = text.replace(" " + full, " " + os.path.basename(full))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def main():

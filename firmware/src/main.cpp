@@ -514,7 +514,7 @@ void setup() {
   fontsChoose(cfg.lang);
   uiBootSplash();  // something to look at while the rest starts, and the card is slow
   fxBegin();
-  playModeBoot();  // picks the set of pairings, before any Bluetooth
+  playModeBoot();  // tidies up pairings after older versions, before any Bluetooth
   clockFromRtc();
   alarmsBegin();
   storeBegin();
@@ -525,9 +525,8 @@ void setup() {
   powerBegin();
   uiBegin();
   emojiBegin();
-  if (playModeActive()) playBegin();
-  else bleBegin();
-  if (!playModeActive() && !cfg.welcomed && !bleBondCount()) welcomeShow();  // a new Owly
+  bleBegin();
+  if (!cfg.welcomed && !bleBondCount()) welcomeShow();  // a new Owly
   scriptBegin();
   fxBoot();
   enableLoopWDT();  // a stuck loop restarts the device rather than leaving it frozen
@@ -536,10 +535,10 @@ void setup() {
 
 void loop() {
   M5.update();
-  if (playModeActive()) playPoll();
-  else blePoll();
+  blePoll();
   serviceSerial();
   uiPoll();
+  if (playModeActive()) playPoll();  // after the screen has read your fingers, so they go out at once
   screenshotPoll();
   recorderPoll();
   fxPoll();
