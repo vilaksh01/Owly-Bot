@@ -58,6 +58,27 @@ A script that polls a page and shows the result is a remote monitor in a dozen l
 draw with `owly.text` and `owly.box`, and ring with `owly.tone` when something is wrong. Keep it as an app in
 `/owly/apps` and it appears with the others. The [seven sketches](learn/README.md) build up to it.
 
+## Let an AI app play with Owly
+
+Owly speaks [MCP](https://modelcontextprotocol.io), the plug that AI apps such as Claude use for gadgets and tools.
+Connect it and you can say "put a bouncing ball on my owl" or "ask me on Owly before you delete anything".
+
+In Claude Code:
+
+    claude mcp add owly -- ~/.owly/bridge/venv/bin/python ~/.owly/bridge/owly.py mcp
+
+Other apps ask for the same thing as a command (that Python) and its arguments (`owly.py`, then `mcp`). The bridge has
+to be running.
+
+| The AI can | What you see |
+|---|---|
+| `owl_notify` | A message on Owly |
+| `owl_ask` | A yes or no question. It waits up to a minute for your tap |
+| `owl_run_app` | A small app it has just written, running on Owly |
+
+An app can do anything Owly can, including reaching the web and, through the bridge, your computer's clipboard. So read
+what your AI app is about to send before you allow it. Its apps are named `mcp-something`, and never replace yours.
+
 ## Not built yet
 
 Plugins for the bridge (a folder of Python files with hooks such as `on_agent` and `every(seconds)`), a

@@ -19,6 +19,27 @@ for event in ("UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"):
 assert [m.get("doing") for m in sent_local] == ["Thinking", "Editing ui.cpp", None, None], sent_local
 assert owly.activity("Bash", {"command": "/usr/bin/pio run"}) == "Running pio"
 
+# MCP: an AI app finds three tools, and each reaches the bridge as an ordinary message
+heard = []
+was_up, was_send = owly.daemon_up, owly.to_daemon
+owly.daemon_up = lambda: True
+owly.to_daemon = lambda m, wait=0.0: heard.append(m) or {"decision": "once", "error": ""}
+def rpc(method, **params):
+    return owly.mcp_reply({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+assert rpc("initialize", protocolVersion="x")["result"]["protocolVersion"] == "x"
+assert [t["name"] for t in rpc("tools/list")["result"]["tools"]] == ["owl_notify", "owl_ask", "owl_run_app"]
+assert owly.mcp_reply({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+assert rpc("tools/call", name="owl_ask", arguments={"action": "deploy", "detail": "to test"})["result"]["content"][0]["text"] == "yes"
+rpc("tools/call", name="owl_run_app", arguments={"name": "../../ga me", "code": "owly.flip()"})
+rpc("tools/call", name="owl_notify", arguments={"title": "t" * 90, "body": "b"})
+assert [m["cmd"] for m in heard] == ["ask", "app", "note"], heard
+assert heard[1]["name"] == "mcp-game.lua" and len(heard[2]["title"]) == 40, heard
+assert rpc("tools/call", name="owl_run_app", arguments={"name": "x", "code": " "})["result"]["isError"]
+owly.daemon_up = lambda: False
+assert rpc("tools/call", name="owl_notify", arguments={})["result"]["isError"]
+assert rpc("nonsense")["error"]["code"] == -32601
+owly.daemon_up, owly.to_daemon = was_up, was_send
+
 async def daemon():
     wire = []
     d = owly.Daemon()
