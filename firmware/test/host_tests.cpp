@@ -3,8 +3,14 @@
 // Tests for the parts with no hardware in them. Run: sh test/run.sh
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <vector>
+
+#include "core/sent_rows.h"
+#include "core/small_blocks.h"
 #include "core/controller.h"
 #include "core/friend_card.h"
 #include "core/pet_rules.h"
@@ -22,7 +28,6 @@
 #include "core/music_log.h"
 #include "core/colour.h"
 #include "core/text_fit.h"
-#include <vector>
 #include "core/script_text.h"
 #include "hal/gauge.h"
 
@@ -923,7 +928,97 @@ static void controllerTests() {
   CHECK(buttons(s, PlayObject::Cue, Flick::Hit) == 1 && stick(s, PlayObject::Cue, Flick::Hit, 5) < -90);
 }
 
+// What the panel shows after a block is flushed through the row memory; returns the rows sent.
+static int flushRows(SentRows& sent, std::vector<uint16_t>& panel, const std::vector<uint16_t>& block, int x, int y, int w) {
+  int h = block.size() / w, rows = 0, first, count;
+  for (int from = 0; sent.next(block.data(), x, y, w, h, from, first, count); from = first + count) {
+    for (int row = first; row < first + count; row++)
+      std::copy(block.begin() + row * w, block.begin() + (row + 1) * w, panel.begin() + (y + row) * 320 + x);
+    rows += count;
+  }
+  return rows;
+}
+static void rowsSentOnce() {
+  SentRows sent;
+  std::vector<uint16_t> panel(320 * 240), block(320 * 24, 0x1234);
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 24);
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 0);
+  block[5 * 320 + 319] ^= 1;  // the last pixel of one row
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 1);
+  block[2 * 320] ^= 0x8000, block[2 * 320 + 2] ^= 0x8000;  // two that could cancel out
+  block[9 * 320] ^= 0x8000;
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 2);
+  std::vector<uint16_t> small(7 * 3, 0x5555);  // part of those rows drawn over: the whole ones have to go again
+  CHECK(flushRows(sent, panel, small, 11, 30, 7) == 3);
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 3);
+  sent.forget();
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 24);
+
+  // Any mix of blocks leaves the panel exactly as sending everything would.
+  std::vector<uint16_t> whole = panel;
+  srand(7);
+  for (int i = 0; i < 20000; i++) {
+    int w = 1 + rand() % 320, h = 1 + rand() % 24, x = rand() % (321 - w), y = rand() % (241 - h);
+    if (rand() % 2) x = 0, w = 320, y = y / 24 * 24, h = 24;
+    std::vector<uint16_t> b(w * h, rand() % 3);
+    if (rand() % 3 == 0) b[rand() % b.size()] = rand();
+    flushRows(sent, panel, b, x, y, w);
+    for (int row = 0; row < h; row++) std::copy(b.begin() + row * w, b.begin() + (row + 1) * w, whole.begin() + (y + row) * 320 + x);
+    if (panel != whole) {
+      CHECK(!"the panel differs");
+      break;
+    }
+  }
+}
+
+static void smallBlocks() {
+  std::vector<uint64_t> room(SmallBlocks::SLAB * 6 * SmallBlocks::LARGEST / SmallBlocks::STEP / 8);
+  SmallBlocks pool;
+  CHECK(!pool.take(8));  // nothing to hand out yet
+  pool.begin(room.data(), room.size() * 8);
+  void* a = pool.take(20);
+  CHECK(a && pool.owns(a) && pool.room(a) == 32 && (uintptr_t)a % 8 == 0);
+  CHECK(!pool.take(0) && !pool.take(SmallBlocks::LARGEST + 1) && !pool.owns(&pool));
+  pool.give(a);
+  CHECK(pool.take(32) == a);  // the last one given back is the next one taken
+  pool.give(a);
+
+  // Blocks never overlap, and a full pool says so and recovers.
+  struct Held {
+    uint8_t* p;
+    size_t n;
+    uint8_t mark;
+  };
+  std::vector<Held> held;
+  int refused = 0;
+  srand(3);
+  for (int i = 0; i < 200000; i++) {
+    if (rand() % 100 < (i / 20000 % 2 ? 40 : 60)) {
+      size_t n = 1 + rand() % SmallBlocks::LARGEST;
+      uint8_t* p = (uint8_t*)pool.take(n);
+      if (!p) {
+        refused++;
+        continue;
+      }
+      memset(p, i & 255, n);
+      held.push_back({p, n, (uint8_t)(i & 255)});
+    } else if (!held.empty()) {
+      size_t k = rand() % held.size();
+      Held h = held[k];
+      if (!std::all_of(h.p, h.p + h.n, [&](uint8_t v) { return v == h.mark; })) {
+        CHECK(!"a block was written over");
+        return;
+      }
+      pool.give(h.p);
+      held[k] = held.back(), held.pop_back();
+    }
+  }
+  CHECK(refused > 0);
+}
+
 int main() {
+  smallBlocks();
+  rowsSentOnce();
   controllerTests();
   textFitTests();
   colourTests();

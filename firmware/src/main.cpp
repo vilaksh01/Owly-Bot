@@ -199,6 +199,8 @@ static void serviceSerial() {
         disableLoopWDT();  // it opens every screen in one go, which takes longer than the watchdog allows
         uiBench(Serial);
         enableLoopWDT();
+      } else if (line == "panelcheck") {
+        uiPanelCheck(Serial);
       } else if (line == "splash") {
         uiShowSplash();
       } else if (line == "rec") {
