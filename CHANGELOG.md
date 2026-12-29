@@ -17,7 +17,7 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 - Screens update faster: only the rows that changed are sent to the panel
 - `panelcheck` over USB compares the panel with what should be on it
 - A 3D view of the device in the emulator, and a stand-in microphone for trying the dancing
-- 3D renders in the README, a landing page and `llms.txt`
+- A website and `llms.txt`
 - `owly.py mcp`: AI apps can put messages, questions and their own little apps on Owly
 - Guides rewritten in plain English, and page titles in Owly's own handwriting
 - Play mode no longer restarts Owly or uses a second Bluetooth name. Forget Owly and pair it again once on each device

@@ -1,6 +1,6 @@
 <h1 align="center"><img src="../docs/images/brand/pages/docs-features.svg" alt="Everything Owly does" width="100%"></h1>
 
-Status, as honestly as we can say it:
+Status:
 
 - **Works**: built, and the author has used it on a Core2 with an iPhone and a Mac.
 - **Try it**: built and checked on a computer or the device alone, but not yet tried on the phone or

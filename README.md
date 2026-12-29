@@ -114,7 +114,7 @@ It gets hungry, so give it a snack now and then. As you use it, it earns hats, s
 has an Owly too, the two can spot each other and say hello.
 
 <p align="center">
-  <img src="docs/images/owl-faces.png" width="760" alt="Every face the owl makes, from a real device">
+  <img src="docs/images/owl-faces.png" width="760" alt="Every face the owl makes">
 </p>
 
 <p align="center">

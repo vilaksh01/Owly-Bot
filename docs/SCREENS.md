@@ -1,6 +1,6 @@
 <h1 align="center"><img src="../docs/images/brand/pages/docs-screens.svg" alt="Every screen" width="100%"></h1>
 
-Each picture is a capture from a real Owly, with made-up content, and each screen here passed the layout audit:
+Every screen passed the layout audit:
 nothing cut off and nothing overlapping. `firmware/tools/gallery.py` retakes them all.
 
 ## Every day
