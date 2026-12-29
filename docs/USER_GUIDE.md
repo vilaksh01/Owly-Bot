@@ -110,7 +110,8 @@ Below the screen are three small circles. They work like buttons.
 - The side button turns the screen off and on. After that, one touch won't wake it by accident: tap twice. Hold the
   button for one second to power off or restart. Hold it for four seconds to force it off.
 - Tap the **torch** in the control panel to light the sides, and hold it to choose the colour and strength. Tap it again to
-  switch it off. In battery saver the torch is dimmer and the lights that are only for show stay off.
+  switch it off. In battery saver the torch is dimmer and the lights that are only for show stay off. Set
+  **Lights with screen on** to **On** to keep them in the gentler saver.
 - Press and hold one of the three icons on Home to swap it for another.
 - On Apps, press and hold an app, then drag it onto Tools or More to tidy it away. To bring it back, open the folder and
   drag it down to **Take out**. With more than six apps, swipe for the next page.

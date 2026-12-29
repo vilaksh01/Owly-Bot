@@ -28,6 +28,9 @@ struct Feeling {
   uint32_t colour;  // 0: the theme's
 };
 Feeling feelingOf(Mood mood);
+// Whether the lights show when nothing urgent is on. glow is "Lights with screen on": 0 auto, 1 on, 2 off. saving is 0, 1 for
+// the gentle battery saver or 2 for the strong one. calm: nothing is happening, so only the slow breath would show.
+bool shows(bool calm, int glow, int saving, bool screenOn);
 // One of four frames sent in quick turn, whose average has four times as many steps. value: 0..255
 uint8_t step(float value, unsigned frame);
 

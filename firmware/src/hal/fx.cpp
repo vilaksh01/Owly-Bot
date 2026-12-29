@@ -296,7 +296,7 @@ static float swell(float t) { return t <= 0 || t >= 1 ? 0 : sinf(t * PI); }
 static uint32_t lampColour() { return paperTheme() ? 0xFFB060 : SIGNAL; }
 
 static void lights(Anim a, uint32_t rgb, uint32_t ms, int value = 0, bool urgent = false) {
-  if (!cfg.lights || (saving() && !urgent)) return;
+  if (!cfg.lights || (!urgent && !lamp::shows(false, cfg.glow, saving(), true))) return;
   uint32_t shown = paperTheme() && rgb == SIGNAL ? lampColour() : rgb;
   edge::Hues hues = edge::huesOf(shown);
   change([&](Scene& to) {
@@ -468,10 +468,7 @@ static bool drawLamps(lamp::Lamp out[lamp::COUNT]) {
   return event || s.on || s.torch || most > 0.001f;
 }
 
-// A saver turns off every light that is only for show. What you must not miss still shows: an alarm, a low battery, the
-// microphone. "On" in Settings holds against the gentle saver, not against the strong one.
-static bool glowing() { return cfg.glow != 2 && (cfg.glow == 1 ? saving() < 2 : !saving()) && uiScreenOn(); }
-
+// A saver turns off every light that is only for show (lamp::shows). What you must not miss still shows: an alarm, a low battery, the
 bool fxTorchOn() { return scene.torch; }
 void fxTorch(bool on) {
   uint32_t rgb = (uint32_t)cfg.torch[0] << 16 | (uint32_t)cfg.torch[1] << 8 | cfg.torch[2];
@@ -482,8 +479,8 @@ void fxTorch(bool on) {
 
 static bool ambientAllowed() {
   if (!cfg.lights) return false;
-  if (scene.mood == Ambient::None) return glowing();
-  return !saving() || scene.mood == Ambient::LowBattery || scene.mood == Ambient::Recording;
+  if (scene.mood == Ambient::LowBattery || scene.mood == Ambient::Recording) return true;
+  return lamp::shows(scene.mood == Ambient::None, cfg.glow, saving(), uiScreenOn());
 }
 
 static bool boosted = false;
@@ -721,7 +718,7 @@ void fxLight(uint32_t rgb, uint32_t ms) {
 }
 
 void fxTest(Stream& out) {
-  out.printf("leds: setting=%u glow=%s saver=%d 5V-output=%d draw=%u us\n", cfg.lights, cfg.glow == 2 ? "off" : "on", saving(),
+  out.printf("leds: setting=%u glow=%s saver=%d 5V-output=%d draw=%u us\n", cfg.lights, cfg.glow == 2 ? "off" : cfg.glow ? "on" : "auto", saving(),
              (int)M5.Power.getExtOutput(), (unsigned)lampsMicros());
   fxLight(0xFFFFFF, 3000);
 }

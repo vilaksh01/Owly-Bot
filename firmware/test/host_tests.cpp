@@ -726,6 +726,19 @@ static void bubbleCloud() {
   CHECK(c.count() == MOST);
 }
 
+// Something to show is never darker than nothing to show: with the saver on, music used to put the lights out and silence
+// brought them back.
+static void lightsInSaver() {
+  for (int glow = 0; glow < 3; glow++)
+    for (int saving = 0; saving < 3; saving++)
+      for (bool screen : {false, true})
+        CHECK(!lamp::shows(true, glow, saving, screen) || lamp::shows(false, glow, saving, screen));
+  CHECK(lamp::shows(false, 1, 1, true) && lamp::shows(false, 1, 1, false));       // On holds against the gentle saver
+  CHECK(!lamp::shows(false, 0, 1, true) && !lamp::shows(true, 0, 1, true));       // Auto does not
+  for (int glow = 0; glow < 3; glow++) CHECK(!lamp::shows(false, glow, 2, true));  // and nothing does against the strong one
+  CHECK(lamp::shows(false, 2, 0, true) && !lamp::shows(true, 2, 0, true));        // Off is only about the calm light
+}
+
 static void sideLights() {
   using namespace lamp;
   for (int y = 0; y < 5; y++) {  // the bars are the two sides of the ring, and mirror each other
@@ -1255,6 +1268,7 @@ int main() {
   updateSeals();
   appTones();
   sideLights();
+  lightsInSaver();
   bubbleCloud();
   musicTests();
   cardTests();

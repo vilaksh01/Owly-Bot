@@ -50,6 +50,11 @@ Feeling feelingOf(Mood mood) {
   }
 }
 
+bool shows(bool calm, int glow, int saving, bool screenOn) {
+  bool power = glow == 1 ? saving < 2 : !saving;
+  return power && (!calm || (glow != 2 && screenOn));
+}
+
 Lamp towards(Lamp from, Lamp to, float ms, float riseMs, float fallMs) {
   float before = from.r + from.g + from.b, after = to.r + to.g + to.b;
   float k = 1 - expf(-ms / (after > before ? riseMs : fallMs));
