@@ -8,6 +8,7 @@
 #include "services/alarms.h"
 #include "ui/app_art.h"
 #include "ui/app_icons.h"
+#include "ui/bubble_view.h"
 #include "apps/apps.h"
 #include "core/folders.h"
 #include "core/lists.h"
@@ -396,6 +397,7 @@ static void onGroup(lv_event_t* e) {
 }
 
 static bool turn(int direction) {
+  if (appsBubbles()) return false;
   int next = shelf + direction;
   if (next < 0 || next >= shelves()) return false;  // past the first page, a swipe goes back
   shelf = next;
@@ -592,9 +594,48 @@ static void pageDots(lv_obj_t* scr) {
   pressable(dots, onDots);
 }
 
+// ---- the apps as bubbles: all of them, without folders
+bool appsBubbles() { return cfg.appsLook == 1; }
+static bool justOpened = false;
+static int bubbleCard(int i) { return i - (CHOICES - 1); }               // its place in cardApps, or below 0
+static int bubbleLauncher(int i) { return i < ALL_APPS ? i : i + 1; }  // every one but Apps itself
+static uint32_t bubbleLook(int i) {
+  uint32_t look = 2166136261u;
+  auto add = [&](uint32_t v) { look = (look ^ v) * 16777619u; };
+  add(pal->bg), add(SIGNAL), add(paperTheme());
+  int card = bubbleCard(i);
+  if (card < 0) return add(bubbleLauncher(i)), add(badgeFor(LAUNCHERS[bubbleLauncher(i)].page)), look;
+  for (char c : cardApps[card]) add(c);
+  return look;
+}
+static void bubbleDraw(lv_obj_t* on, int i, int x, int size) {
+  int card = bubbleCard(i);
+  if (card >= 0) return appIconTile(on, x, x, card, cardApps[card], size);
+  const Launcher& a = LAUNCHERS[bubbleLauncher(i)];
+  appTile(on, x, x, size, a.icon);
+  badge(on, x + size - 22, x, badgeFor(a.page));
+}
+static String bubbleName(int i) {
+  int card = bubbleCard(i);
+  return card < 0 ? T(LAUNCHERS[bubbleLauncher(i)].name) : appTitle(cardApps[card]);
+}
+static void bubbleOpen(int i) {
+  int card = bubbleCard(i);
+  if (card < 0) openPage(LAUNCHERS[bubbleLauncher(i)].page);
+  else runnerOpen(cardApps[card]);
+}
+static void openMiddle() {
+  if (appsBubbles()) bubblesOpenMiddle();
+}
+
 static void buildApps(lv_obj_t* scr) {
   endLift();  // whatever was being dragged belonged to the screen that is gone
   targetCount = 0;
+  if (appsBubbles()) {
+    bubblesBuild(scr, {CHOICES - 1 + cardCount, bubbleLook, bubbleDraw, bubbleName, bubbleOpen}, justOpened);
+    justOpened = false;
+    return;
+  }
   readLayout();
   if (shelf >= shelves()) shelf = 0;
   Spot all[MOST];
@@ -619,6 +660,7 @@ static void buildApps(lv_obj_t* scr) {
 static void enterApps() {
   endLift();
   readLayout();
+  justOpened = true;
   shelf = 0;
   openGroup = -1;
   cardCount = scriptApps(cardApps, APP_ICON_SLOTS);
@@ -626,4 +668,4 @@ static void enterApps() {
   appIconsForget();
 }
 
-const App appsApp = {"Apps", buildApps, nullptr, nullptr, backApps, enterApps, true, turn, true};
+const App appsApp = {"Apps", buildApps, nullptr, openMiddle, backApps, enterApps, true, turn, true};

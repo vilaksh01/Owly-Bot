@@ -263,6 +263,8 @@ static void homeScreen(lv_obj_t* list) {
     pressable(c, onSpot, i);
   }
   toggleRow(list, "Clock instead of owl", &cfg.homeClock, save);
+  static const char* const looks[] = {"Grid", "Bubbles", ""};
+  segmentRow(list, "Apps", &cfg.appsLook, looks, save);
   section(list, "OWL");
   static const char* const at12[] = {"9 PM", "10 PM", "11 PM", "12 AM", "1 AM", ""};
   static const char* const at24[] = {"21:00", "22:00", "23:00", "00:00", "01:00", ""};

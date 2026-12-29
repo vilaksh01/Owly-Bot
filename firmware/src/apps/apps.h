@@ -33,6 +33,7 @@ void goBack();
 void rebuildPage(int scroll = -1);  // redraw on the next pass, at the same scroll position or at this one
 int pageScroll();  // how far the page's list is scrolled
 bool appsLifting();  // an icon is being dragged on the Apps screen: swipes are not for the page
+bool appsBubbles();  // the Apps screen is a cloud, which the finger moves (ui/bubble_view.h)
 int currentPage();
 void stayAwake();
 void toggleQuiet();

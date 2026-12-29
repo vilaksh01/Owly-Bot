@@ -45,6 +45,7 @@ struct Settings {
   bool musicLog = true;      // count what plays for the Top tracks card: kept on Owly only, can be cleared
   uint8_t torch[3] = {255, 228, 206};  // the torch: its red, green and blue
   uint8_t torchLevel = 60;              // 1 to 100
+  uint8_t appsLook = 0;                 // the Apps screen: 0 = a grid with folders, 1 = bubbles
 };
 
 extern Settings cfg;

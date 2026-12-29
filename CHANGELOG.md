@@ -11,6 +11,7 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 - Side lights that pulse smoothly in the theme's colours, follow the owl's mood and move with the ring on the screen
 - Torch: the side lights in any colour and strength. Hold its key in the control panel to open it
 - Battery savers turn off every light that is only for show, and dim the torch
+- Apps as a cloud of bubbles to drag, throw and zoom. **Settings > Home screen > Apps** switches between it and the grid
 - Install from the browser, on a page of its own
 - Screens update faster: only the rows that changed are sent to the panel
 - `panelcheck` over USB compares the panel with what should be on it

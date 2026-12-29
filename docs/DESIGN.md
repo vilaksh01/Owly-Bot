@@ -44,6 +44,10 @@ so they look like one set, and the object is at least 3:1 on its disc for every 
 neighbours do not have, in [`ui/app_art.cpp`](../firmware/src/ui/app_art.cpp). A Lua app that names no colour gets one from its icon
 or its name. On e-paper the icons are plain, and inside an app they stay in the theme's colours.
 
+As bubbles, the apps lie on a honeycomb. They are full size around the middle and shrink towards the edges, closing up as
+they do, so none overlap. The sums are in [`core/bubbles.cpp`](../firmware/src/core/bubbles.cpp). Each icon is drawn once
+and then copied at its size, about 30 frames a second on a Core2. Most of a frame is the wire to the panel.
+
 ## Drawing for a small screen
 
 The screen is drawn by a small processor, so what is cheap to draw is part of the design:

@@ -8,7 +8,7 @@ nothing cut off and nothing overlapping. `firmware/tools/gallery.py` retakes the
 <table>
 <tr><td align="center" width="33%"><img src="images/screens/home.png" width="260" alt="Home"><br><sub>Home</sub></td><td align="center" width="33%"><img src="images/screens/apps-1.png" width="260" alt="Apps"><br><sub>Apps</sub></td><td align="center" width="33%"><img src="images/screens/apps-2.png" width="260" alt="Folders"><br><sub>Folders</sub></td></tr>
 <tr><td align="center" width="33%"><img src="images/screens/control-panel.png" width="260" alt="Control panel"><br><sub>Control panel</sub></td><td align="center" width="33%"><img src="images/screens/inbox.png" width="260" alt="Inbox"><br><sub>Inbox</sub></td><td align="center" width="33%"><img src="images/screens/call.png" width="260" alt="Incoming call"><br><sub>Incoming call</sub></td></tr>
-<tr><td align="center" width="33%"><img src="images/screens/player.png" width="260" alt="Player"><br><sub>Player</sub></td><td align="center" width="33%"><img src="images/screens/weather.png" width="260" alt="Weather"><br><sub>Weather</sub></td></tr>
+<tr><td align="center" width="33%"><img src="images/screens/player.png" width="260" alt="Player"><br><sub>Player</sub></td><td align="center" width="33%"><img src="images/screens/weather.png" width="260" alt="Weather"><br><sub>Weather</sub></td><td align="center" width="33%"><img src="images/screens/apps-bubbles.png" width="260" alt="Apps as bubbles"><br><sub>Apps as bubbles</sub></td></tr>
 </table>
 
 ## Coding agents

@@ -61,6 +61,8 @@ def main():
     take("home", "page 0")
     take("apps-1", "page 1")
     take("apps-2", "drag 270 120 50 120")
+    take("apps-bubbles", "page 0", "bubbles", "page 1")
+    say(port, "grid", 0.5)
     for name, number in PAGES:
         take(name, f"page {number}")
     take("settings-1", "page 9")

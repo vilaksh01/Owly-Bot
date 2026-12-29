@@ -11,6 +11,7 @@
 //   approval   Deny              Later                  hold to approve
 #include "ui/ui.h"
 #include "services/screenshot.h"
+#include "ui/bubble_view.h"
 #include "ui/edge_glow.h"
 #include "ui/emoji.h"
 
@@ -74,6 +75,7 @@ static uint16_t* capture = nullptr;  // only while taking a screenshot
 static uint16_t* slideBuf = nullptr;  // the next screen, drawn off the display
 static bool drawingAside = false;
 static SentRows sentRows;
+static uint16_t *bandOne = nullptr, *bandTwo = nullptr;  // what the library draws into
 static uint32_t rowsDrawn = 0, rowsSent = 0;  // for the bench
 static lv_indev_t* touchInput = nullptr;
 
@@ -1518,6 +1520,7 @@ static void startGraphics() {
     Serial.println("no memory for the screen");
     ESP.restart();
   }
+  bandOne = (uint16_t*)one, bandTwo = (uint16_t*)two;
   lv_display_set_buffers(d, one, two, bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);  // a missing second is allowed
   lv_display_set_flush_wait_cb(d, waitFlush);
   slideBuf = (uint16_t*)ps_malloc(320 * 240 * 2);
@@ -1671,7 +1674,7 @@ static void pagerDraw(uint16_t* into) {
 
 static const PagerHooks PAGER = {pagerTouch, pagerTurn, pagerDraw};
 static bool pagerAllowed() {
-  return APPS_BY_PAGE[page]->paged && slideBuf && screenOn && !saving() && !paperTheme() &&
+  return APPS_BY_PAGE[page]->paged && !(page == APPS && appsBubbles()) && slideBuf && screenOn && !saving() && !paperTheme() &&
          !lv_obj_get_child_count(lv_layer_top());
 }
 
@@ -1820,7 +1823,7 @@ void uiPoll() {
 
   // Redrawing while a finger is down, or before the release has been handled, would delete the
   // thing being tapped: with an agent sending news every second, taps would go missing.
-  bool busy = touching || touchHeld || animating();
+  bool busy = touching || touchHeld || animating() || bubblesMoving();
   if (pendingPage >= 0 && !animating()) {
     show((Page)pendingPage, pendingDir);
     pendingPage = -1;
@@ -1859,6 +1862,9 @@ void uiPoll() {
   }
   pollPager();
   lv_timer_handler();
+  // The apps as bubbles go straight to the panel, unless something lies over them or changes what is sent.
+  bool plain = !paperTheme() && !edgeGlowing() && !capture && !lv_obj_get_child_count(lv_layer_top());
+  bubblesPoll(plain ? bandOne : nullptr, bandTwo);
   pollEdge();
   if (!pagerPrepared() && !touching && pagerAllowed() && millis() - lastActivity > 300) {
     lv_refr_now(nullptr);  // anything pending reaches the panel before drawing moves aside

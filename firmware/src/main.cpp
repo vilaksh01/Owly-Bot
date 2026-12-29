@@ -37,6 +37,7 @@
 #include "core/state.h"
 #include "core/store.h"
 #include "services/owl.h"
+#include "ui/bubble_view.h"
 #include "ui/emoji.h"
 #include "ui/saver.h"
 #include "ui/ui.h"
@@ -260,6 +261,9 @@ static void serviceSerial() {
         int theme, skin;
         if (sscanf(line.c_str() + 5, "%d %d", &theme, &skin) == 2)
           cfg.theme = constrain(theme, 0, 2), cfg.skin = constrain(skin, 0, themeCount() - 1), rebuildPage();
+      } else if (line == "bubbles" || line == "grid") {  // how the Apps screen looks, not saved
+        cfg.appsLook = line == "bubbles";
+        rebuildPage();
       } else if (line.startsWith("lang ")) {  // lang N: 0 English to 9 Korean, not saved
         cfg.lang = constrain((int)line.substring(5).toInt(), 0, LANGS - 1);
         fontsChoose(cfg.lang);
@@ -568,5 +572,5 @@ void loop() {
     lastExpiry = millis();
     protocolExpire();
   }
-  delay(playModeActive() ? 1 : uiScreenOn() || recActive() || playActive() ? 4 : 30);
+  delay(playModeActive() || bubblesMoving() ? 1 : uiScreenOn() || recActive() || playActive() ? 4 : 30);
 }

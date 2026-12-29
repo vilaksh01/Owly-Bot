@@ -357,6 +357,7 @@ static const Row ROWS[] = {
     {"Tokens", {"Tokens", "Tokens", "Tokens", "Tokens", "Tokens", "Token", "Token", "トークン", "토큰"}},
     {"My owl", {"Mi búho", "Ma chouette", "Meine Eule", "Minha coruja", "Aking kuwago", "Burung hantuku", "我的猫头鹰", "わたしのフクロウ", "내 부엉이"}},
     {"Type", {"Tipo", "Type", "Typ", "Tipo", "Uri", "Jenis", "类型", "種類", "종류"}},
+    {"Grid", {"Cuadrícula", "Grille", "Raster", "Grade", "Grid", "Kisi", "网格", "グリッド", "그리드"}},
     {"Layout", {"Diseño", "Disposition", "Layout", "Layout", "Layout", "Tata letak", "布局", "レイアウト", "레이아웃"}},
     {"Side", {"Lateral", "Côté", "Seitlich", "Lateral", "Gilid", "Samping", "并排", "横並び", "나란히"}},
     {"Big", {"Grande", "Grand", "Groß", "Grande", "Malaki", "Besar", "大", "大", "크게"}},

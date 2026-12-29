@@ -114,6 +114,9 @@ Below the screen are three small circles. They work like buttons.
 - Press and hold one of the three icons on Home to swap it for another.
 - On Apps, press and hold an app, then drag it onto Tools or More to tidy it away. To bring it back, open the folder and
   drag it down to **Take out**. With more than six apps, swipe for the next page.
+- Prefer to see them all at once? **Settings > Home screen > Apps > Bubbles** shows every app in one cloud. Drag or throw it,
+  pinch to zoom, and tap an app to open it. A tap on an empty place shows them all, and another goes back. The app in
+  the middle is named below, and the right circle opens it. Bubbles leave folders out, and your folders are still there in the grid.
 
 The camera button in the control panel takes a **screenshot**. It is saved on the memory card in
 **Pictures > Screenshots**. Tap the banner to see it. On the web page, **Screenshots > Take one** does the same, and you

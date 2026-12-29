@@ -39,6 +39,7 @@ Status, as honestly as we can say it:
 | The player: play, pause, skip, volume, a bar to seek, shuffle, repeat | Works |
 | One light round the screen and through the side lights: working, a question, yes, no, news, the owl's mood, your theme | Works |
 | A torch: the side lights in any colour and strength | Works |
+| Apps as a grid with folders, or as a cloud of bubbles to drag and zoom | Works |
 | Side lights that follow the song's colour; **Follow the beat** with the microphone (off until you turn it on, nothing recorded) | Works; real music Try it |
 | The owl: moods that follow what is happening, a bedtime, learning when you come back | Works |
 | Feed it, dress it, level up, meet other Owlys nearby | Works |
