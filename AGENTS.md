@@ -16,7 +16,7 @@ change you are making in the table below before you start. Most of the rules are
   `web_shots.py` for the README's art and web pictures.
 - `design/` holds the colours, grid and type, written from the code by `tools/design.py`. Do not edit it by hand.
 - `docs/` has the documentation. The pictures in `docs/images` are captures from a device, made by `firmware/tools/screenshots.py`; those in `docs/images/renders` are 3D
-  renders of the case with such captures on the screen, and say so where they appear.
+  renders of the case with such captures on the screen.
 
 ## Check your work
 

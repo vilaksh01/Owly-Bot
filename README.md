@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="docs/images/brand/hero.svg" width="100%" alt="Owly: the little owl for your desk and pocket">
+  <img src="docs/images/renders/hero.webp" width="100%" alt="Three Owlys at work: approving a coding agent, choosing a colour for the torch, and lights moving with the music">
 </p>
+
+<h1 align="center"><img src="docs/images/brand/words/owly-colour.svg" width="190" alt="Owly"></h1>
 
 <h3 align="center">A little owl that lives on your desk.</h3>
 
@@ -21,10 +23,6 @@
   <a href="#make-it-yours"><b>Make it yours</b></a> &nbsp;·&nbsp;
   <a href="docs/USER_GUIDE.md"><b>User guide</b></a> &nbsp;·&nbsp;
   <a href="docs/ROADMAP.md"><b>Roadmap</b></a>
-</p>
-
-<p align="center">
-  <img src="docs/images/renders/hero.webp" width="100%" alt="Three Owlys at work: approving a coding agent, choosing a colour for the torch, and lights moving with the music">
 </p>
 
 Owly is a small gadget with a touch screen and an owl inside it. It blinks at you, gets sleepy at night and goes dizzy if you

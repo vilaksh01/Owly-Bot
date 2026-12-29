@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-"""Writes the animated art of the README and the other pages into docs/images/brand, and puts each page's header and
+"""Writes the animated art of the documentation's pages into docs/images/brand, and puts each page's header and
 footer in place.
 
 The device in them is a 3D render of M5Stack's Core2 case with the firmware's own owl faces on its screen
@@ -36,7 +36,7 @@ LETTERS = (
 )
 
 
-def wordmark(x, y, scale, still=False):
+def wordmark(x, y, scale, still=False, ink=INK):
     """"Owly" written by hand: already there, then again letter after letter every few seconds."""
     style = "".join(
         f"@keyframes w{i}{{0%,{start / 12 * 100:.2f}%{{stroke-dashoffset:1;opacity:0}}{start / 12 * 100 + .1:.2f}%{{opacity:1}}"
@@ -47,7 +47,7 @@ def wordmark(x, y, scale, still=False):
     if still:
         style, strokes = "", "".join(f'<path d="{d}"/>' for d, _, _ in LETTERS)
     return (f'<style>{style}</style><g transform="translate({x} {y}) scale({scale}) translate(-62 -76)" fill="none" '
-            f'stroke="{INK}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>')
+            f'stroke="{ink}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>')
 
 
 # The faces the owl goes through, two seconds each.
@@ -80,19 +80,6 @@ BOB = ("@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(
        "@media (prefers-reduced-motion:reduce){*{animation:none!important}}")
 
 
-def hero():
-    w, h = 1200, 420
-    dots = "".join(f'<circle cx="{640 + i * 34}" cy="376" r="11" fill="{c}"/>' for i, (_, c) in enumerate(THEMES))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" '
-            f'aria-label="Owly, a desk pet that works with you">'
-            f'<style>{BOB}</style><rect width="{w}" height="{h}" rx="32" fill="{PAPER}"/>'
-            f'{picture("awake", 90, 8, 404)}{wordmark(636, 46, 2.2)}'
-            f'<rect x="632" y="248" width="96" height="9" rx="4.5" fill="{THEMES[0][1]}"/>'
-            f'{owlhand.write("A desk pet that works with you", 632, 302, min(26, 26 * 530 / owlhand.width("A desk pet that works with you", 26)), INK)}'
-            f'{owlhand.write("Agents, phone, music, cards and a pet", 632, 342, 18, DIM)}'
-            f'{dots}</svg>')
-
-
 # The headings of the web page (docs/index.html), each a picture of the words with the words as its description.
 HEADINGS = ("See it, approve it, steer it", "A pet with moods", "Plug your world into it", "Your phone, your music, your cards",
             "All on board", "Questions", "Build one")
@@ -104,9 +91,9 @@ def heading(text, cap):
             f'{owlhand.write(text, cap * 0.2, cap * 1.22, cap, INK)}</svg>')
 
 
-def title():
+def title(ink=INK):
     """"Owly" alone is always the boot animation's four strokes."""
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 98" width="297" height="147">{wordmark(7, 6, 1, still=True)}</svg>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 98" width="297" height="147">{wordmark(7, 6, 1, still=True, ink=ink)}</svg>'
 
 
 def slug(text):
@@ -197,11 +184,10 @@ def main():
         dress(path, *look)
     (OUT / "words").mkdir(exist_ok=True)
     (OUT / "words" / "owly.svg").write_text(title() + "\n", encoding="utf-8")
+    (OUT / "words" / "owly-colour.svg").write_text(title(THEMES[3][1]) + "\n", encoding="utf-8")  # reads on white and on black
     for text in HEADINGS:
         (OUT / "words" / f"{slug(text)}.svg").write_text(heading(text, 24) + "\n", encoding="utf-8")
-    for name, svg in (("hero", hero()), ("divider", divider())):
-        (OUT / f"{name}.svg").write_text(svg + "\n", encoding="utf-8")
-        print(f"wrote docs/images/brand/{name}.svg ({len(svg) // 1024} KB)")
+    (OUT / "divider.svg").write_text(divider() + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
