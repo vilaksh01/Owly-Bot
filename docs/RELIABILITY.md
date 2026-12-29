@@ -91,8 +91,8 @@ Settings hardly gains, because its time goes on building the page. The small pie
 (`core/small_blocks.cpp`) and not the system's allocator, which takes 6% off opening a page, measured with the pool on and
 off in one build. It uses 256 KB of external RAM.
 
-Sending is only the last step. The Agents page changes with every step an agent takes, and building and drawing it again each time
-took far longer than sending it. It now changes only the words that differ, and is built again only when its layout changes:
+Sending is only the last step. Pages used to be built and drawn again on any news, which took far longer than sending them. A page
+now changes only the words that differ, and is built again only when its layout changes:
 
 | News on the Agents page | Built again | Changed in place |
 |---|---|---|
@@ -102,8 +102,26 @@ took far longer than sending it. It now changes only the words that differ, and 
 | One session, nothing new to see | 289 ms | 6 ms |
 
 These are the middle of 3 to 9 updates on a Core2, with three made-up sessions (`trace on` prints the cost of every update). A page
-that is changed in place must look like one built from nothing: `test/updates_sim.py` compares the two after random news. The other
-pages are still built again on any news.
+that is changed in place must look like one built from nothing: `test/updates_sim.py` compares the two after random news.
+
+The other pages that show news, at full speed and with the gentle battery saver, which runs the processor at a third of it:
+
+| News | Built again | In place | Saver: built again | Saver: in place |
+|---|---|---|---|---|
+| Playing, a new song | 132 ms | 19 ms | 260 ms | 32 ms |
+| Playing, nothing new to see | 132 ms | 1 ms | 260 ms | 6 ms |
+| Home, a step of an agent | 110 ms | 6 ms | 236 ms | 10 ms |
+| Home, a new song | 110 ms | 8 ms | 236 ms | 13 ms |
+| Apps, news that is not on it | 100 ms | 1 ms | 189 ms | 1 ms |
+| Inbox, the same | 92 ms | 1 ms | 295 ms | 1 ms |
+| Weather, the same | 49 ms | 1 ms | 108 ms | 1 ms |
+| Cards, the same | 96 ms | 2 ms | 217 ms | 3 ms |
+
+What still builds the page again: a new message on Home or in the Inbox, and an agent that starts, stops or needs you.
+
+Leaving out unchanged rows matters less now. Without it (`trace all`, on the gentle saver) a new message in the Inbox takes 323 ms
+and not 289. What is changed in place, or moves on Home, takes the same either way, within a few milliseconds. It stays for the pages
+that are built again, and costs 2 KB of memory.
 
 `bench` prints the times in the first table. `panelcheck` reads the panel's own memory back and counts the pixels that are not what they should
 be. After a page has come to rest the answer is 0, apart from a moving owl or a ticking clock.

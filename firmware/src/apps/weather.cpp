@@ -6,6 +6,7 @@
 #include <math.h>
 
 #include "apps/apps.h"
+#include "core/built_from.h"
 #include "core/settings.h"
 #include "net/ble.h"
 #include "core/state.h"
@@ -93,11 +94,34 @@ void buildMap(lv_obj_t* scr, const Place& place) {
   lv_obj_align(label(scr, where, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_MID, 0, 208);
 }
 
+Words ageWords;
+String ageText() { return weatherAge(weatherAgeSeconds()).c_str(); }
+bool looking() { return askedAt && millis() - askedAt < 20000; }
+
+// Everything on the page but the age of the reading, which is changed in place.
+BuiltFrom made;
+BuiltFrom keyOf() {
+  const Place& p = weatherPlace();
+  const Weather& w = weatherNow();
+  BuiltFrom k;
+  if (!p.set) return k.number(looking());
+  k.text(p.name).bytes(&p.lat, sizeof(p.lat)).bytes(&p.lon, sizeof(p.lon));
+  if (!w.valid) return k.number(computer() != nullptr);
+  return k.number(w.tenths).number(w.code).number(w.day).number(w.high).number(w.low).number(w.rain).number(w.wind);
+}
+bool update() {
+  if (!(keyOf() == made)) return false;
+  ageWords.say(ageText());
+  return true;
+}
+
 void build(lv_obj_t* scr) {
+  made = keyOf();
+  ageWords = Words();
   const Place& place = weatherPlace();
   const Weather& w = weatherNow();
   if (!place.set) {
-    if (askedAt && millis() - askedAt < 20000) return empty(scr, Icon::Partly, "Looking up", "");
+    if (looking()) return empty(scr, Icon::Partly, "Looking up", "");
     return empty(scr, Icon::Partly, "No place yet", "", true);
   }
   askedAt = 0;
@@ -132,8 +156,8 @@ void build(lv_obj_t* scr) {
   lv_obj_t* where = label(scr, place.name, &owlyFont14, pal->text, 14, 190, 200);
   lv_obj_set_ext_click_area(where, 8);
   pressable(where, onSetPlace);  // tap the place to choose another
-  std::string age = weatherAge(weatherAgeSeconds());
-  label(scr, age.c_str(), &owlyFont12, pal->dim, 14, 208, 200);
+  String age = ageText();
+  ageWords.on(label(scr, age, &owlyFont12, pal->dim, 14, 208, 200), &owlyFont12, age);
   pressable(button(scr, "Map", 232, 188, 76, 40, pal->raised, pal->text), onMap);
 }
 
@@ -146,13 +170,6 @@ bool back() {
 
 void enter() { mapShown = false; }
 
-void tick(uint32_t now) {  // "5 min ago" moves on without anything else changing
-  static uint32_t last = 0;
-  if (now - last < 30000) return;
-  last = now;
-  if (currentPage() == WEATHER && !mapShown && weatherNow().valid) rebuildPage(pageScroll());
-}
-
 }  // namespace
 
-const App weatherApp = {"Weather", build, tick, nullptr, back, enter, true};
+const App weatherApp = {"Weather", build, nullptr, nullptr, back, enter, true, nullptr, nullptr, 0, 0, update};

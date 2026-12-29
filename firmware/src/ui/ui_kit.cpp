@@ -107,9 +107,15 @@ static bool wantsDark() {
   return t.tm_hour < 7 || t.tm_hour >= 19;
 }
 
+static bool dark(const Theme& theme) { return theme.only == 1 || (theme.only == 0 && wantsDark()); }
+bool themeStale() {
+  const Theme& theme = THEMES[cfg.skin % themeCount()];
+  return dark(theme) != isDark || theme.accent != SIGNAL;
+}
+
 void applyTheme() {
   const Theme& theme = THEMES[cfg.skin % themeCount()];
-  isDark = theme.only == 1 || (theme.only == 0 && wantsDark());
+  isDark = dark(theme);
   const Surfaces& s = isDark ? theme.dark : theme.light;
   SIGNAL = theme.accent;
   HERO = s.hero;

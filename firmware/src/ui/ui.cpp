@@ -77,7 +77,9 @@ static bool drawingAside = false;
 static SentRows sentRows;
 static uint16_t *bandOne = nullptr, *bandTwo = nullptr;  // what the library draws into
 static uint32_t rowsDrawn = 0, rowsSent = 0;  // for the bench
-static bool tracing = false;                   // print what each update of a page costs
+static bool tracing = false;                   // print what each update of a page costs, and each second of animation
+static bool sendingAll = false;                // send rows the panel already has too, to see what leaving them out is worth
+static uint32_t secondDrawn = 0, secondSent = 0, secondBusy = 0;
 static lv_indev_t* touchInput = nullptr;
 
 static lv_obj_t *callLayer, *updateLayer;
@@ -203,6 +205,9 @@ static void fitTitle() {
   if (lv_obj_get_width(titleLabel) != room) lv_obj_set_width(titleLabel, room);
 }
 
+static bool headerMusic = false;
+static bool musicInHeader() { return page != HOME && page != REMOTE && mediaPlaying() && !playModeActive(); }
+
 static void header(lv_obj_t* scr) {
   bool home = page == HOME || playModeActive();
   titleLabel = nullptr;
@@ -234,7 +239,7 @@ static void header(lv_obj_t* scr) {
   listenDot = box(pill, 0, 0, 8, 8, SIGNAL, 4);
   lv_obj_set_hidden(listenDot, !beatListening());
 
-  if (page != HOME && page != REMOTE && mediaPlaying() && !playModeActive()) {
+  if ((headerMusic = musicInHeader())) {
     lv_obj_t* music = equalizer(pill, 0, 0, 16, 14, SIGNAL, true);
     lv_obj_set_ext_click_area(music, 8);
     pressable(music, onMusic);
@@ -258,7 +263,8 @@ static void refreshHeader() {
   if (c != lv_label_get_text(clockLabel)) lv_label_set_text(clockLabel, c.c_str());
   if (icons != lv_label_get_text(iconLabel)) lv_label_set_text(iconLabel, icons.c_str());
   if (pct != lv_label_get_text(pctLabel)) lv_label_set_text(pctLabel, pct.c_str());
-  lv_obj_set_style_text_color(btLabel, hex(connected() ? pal->text : pal->dim), 0);
+  lv_color_t blue = hex(connected() ? pal->text : pal->dim);
+  if (!lv_color_eq(lv_obj_get_style_text_color(btLabel, LV_PART_MAIN), blue)) lv_obj_set_style_text_color(btLabel, blue, 0);
   if (titleLabel) lv_obj_set_hidden(pctLabel, battery > 20);
   if (lv_obj_is_hidden(listenDot) == beatListening()) lv_obj_set_hidden(listenDot, !beatListening());
   if (recActive()) {
@@ -370,6 +376,9 @@ static void traceUpdate(const char* how, uint32_t began) {
   Serial.printf("update: page %d %s, %.1f ms to build, %.1f ms to draw, %u rows drawn, %u sent\n", (int)page, how,
                 (ready - began) / 1000.0f, (shown - ready) / 1000.0f, (unsigned)rowsDrawn, (unsigned)rowsSent);
 }
+
+// What is around the page is no longer right, so the page cannot just be patched.
+static bool frameStale() { return themeStale() || headerMusic != musicInHeader(); }
 
 static void refresh() {
   pagerForget();
@@ -1364,12 +1373,13 @@ static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
     }
   // The other buffer may still be on its way, and is drawn into next. Sending would wait for it; skipping must too.
   M5.Display.waitDMA();
-  rowsDrawn += h;
+  if (sendingAll) sentRows.forget();
+  rowsDrawn += h, secondDrawn += h;
   int first, count;
   for (int from = 0; sentRows.next((const uint16_t*)px, a->x1, a->y1, w, h, from, first, count); from = first + count) {
     if (M5.Display.getStartCount() == 0) M5.Display.startWrite();
     M5.Display.pushImageDMA(a->x1, a->y1 + first, w, count, (const lgfx::swap565_t*)px + first * w);
-    rowsSent += count;
+    rowsSent += count, secondSent += count;
   }
   if (lv_display_flush_is_last(d) && M5.Display.getStartCount()) {  // give the bus back: the SD card shares it
     M5.Display.waitDMA();
@@ -1862,7 +1872,7 @@ void uiPoll() {
       if (tracing) lv_refr_now(nullptr), M5.Display.waitDMA();  // what was already waiting is not this update's
       uint32_t t = micros();
       rowsDrawn = rowsSent = 0;
-      bool patched = !rebuild && APPS_BY_PAGE[page]->update && APPS_BY_PAGE[page]->update();
+      bool patched = !rebuild && !frameStale() && APPS_BY_PAGE[page]->update && APPS_BY_PAGE[page]->update();
       if (patched) pagerForget(), refreshHeader();
       else refresh();
       rebuild = false;
@@ -1883,7 +1893,16 @@ void uiPoll() {
     M5.Display.setBrightness(brightness);
   }
   pollPager();
+  uint32_t handled = micros();
   lv_timer_handler();
+  secondBusy += micros() - handled;
+  static uint32_t second = 0;
+  if (now - second >= 1000) {
+    if (tracing && secondDrawn)
+      Serial.printf("second: page %d, %u rows drawn, %u sent, %u ms busy\n", (int)page, (unsigned)secondDrawn,
+                    (unsigned)secondSent, (unsigned)(secondBusy / 1000));
+    second = now, secondDrawn = secondSent = secondBusy = 0;
+  }
   // The apps as bubbles go straight to the panel, unless something lies over them or changes what is sent.
   bool plain = !paperTheme() && !edgeGlowing() && !capture && !lv_obj_get_child_count(lv_layer_top());
   bubblesPoll(plain ? bandOne : nullptr, bandTwo);
@@ -1943,7 +1962,7 @@ void uiShowSplash() {
 void uiPanelDrawn() { sentRows.forget(); }
 
 // Time to draw and send a whole screen, which is what limits animation speed.
-void uiTrace(bool on) { tracing = on; }
+void uiTrace(bool on, bool all) { tracing = on, sendingAll = on && all; }
 
 void uiBench(Stream& out) {
   uiWake();

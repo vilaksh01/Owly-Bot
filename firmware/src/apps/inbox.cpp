@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The notification centre: everything recent, newest first.
 #include "apps/apps.h"
+#include "core/built_from.h"
 #include "net/ble.h"
 #include "core/settings.h"
 #include "core/state.h"
@@ -78,7 +79,23 @@ static void onClearAll(lv_event_t*) {
   rebuildPage();
 }
 
+// The message being read, or all of them. Other news, such as an agent at work, leaves the page alone.
+static BuiltFrom made;
+static BuiltFrom keyOf() {
+  BuiltFrom k;
+  auto add = [&k](const Note& n) {
+    k.number(n.uid).number(n.fromPhone).text(n.app.c_str()).text(n.title.c_str()).text(n.body.c_str());
+    k.text(n.at.c_str()).text(n.source.c_str());
+  };
+  for (int i = 0; i < st.noteCount && openUid; i++)
+    if (st.notes[i].uid == openUid) return add(st.notes[i]), k;
+  for (int i = 0; i < st.noteCount; i++) add(st.notes[i]);
+  return k;
+}
+static bool update() { return keyOf() == made; }
+
 static void build(lv_obj_t* scr) {
+  made = keyOf();
   for (int i = 0; i < st.noteCount && openUid; i++) {
     Note& n = st.notes[i];
     if (n.uid != openUid) continue;
@@ -137,4 +154,4 @@ static bool back() {
 }
 static void enter() { openUid = 0; }
 
-const App inboxApp = {"Inbox", build, nullptr, action, back, enter, true};
+const App inboxApp = {"Inbox", build, nullptr, action, back, enter, true, nullptr, nullptr, 0, 0, update};

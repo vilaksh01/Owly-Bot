@@ -9,6 +9,7 @@
 #include "apps/apps.h"
 #include "apps/pet.h"
 #include "core/cards.h"
+#include "core/built_from.h"
 #include "core/music_log.h"
 #include "core/text_fit.h"
 #include "core/settings.h"
@@ -705,7 +706,31 @@ void buildLooks(lv_obj_t* scr) {
   box(plate, 40, 40, 22, 22, p.qrInk, 11);
 }
 
+// Everything a card can show. A code somebody is scanning is not taken away for news that is not on it.
+BuiltFrom made;
+BuiltFrom keyOf() {
+  BuiltFrom k;
+  k.number(cardCount());
+  for (int i = 0; i < cardCount(); i++) {
+    const Card& c = cardAt(i);
+    k.number((int)c.kind).bytes(&c.layout, 6);
+    for (const char* words : {c.title, c.name, c.role, c.org, c.phone, c.email, c.url, c.note}) k.text(words);
+  }
+  CardLive live = liveNow();
+  k.text(live.pet).number(live.level).number(live.tokens).number(owlDays()).number(friendsMet());
+  for (const Usage& u : st.usage)
+    if (u.used) k.text(u.agent.c_str()).number(u.h5).number(u.d7);
+  TrackStat top[3];
+  for (int i = 0, n = musicLog().top(top, 3); i < n; i++)
+    k.text(top[i].title).text(top[i].artist).number(top[i].plays).text(minutes(top[i].seconds).c_str());
+  ArtistStat artists[3];
+  for (int i = 0, n = musicLog().artists(artists, 3); i < n; i++) k.text(artists[i].name).text(minutes(artists[i].seconds).c_str());
+  return k;
+}
+bool update() { return keyOf() == made; }
+
 void build(lv_obj_t* scr) {
+  made = keyOf();
   if ((view == View::Show || view == View::Edit || view == View::Looks) && current >= cardCount()) view = View::List;
   switch (view) {
     case View::List: return buildList(scr);
@@ -750,4 +775,4 @@ void tick(uint32_t now) {  // the Tokens and Owl cards show what is true now
 
 }  // namespace
 
-const App cardsApp = {"Cards", build, tick, nullptr, back, enter, true, swipe, nullptr};
+const App cardsApp = {"Cards", build, tick, nullptr, back, enter, true, swipe, nullptr, 0, 0, update};

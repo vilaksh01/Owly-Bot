@@ -196,8 +196,8 @@ static void serviceSerial() {
         uiBusTest(Serial, line.length() > 8 ? line.substring(8).toInt() : 80);
       } else if (line == "tasks") {
         reportTasks(Serial);
-      } else if (line == "trace on" || line == "trace off") {
-        uiTrace(line == "trace on");
+      } else if (line == "trace on" || line == "trace off" || line == "trace all") {  // all: send unchanged rows too
+        uiTrace(line != "trace off", line == "trace all");
       } else if (line == "rebuild") {  // the page from nothing, to compare with one that was kept up to date
         rebuildPage();
       } else if (line == "hush") {
@@ -269,6 +269,8 @@ static void serviceSerial() {
         int theme, skin;
         if (sscanf(line.c_str() + 5, "%d %d", &theme, &skin) == 2)
           cfg.theme = constrain(theme, 0, 2), cfg.skin = constrain(skin, 0, themeCount() - 1), rebuildPage();
+      } else if (line.startsWith("saving ")) {  // saving N: battery saver off, auto, gentle or strong (0 to 3), not saved
+        cfg.power = constrain((int)line.substring(7).toInt(), 0, 3);
       } else if (line == "bubbles" || line == "grid") {  // how the Apps screen looks, not saved
         cfg.appsLook = line == "bubbles";
         rebuildPage();
@@ -421,6 +423,14 @@ static void serviceSerial() {
       } else if (line == "player") {  // what the player on the screen may offer
         Serial.printf("player: known=%d modes=%d shuffle=%d/%d repeat=%d/%d conn=%u target=%u\n", (int)mediaKnown(), (int)np.modes,
                       (int)np.shuffle, (int)np.canShuffle, (int)np.repeat, (int)np.canRepeat, (unsigned)np.conn, (unsigned)st.target);
+      } else if (line.startsWith("card add ")) {  // card add KIND: the first template of a CardKind, as it comes
+        int kind = line.substring(9).toInt();
+        for (int i = 0; i < cardTemplates(); i++)
+          if ((int)cardTemplate(i).kind == kind) {
+            cardSet(cardCount(), cardFromTemplate(i));
+            break;
+          }
+        st.dirty = true;
       } else if (line == "card test" || line == "card clear") {  // four cards to look at; clear removes every card
         if (line == "card clear") {
           while (cardCount()) cardRemove(0);

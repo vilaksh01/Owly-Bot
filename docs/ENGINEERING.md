@@ -24,6 +24,7 @@ When someone outside finds a better way, thank them, check it, and add a line he
 |---|---|---|
 | Skipped sending rows that had not changed | Why were they drawn again at all? | Pages were rebuilt whole on any news. LVGL already tracks what changed, if widgets are updated in place. Asked by readers of r/esp32 |
 | Sped the touchpad up by the distance moved since the last look | Does it depend on how often we look? | It did, so looking more often made the pointer slower. Speed is distance over time |
+| Changed a page in place and tested it with random news | What did building it again also do? | It set the evening colours and the music icon. The test missed both: when only the picture differed it looked again, at a page already built again. Plant a bug of each kind and see the test fail |
 
 ## Structure
 
@@ -54,7 +55,7 @@ The computer side is one file, `bridge/owly.py`, because the device hands it out
 | Size | What | Where | When |
 |---|---|---|---|
 | Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations) with the address and undefined-behaviour sanitizers; the bridge's pure functions | `firmware/test/host_tests.cpp`, `test/test_bridge.py` | every change |
-| Medium | The Agents page kept up to date against the same page built from nothing, in the emulator | `test/updates_sim.py` | when you change that page, by hand |
+| Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/updates_sim.py` | when you change one of them, by hand |
 | Medium | The installer, note sync, the daemon with a stand-in link, the Lua examples in the simulator | `test/test_installer.py`, `test/test_notes.py`, `tools/simulate.py --check` | every change |
 | Static | A `-Werror` build, cppcheck, layer rules, size, fonts, design files, credit, the web page's script, doc links, secrets | `tools/check.py` | every change, in CI |
 | Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `test/*_e2e.py` | before a release, by hand |

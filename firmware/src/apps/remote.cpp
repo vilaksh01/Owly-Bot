@@ -3,6 +3,7 @@
 // Now playing, and a remote for whatever is connected. The order of the buttons is the one on
 // every player: quieter, previous, play, next, louder.
 #include "apps/apps.h"
+#include "core/built_from.h"
 #include "net/ble.h"
 #include "core/media.h"
 #include "core/settings.h"
@@ -10,7 +11,9 @@
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
 
-static lv_obj_t *disc, *bar, *gone, *togo;
+static lv_obj_t *disc, *bar;
+static Words name, under, gone, togo, playKey;
+static BuiltFrom made;  // what the page was built from
 static bool mine = false;  // the track shown is on the device the buttons go to
 
 static void onMedia(lv_event_t* e) { bleMedia((uint16_t)(intptr_t)lv_event_get_user_data(e)); }
@@ -70,12 +73,14 @@ static void drawDisc(lv_event_t* e) {
   shape(l, cx, cy, 10 * k, 10 * k, 0x151518);
 }
 
-static void round_(lv_obj_t* scr, int cx, int cy, int size, const char* symbol, uint32_t fill, uint32_t ink,
+static lv_obj_t* round_(lv_obj_t* scr, int cx, int cy, int size, const char* symbol, uint32_t fill, uint32_t ink,
                    lv_event_cb_t tapped, intptr_t data = 0) {
   lv_obj_t* b = box(scr, cx - size / 2, cy - size / 2, size, size, fill, size / 2);
-  lv_obj_center(label(b, symbol, size > 60 ? &owlyFont20 : size < 28 ? &owlyFont12 : &owlyFont16, ink, 0, 0));
+  lv_obj_t* mark = label(b, symbol, size > 60 ? &owlyFont20 : size < 28 ? &owlyFont12 : &owlyFont16, ink, 0, 0);
+  lv_obj_center(mark);
   lv_obj_set_ext_click_area(b, size < 44 ? (44 - size) / 2 : 2);  // a small key still has a 44 px target
   pressable(b, tapped, data);
+  return mark;
 }
 
 static String clockOf(float seconds) {
@@ -86,8 +91,8 @@ static String clockOf(float seconds) {
 }
 
 static void showTime(float at) {
-  lv_label_set_text(gone, clockOf(at).c_str());
-  lv_label_set_text(togo, ("-" + clockOf(np.duration - at)).c_str());
+  gone.say(clockOf(at));
+  togo.say("-" + clockOf(np.duration - at));
 }
 
 static void progress() {
@@ -113,14 +118,59 @@ static void onMode(lv_event_t* e) {
   bleMode(lv_event_get_user_data(e) != nullptr);
 }
 
-static void build(lv_obj_t* scr) {
-  disc = bar = nullptr;
+static const Device* targetOf(int& count) {
   const Device* target = nullptr;
-  int count = 0;
+  count = 0;
   for (auto& d : st.devices) {
     count += d.used;
     if (d.used && d.conn == st.target) target = &d;
   }
+  return target;
+}
+static bool isMine() { return mediaKnown() && np.conn == st.target; }
+static String nameText(const Device* target) { return mine ? np.title : target ? target->name : String("Media"); }
+static String underText(const Device* target) {
+  if (mine) return np.artist.length() ? np.artist : np.app;
+  // Only the iPhone, or a computer running the bridge, can say what it is playing.
+  bool silent = target && !target->phone && !target->bridge;
+  return silent ? "Titles need the Owly bridge" : "Play, skip and volume";
+}
+static const char* playMark() { return mine && mediaPlaying() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY; }
+
+// Everything that decides which objects there are. The song, its time and the play key are changed in place.
+static BuiltFrom keyOf() {
+  int count;
+  const Device* target = targetOf(count);
+  BuiltFrom k;
+  k.number(count).number(target != nullptr).number(cfg.vibes);
+  if (target) k.number(target->conn).text(target->name.c_str()).number(target->phone).number(target->bridge);
+  bool timed = isMine() && np.duration > 1;
+  k.number(timed);
+  if (timed) k.number(np.modes).number(np.canShuffle).number(np.canRepeat).number(np.shuffle).number(np.repeat);
+  return k;
+}
+
+static bool update() {
+  if (!(keyOf() == made)) return false;
+  if (!disc) return true;  // nothing is connected
+  int count;
+  const Device* target = targetOf(count);
+  bool was = mine;
+  mine = isMine();
+  bool song = name.say(nameText(target));
+  if (song) marquee(name.label);
+  if (under.say(underText(target))) marquee(under.label);
+  if (playKey.say(playMark()) || song || was != mine) lv_obj_invalidate(disc);
+  progress();
+  return true;
+}
+
+static void build(lv_obj_t* scr) {
+  disc = bar = nullptr;
+  name = under = gone = togo = playKey = Words();
+  made = keyOf();
+  int count;
+  const Device* target = targetOf(count);
   if (!count) {
     iconTile(scr, 128, 66, 64, pal->raised, Icon::Remote);
     lv_obj_align(label(scr, "Nothing connected", &owlyFont20, pal->text, 0, 0), LV_ALIGN_CENTER, 0, 34);
@@ -128,29 +178,24 @@ static void build(lv_obj_t* scr) {
     return;
   }
 
-  mine = mediaKnown() && np.conn == st.target;
+  mine = isMine();
   bool known = mine;
   disc = box(scr, 8, 32, 88, 88, pal->bg, 44);
   lv_obj_add_event_cb(disc, drawDisc, LV_EVENT_DRAW_MAIN_END, nullptr);
   // Side lights that dance with the music, and an owl that listens: on or off from here.
   round_(scr, 90, 106, 36, LV_SYMBOL_AUDIO, cfg.vibes ? SIGNAL : pal->card, cfg.vibes ? PAPER : pal->dim, onVibes);
 
-  // Only the iPhone, or a computer running the bridge, can say what it is playing.
-  String title = known ? np.title : target ? target->name : String("Media");
-  bool silent = target && !target->phone && !target->bridge;  // a computer cannot say what it plays by itself
-  String under = known  ? (np.artist.length() ? np.artist : np.app)
-                 : silent ? String("Titles need the Owly bridge")
-                         : String("Play, skip and volume");
-  marquee(label(scr, title, &owlyFont20, pal->text, 112, 34, 198));
-  marquee(label(scr, under, &owlyFont14, pal->dim, 112, 60, 198));
+  String title = nameText(target), line = underText(target);
+  name.on(marquee(label(scr, title, &owlyFont20, pal->text, 112, 34, 198)), &owlyFont20, title);
+  under.on(marquee(label(scr, line, &owlyFont14, pal->dim, 112, 60, 198)), &owlyFont14, line);
 
   // which device the buttons go to, and the extras a computer offers
   bool bridge = target && target->bridge;
   lv_obj_t* chip = box(scr, 120, 80, bridge ? 64 : 140, 40, pal->card, 20);
   String who = target ? target->name : String("Choose");
   if (count > 1) who = String(LV_SYMBOL_REFRESH " ") + who;  // tapping moves on to the next device
-  lv_obj_t* name = label(chip, who, &owlyFont12, pal->text, 0, 0, bridge ? 48 : 120);
-  lv_obj_align(name, LV_ALIGN_CENTER, 0, 0);
+  lv_obj_t* chosen = label(chip, who, &owlyFont12, pal->text, 0, 0, bridge ? 48 : 120);
+  lv_obj_align(chosen, LV_ALIGN_CENTER, 0, 0);
   pressable(chip, count > 1 ? onNextDevice : onDevices);
   if (bridge) {
     round_(scr, 208, 100, 40, LV_SYMBOL_POWER, pal->card, pal->text, onLock);
@@ -197,14 +242,13 @@ static void build(lv_obj_t* scr) {
     } else {
       lv_obj_set_clickable(bar, false);
     }
-    gone = label(scr, "", &owlyFont12, pal->dim, left, middle - 7);
-    togo = label(scr, "", &owlyFont12, pal->dim, 0, 0);
-    lv_obj_align(togo, LV_ALIGN_TOP_LEFT, right - 38, middle - 7);
+    gone.on(label(scr, "", &owlyFont12, pal->dim, left, middle - 7), &owlyFont12, "");
+    togo.on(label(scr, "", &owlyFont12, pal->dim, right - 38, middle - 7), &owlyFont12, "");
     if (!jump) {  // an iPhone: tap the times to skip back or forward
-      lv_obj_set_ext_click_area(gone, 10);
-      lv_obj_set_ext_click_area(togo, 10);
-      pressable(gone, onSkip, -15);
-      pressable(togo, onSkip, 15);
+      for (lv_obj_t* time : {gone.label, togo.label}) {
+        lv_obj_set_ext_click_area(time, 10);
+        pressable(time, onSkip, time == gone.label ? -15 : 15);
+      }
     }
     progress();
     if (shuffle) round_(scr, 30, middle, 44, LV_SYMBOL_SHUFFLE, np.shuffle ? SIGNAL : pal->card, np.shuffle ? PAPER : pal->dim, onMode, 1);
@@ -217,7 +261,7 @@ static void build(lv_obj_t* scr) {
   const int row = BOTTOM - 30;  // the middle of the transport keys
   round_(scr, 28, row, 44, LV_SYMBOL_VOLUME_MID, pal->card, pal->text, onMedia, 0xEA);
   round_(scr, 90, row, 48, LV_SYMBOL_PREV, pal->card, pal->text, onMedia, 0xB6);
-  round_(scr, 160, row, 60, known && mediaPlaying() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY, SIGNAL, 0xFFFFFF, onMedia, 0xCD);
+  playKey.on(round_(scr, 160, row, 60, playMark(), SIGNAL, 0xFFFFFF, onMedia, 0xCD), &owlyFont16, playMark());
   round_(scr, 230, row, 48, LV_SYMBOL_NEXT, pal->card, pal->text, onMedia, 0xB5);
   round_(scr, 292, row, 44, LV_SYMBOL_VOLUME_MAX, pal->card, pal->text, onMedia, 0xE9);
 }
@@ -237,4 +281,4 @@ static void tick(uint32_t now) {
 
 static void action() { bleMedia(0xCD); }  // play / pause
 
-const App remoteApp = {"Playing", build, tick, action, nullptr, nullptr, true};
+const App remoteApp = {"Playing", build, tick, action, nullptr, nullptr, true, nullptr, nullptr, 0, 0, update};

@@ -11,6 +11,7 @@
 #include "ui/bubble_view.h"
 #include "apps/apps.h"
 #include "core/folders.h"
+#include "core/built_from.h"
 #include "core/lists.h"
 #include "core/store.h"
 #include "core/media.h"
@@ -129,7 +130,8 @@ static void picker(lv_obj_t* scr) {  // every choice at once: four rows of five
 // ---------------------------------------------------------------- home
 static lv_obj_t* tile;
 static enum { TILE_CLOCK, TILE_MAIL, TILE_RUN, TILE_WAVE } tileMode;
-static String headline;
+static Words subWords, titleWords, lineWords;
+static BuiltFrom homeMade;  // what the page was built from
 
 static void drawTile(lv_event_t* e) {
   lv_layer_t* layer = lv_event_get_layer(e);
@@ -200,12 +202,16 @@ static void dockCell(lv_obj_t* scr, int spot, int y, int size) {
   holdable(cell, onHoldDock, spot);
 }
 
-static void buildHome(lv_obj_t* scr) {
-  if (picking >= 0) {
-    tile = nullptr;  // the page it belonged to is gone
-    picker(scr);
-    return;
-  }
+// What Home has to say: the hero card, and the row under it.
+struct Glance {
+  decltype(tileMode) face = TILE_CLOCK;
+  String top, headline, sub;
+  enum Row { NOTHING, CALL, PLAYING, MESSAGE, UNLINKED } row = NOTHING;
+  String title, line;
+};
+static Glance glance() {
+  Glance g;
+  String &top = g.top, &headline = g.headline, &sub = g.sub;
   int running = 0, waiting = 0;
   const Session* lead = nullptr;  // the one the headline talks about
   for (auto& s : st.sessions) {
@@ -216,22 +222,21 @@ static void buildHome(lv_obj_t* scr) {
   }
   String who = lead ? lead->agent + (lead->host.length() ? " on " + lead->host : "") : "";
 
-  String top, sub;
   if (waiting) {
     top = waiting == 1 ? "1 agent" : String(waiting) + " agents";
     headline = "Waiting";
     sub = who;
-    tileMode = TILE_WAVE;
+    g.face = TILE_WAVE;
   } else if (running) {
     top = running == 1 ? "1 agent" : String(running) + " agents";
     headline = "Working";
     sub = lead && lead->doing.length() ? lead->doing : who;
-    tileMode = TILE_RUN;
+    g.face = TILE_RUN;
   } else if (st.unread) {
     top = "Unread";
     headline = String(st.unread) + " new";
     sub = st.noteCount ? st.notes[0].app + ": " + st.notes[0].title : "";
-    tileMode = TILE_MAIL;
+    g.face = TILE_MAIL;
   } else {
     top = "";
     headline = "Clear";
@@ -247,55 +252,86 @@ static void buildHome(lv_obj_t* scr) {
       if (alarm.length()) sub += "  -  " + T("Alarm") + " " + alarm;
       if (todoOpen()) sub += "  -  " + String(todoOpen()) + " " + T("To-do");
     }
-    tileMode = TILE_CLOCK;
   }
 
   // What the row under the hero says, if anything: what is playing, else the latest message.
   bool linked = st.phone || st.computers;
-  bool call = st.call.ringing || st.call.active;
-  bool playing = mediaKnown() && !call, message = linked && st.noteCount && !call,
-       hasRow = call || playing || message || !linked;
+  if (st.call.ringing || st.call.active) {
+    g.row = Glance::CALL;
+    g.title = (st.call.ringing ? "Incoming call  " : "On a call  ") + st.call.who;
+    g.line = "Tap for call controls";
+  } else if (mediaKnown()) {
+    g.row = Glance::PLAYING;
+    g.title = np.title;
+    g.line = np.artist.length() ? np.artist : np.app;
+    if (mediaSource().length()) g.line += "  -  " + mediaSource();
+  } else if (linked && st.noteCount) {
+    g.row = Glance::MESSAGE;
+    g.title = st.notes[0].app + "  " + st.notes[0].title;
+    g.line = cfg.hide ? String("Tap to read") : st.notes[0].body;
+  } else if (!linked) {
+    g.row = Glance::UNLINKED;
+    g.title = "Not connected";
+    g.line = String("Pair with ") + bleName();
+  }
+  return g;
+}
+
+// Everything that decides which objects Home has. The words that change most are changed in place.
+static BuiltFrom homeKey(const Glance& g) {
+  BuiltFrom k;
+  k.number(picking).number(g.face).text(g.top.c_str()).text(g.headline.c_str()).number(g.row);
+  k.number(g.row == Glance::PLAYING && mediaPlaying());
+  for (uint8_t choice : cfg.dock) k.number(choice).number(badgeFor(LAUNCHERS[choice < CHOICES ? choice : ALL_APPS].page));
+  return k;
+}
+
+static bool updateHome() {
+  if (picking >= 0) return true;  // the choices do not depend on any news
+  Glance g = glance();
+  if (!(homeKey(g) == homeMade)) return false;
+  if (subWords.say(g.sub)) marquee(subWords.label);
+  if (titleWords.say(g.title)) marquee(titleWords.label);
+  if (lineWords.say(g.line)) marquee(lineWords.label);
+  return true;
+}
+
+static void buildHome(lv_obj_t* scr) {
+  subWords = titleWords = lineWords = Words();
+  if (picking >= 0) {
+    tile = nullptr;  // the page it belonged to is gone
+    picker(scr);
+    return;
+  }
+  Glance g = glance();
+  homeMade = homeKey(g);
+  tileMode = g.face;
+  bool hasRow = g.row != Glance::NOTHING;
 
   // The hero card stays white in both themes, so it reads as the one thing to look at.
   int tall = hasRow ? 98 : 124;  // with nothing to add, the hero takes the room
   lv_obj_t* hero = box(scr, 8, 30, 304, tall, HERO, 24);
-  label(hero, top, &owlyFont14, HERO_INK, 18, hasRow ? 9 : 14);
+  label(hero, g.top, &owlyFont14, HERO_INK, 18, hasRow ? 9 : 14);
   int face = hasRow ? 82 : 92, room = 304 - face - 10 - 18 - 14;  // left of the tile, with air
-  float pitch = min(hasRow ? 6.0f : 6.6f, (float)room / (headline.length() * 6 - 1));
-  int middle = tall / 2 - lroundf(pitch * 3.5f) + (top.length() ? 0 : -8);
-  dotLabel(hero, headline, 18, middle, pitch, SIGNAL);
-  marquee(label(hero, sub, &owlyFont12, GREY, 18, tall - 23, room + 6));
+  float pitch = min(hasRow ? 6.0f : 6.6f, (float)room / (g.headline.length() * 6 - 1));
+  int middle = tall / 2 - lroundf(pitch * 3.5f) + (g.top.length() ? 0 : -8);
+  dotLabel(hero, g.headline, 18, middle, pitch, SIGNAL);
+  subWords.on(marquee(label(hero, g.sub, &owlyFont12, GREY, 18, tall - 23, room + 6)), &owlyFont12, g.sub);
   tile = box(hero, 304 - face - 10, (tall - face) / 2, face, face, 0x0C0C0E, 20);
   lv_obj_add_event_cb(tile, drawTile, LV_EVENT_DRAW_MAIN_END, nullptr);
-  pressable(hero, onOpen, waiting || running ? AGENTS : INBOX);
+  pressable(hero, onOpen, tileMode == TILE_WAVE || tileMode == TILE_RUN ? AGENTS : INBOX);
 
   if (hasRow) {
     lv_obj_t* row = box(scr, 8, 132, 304, 42, pal->card, 18);
     if (wallBackdrop()) lv_obj_set_style_bg_opa(row, 225, 0);
-    String title, line;
-    int inset = 14;
-    if (call) {
-      title = (st.call.ringing ? "Incoming call  " : "On a call  ") + st.call.who;
-      line = "Tap for call controls";
-    } else if (playing) {
-      title = np.title;
-      line = np.artist.length() ? np.artist : np.app;
-      if (mediaSource().length()) line += "  -  " + mediaSource();
-      equalizer(row, 14, 11, 20, 20, SIGNAL, mediaPlaying());
-      inset = 48;
-    } else if (message) {
-      title = st.notes[0].app + "  " + st.notes[0].title;
-      line = cfg.hide ? String("Tap to read") : st.notes[0].body;
-    } else {
-      title = "Not connected";
-      line = String("Pair with ") + bleName();
-    }
-    marquee(label(row, title, &owlyFont14, pal->text, inset, 4, 268 - inset));
-    marquee(label(row, line, &owlyFont12, pal->dim, inset, 23, 268 - inset));
+    int inset = g.row == Glance::PLAYING ? 48 : 14;
+    if (g.row == Glance::PLAYING) equalizer(row, 14, 11, 20, 20, SIGNAL, mediaPlaying());
+    titleWords.on(marquee(label(row, g.title, &owlyFont14, pal->text, inset, 4, 268 - inset)), &owlyFont14, g.title);
+    lineWords.on(marquee(label(row, g.line, &owlyFont12, pal->dim, inset, 23, 268 - inset)), &owlyFont12, g.line);
     label(row, LV_SYMBOL_RIGHT, &owlyFont14, pal->accent, 280, 13);
-    if (call) pressable(row, [](lv_event_t*) { uiShowCall(); });
-    else if (playing) pressable(row, onOpen, REMOTE);
-    else if (message) pressable(row, onOpen, INBOX);
+    if (g.row == Glance::CALL) pressable(row, [](lv_event_t*) { uiShowCall(); });
+    else if (g.row == Glance::PLAYING) pressable(row, onOpen, REMOTE);
+    else if (g.row == Glance::MESSAGE) pressable(row, onOpen, INBOX);
     else pressable(row, [](lv_event_t*) { showDevices(); });
   }
 
@@ -318,7 +354,7 @@ static bool backHome() {
 }
 static void enterHome() { picking = -1; }
 
-const App homeApp = {"Home", buildHome, tickHome, toggleQuiet, backHome, enterHome, true};
+const App homeApp = {"Home", buildHome, tickHome, toggleQuiet, backHome, enterHome, true, nullptr, nullptr, 0, 0, updateHome};
 
 // ---------------------------------------------------------------- gallery
 // One list of places, six to a page: the apps on the shelf, then the folders, then the apps from the
@@ -600,13 +636,12 @@ static bool justOpened = false;
 static int bubbleCard(int i) { return i - (CHOICES - 1); }               // its place in cardApps, or below 0
 static int bubbleLauncher(int i) { return i < ALL_APPS ? i : i + 1; }  // every one but Apps itself
 static uint32_t bubbleLook(int i) {
-  uint32_t look = 2166136261u;
-  auto add = [&](uint32_t v) { look = (look ^ v) * 16777619u; };
-  add(pal->bg), add(SIGNAL), add(paperTheme());
+  BuiltFrom look;
+  look.number(pal->bg).number(SIGNAL).number(paperTheme());
   int card = bubbleCard(i);
-  if (card < 0) return add(bubbleLauncher(i)), add(badgeFor(LAUNCHERS[bubbleLauncher(i)].page)), look;
-  for (char c : cardApps[card]) add(c);
-  return look;
+  if (card < 0) look.number(bubbleLauncher(i)).number(badgeFor(LAUNCHERS[bubbleLauncher(i)].page));
+  else look.text(cardApps[card].c_str());
+  return look.value;
 }
 static void bubbleDraw(lv_obj_t* on, int i, int x, int size) {
   int card = bubbleCard(i);
@@ -628,7 +663,16 @@ static void openMiddle() {
   if (appsBubbles()) bubblesOpenMiddle();
 }
 
+// The badges are all that news can change here. A new folder or page asks for its own redraw.
+static BuiltFrom appsMade;
+static BuiltFrom appsKey() {
+  BuiltFrom k;
+  return k.number(badgeFor(INBOX)).number(badgeFor(AGENTS));
+}
+static bool updateApps() { return appsKey() == appsMade; }
+
 static void buildApps(lv_obj_t* scr) {
+  appsMade = appsKey();
   endLift();  // whatever was being dragged belonged to the screen that is gone
   targetCount = 0;
   if (appsBubbles()) {
@@ -669,4 +713,4 @@ static void enterApps() {
 }
 
 static bool turnsPages() { return !appsBubbles(); }
-const App appsApp = {"Apps", buildApps, nullptr, openMiddle, backApps, enterApps, true, turn, turnsPages};
+const App appsApp = {"Apps", buildApps, nullptr, openMiddle, backApps, enterApps, true, turn, turnsPages, 0, 0, updateApps};

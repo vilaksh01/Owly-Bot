@@ -32,6 +32,7 @@ uint32_t themeAccent(int i);
 lv_color_t hex(uint32_t c);
 bool darkTheme();
 void applyTheme();
+bool themeStale();  // evening has come, or another theme was chosen, since the colours were last set
 
 // ---- time of day, as chosen in Settings ----
 String timeOfDay(int hour, int minute);   // "9:41 PM" or "21:41"

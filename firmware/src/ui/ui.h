@@ -28,7 +28,7 @@ void uiShowSplash();
 void uiShowSaver(int style);   // start a screensaver now
 void uiBusTest(Stream& out, uint32_t mhz);
 void uiHush();  // takes the banner away
-void uiTrace(bool on);  // print what each update of a page costs
+void uiTrace(bool on, bool all);  // print what each update of a page costs
 void uiBench(Stream& out);
 void uiPanelCheck(Stream& out);
 void uiPanelDrawn();  // call after drawing on the panel directly, so the next redraw sends every row
