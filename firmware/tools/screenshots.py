@@ -98,6 +98,9 @@ say("petname Pebble", 0.5)        # not the owner's own owl's name
 say("look 1 0", 1.5)               # dark, in the brand colour; not saved. Each picture then sets its own look
 say("page 0", 1.5)
 grab("home")
+say("press 60 200 1200", 1.5)      # hold a dock icon: every app at once
+grab("apps-all")
+say("page 0", 1)
 page(1, "apps")
 page(10, "calc")
 page(15, "clock")

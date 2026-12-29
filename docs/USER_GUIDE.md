@@ -459,7 +459,7 @@ the web page. Owly skips it if it has just restarted after a crash. **Settings >
 64 KB), or name a built-in one at the top of the script:
 
     -- icon: dice
-    -- colour: #32D74B      (optional)
+    -- colour: #32D74B      (optional: Owly picks one)
 
 Icons: `dice ball pencil heart star game music mic folder owl gear sun moon bell torch timer calc code wifi mail spark
 speaker bluetooth`.

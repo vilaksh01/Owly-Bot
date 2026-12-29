@@ -9,8 +9,8 @@ They are the six lines at the top of [`ui_kit.h`](../firmware/src/ui/ui_kit.h):
 
 1. One screen answers one question within a second.
 2. Touch targets are at least 44 px.
-3. One brand colour. The accent means "look here" and everything else is neutral. Green is kept for the things every
-   phone uses it for: charging, answering a call, and a yes.
+3. One brand colour. The accent means "look here" and everything else is neutral, but for the apps' icons, which have a
+   colour each. Green is kept for charging, answering a call, and a yes.
 4. Destructive things need a hold. Saying no is one tap.
 5. Every touch answers at once.
 6. Back is always in the same place: the arrow at the top left.
@@ -35,6 +35,14 @@ The theme has one accent and neutrals. Anything with colours of its own, such as
 lightness and chroma steps in OKLCH, not from a list of hex codes
 ([`core/colour.h`](../firmware/src/core/colour.h)), so the nine hues look alike in a light or a dark tone. Words on paper are at least 7:1, small marks and the accent at least 4.5:1, and every
 palette is checked in the tests. A new palette changes the hue only.
+
+### App icons
+
+An app is found by its colour before its name is read, so each has a hue of its own on a round disc, with one object in white and
+at most two details in another colour. The hues share their lightness and chroma ([`core/app_tone.h`](../firmware/src/core/app_tone.h)),
+so they look like one set, and the object is at least 3:1 on its disc for every hue (tested). A new app picks a hue its
+neighbours do not have, in [`ui/app_art.cpp`](../firmware/src/ui/app_art.cpp). A Lua app that names no colour gets one from its icon
+or its name. On e-paper the icons are plain, and inside an app they stay in the theme's colours.
 
 ## Drawing for a small screen
 

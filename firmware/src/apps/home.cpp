@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "services/alarms.h"
+#include "ui/app_art.h"
 #include "ui/app_icons.h"
 #include "apps/apps.h"
 #include "core/folders.h"
@@ -93,7 +94,6 @@ static void badge(lv_obj_t* parent, int x, int y, int count) {
   lv_obj_center(label(b, String(min(count, 99)), &owlyFont12, PAPER, 0, 0));
 }
 
-static uint32_t tileColour(const Launcher&) { return darkTheme() ? APP_DISC : INK; }
 
 static void onOpen(lv_event_t* e) { openPage((Page)(intptr_t)lv_event_get_user_data(e)); }
 
@@ -118,7 +118,7 @@ static void picker(lv_obj_t* scr) {  // every choice at once: four rows of five
     const Launcher& a = LAUNCHERS[i];
     lv_obj_t* cell = box(scr, 5 + (i % 5) * 62, 29 + (i / 5) * 52, 62, 49, pal->bg, 12);
     see_through(cell);
-    iconTile(cell, 15, 1, 32, tileColour(a), a.icon);
+    appTile(cell, 15, 1, 32, a.icon);
     lv_obj_align(label(cell, a.name, &owlyFont12, pal->text, 0, 0), LV_ALIGN_BOTTOM_MID, 0, -1);
     pressable(cell, onPick, i);
   }
@@ -191,7 +191,7 @@ static void dockCell(lv_obj_t* scr, int spot, int y, int size) {
   lv_obj_t* cell = box(scr, 16 + spot * 99, y - 3, 90, BOTTOM - (y - 3), pal->bg, 16);
   lv_obj_set_style_bg_color(cell, hex(pal->card), LV_STATE_PRESSED);
   see_through(cell);
-  iconTile(cell, (90 - size) / 2, 2, size, tileColour(a), a.icon);
+  appTile(cell, (90 - size) / 2, 2, size, a.icon);
   caption(cell, a.name, &owlyFont12, 0);
   badge(cell, 45 + size / 2 - 16, 0, badgeFor(a.page));
   pressable(cell, onOpen, a.page);
@@ -475,7 +475,7 @@ static void onLift(lv_event_t* e) {
   lifted = {(Kind)(v / 100), (int8_t)(v % 100)};
   lifting = true;
   if (lifted.kind == APP) {
-    ghost = iconTile(lv_layer_top(), 0, 0, 56, tileColour(LAUNCHERS[lifted.index]), LAUNCHERS[lifted.index].icon);
+    ghost = appTile(lv_layer_top(), 0, 0, 56, LAUNCHERS[lifted.index].icon);
   } else {
     ghost = box(lv_layer_top(), 0, 0, 56, 56, pal->raised, 14);
     appIconTile(ghost, -5, -5, lifted.index, cardApps[lifted.index], 66);
@@ -548,7 +548,7 @@ static lv_obj_t* appCell(lv_obj_t* scr, int place, int top, int height) {
 static void launcherCell(lv_obj_t* scr, int app, int place, int top, int height, int size) {
   const Launcher& a = LAUNCHERS[app];
   lv_obj_t* cell = appCell(scr, place, top, height);
-  iconTile(cell, (104 - size) / 2, 4, size, tileColour(a), a.icon);
+  appTile(cell, (104 - size) / 2, 4, size, a.icon);
   caption(cell, a.name, &owlyFont14, -3);
   badge(cell, 72, 2, badgeFor(a.page));
   pressable(cell, onOpen, a.page);
@@ -571,7 +571,7 @@ static void groupCell(lv_obj_t* scr, int place, int group) {
   int n = 0, all = spots(group, inside);
   for (int i = 0; i < all && n < 4; i++, n++) {
     int x = 6 + n % 2 * 30, y = 6 + n / 2 * 30;
-    if (inside[i].kind == APP) iconTile(folder, x, y, 24, tileColour(LAUNCHERS[inside[i].index]), LAUNCHERS[inside[i].index].icon);
+    if (inside[i].kind == APP) appTile(folder, x, y, 24, LAUNCHERS[inside[i].index].icon);
     else appIconTile(folder, x, y, inside[i].index, cardApps[inside[i].index], 24);
   }
   caption(cell, layout.name(group).c_str(), &owlyFont14, -3, 100);

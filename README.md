@@ -180,7 +180,7 @@ Pick your colours, a wallpaper and a screensaver. Dress the owl. Choose from ten
 [See every screen](docs/SCREENS.md).
 
 <p align="center">
-  <img src="docs/images/renders/yours.jpg" width="100%" alt="Apps, settings and Play mode">
+  <img src="docs/images/renders/yours.jpg" width="100%" alt="Apps, every app at once and Play mode">
 </p>
 <p align="center"><sub>Your apps &nbsp;·&nbsp; Your settings &nbsp;·&nbsp; Game pad or mouse</sub></p>
 

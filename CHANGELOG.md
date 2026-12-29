@@ -7,6 +7,7 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 ### Latest
 - A ring of light round the screen: an agent working, a question, yes, no, news, your voice
 - Approving lights the sides in green
+- A colour and a new icon for every app, Lua apps too
 - Install from the browser, on a page of its own
 - Screens update faster: only the rows that changed are sent to the panel
 - `panelcheck` over USB compares the panel with what should be on it

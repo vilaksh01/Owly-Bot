@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "core/app_tone.h"
 #include "core/edge_light.h"
 #include "core/sent_rows.h"
 #include "core/small_blocks.h"
@@ -669,6 +670,18 @@ static void colourTests() {
   CHECK(vivid <= 0xFFFFFF);
 }
 
+static void appTones() {
+  for (int hue = 0; hue < 360; hue += 3)
+    for (int kind = AppTone::Vivid; kind <= AppTone::Stone; kind++) {
+      AppTone t = appTone((AppTone::Kind)kind, hue);
+      CHECK(contrastRatio(t.ink, t.disc) >= 3);                               // the object reads on its round
+      CHECK(contrastRatio(t.shade, t.tint) >= (kind == AppTone::Sunny ? 2 : 3));
+      if (kind != AppTone::Slate) CHECK(contrastRatio(t.disc, 0x000000) >= 3);  // and the round on a dark screen
+    }
+  CHECK(appHue("dice.lua") == appHue("dice.lua") && appHue("dice.lua") != appHue("clock.lua"));
+  CHECK(appHue("") >= 0 && appHue("a long name with spaces.lua") < 360);
+}
+
 static void musicTests() {
   MusicLog log;
   TrackStat top[5];
@@ -1067,6 +1080,7 @@ int main() {
   controllerTests();
   textFitTests();
   colourTests();
+  appTones();
   musicTests();
   cardTests();
   pointerTests();
