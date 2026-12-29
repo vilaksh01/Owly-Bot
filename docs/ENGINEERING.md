@@ -6,6 +6,25 @@ easier. Where a program can check a rule, `tools/check.py` does. The rest is wha
 Much of this comes from *Software Engineering at Google* by Winters, Manshreck and Wright, which is free to read online
 and worth your time.
 
+## Question it first
+
+Read your own plan the way the toughest reviewer would, before you write it. Then write down the answers that matter.
+
+1. **What is the cause?** Follow the problem back to where it starts. Making a needless step cheaper is not the same as removing it.
+2. **What does the library or the chip already do?** Read its source or its manual before adding to it.
+3. **What is the simplest thing that would work?** Name one other way and say why it lost.
+4. **What would an expert in this attack?** Answer it, or change the plan.
+5. **What does the number say?** Measure the parts before and after, on a device, with real content. Keep a change only if the gain
+   is clear, and publish the results that did not improve too.
+6. **What do we not know?** Say so. "Not measured" is an answer; a guess dressed as a fact is not.
+
+When someone outside finds a better way, thank them, check it, and add a line here.
+
+| We did | The better question | What we learned |
+|---|---|---|
+| Skipped sending rows that had not changed | Why were they drawn again at all? | Pages were rebuilt whole on any news. LVGL already tracks what changed, if widgets are updated in place. Asked by readers of r/esp32 |
+| Sped the touchpad up by the distance moved since the last look | Does it depend on how often we look? | It did, so looking more often made the pointer slower. Speed is distance over time |
+
 ## Structure
 
 The firmware is layers, and each layer may use only those below it ([ARCHITECTURE.md](ARCHITECTURE.md)). Logic that needs

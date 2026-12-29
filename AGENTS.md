@@ -31,6 +31,13 @@ To try a Lua app on a connected Owly, over Bluetooth, with the bridge running:
 With a device on USB you can see and press the screen: `texts`, `touch X Y`, `drag X1 Y1 X2 Y2`, `page N`, `shot`,
 `audit`. Send `audit` on every screen you change.
 
+## Before you build
+
+Review your own plan as the toughest expert would: find the cause and not the symptom, check what the library already does, name a
+simpler way, and measure before and after on a device. Say what is not known. Disagree with a request when the facts do, and say
+why. The questions, and what we got wrong before, are in [ENGINEERING](docs/ENGINEERING.md#question-it-first): add a line when we learn
+something.
+
 ## Which page to read
 
 | You are | Read |
