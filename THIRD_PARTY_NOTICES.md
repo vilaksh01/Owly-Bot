@@ -37,7 +37,7 @@ into this project.
 
 | What | Version | Licence | From |
 |---|---|---|---|
-| ESP Web Tools, in `docs/install/vendor` (with the parts bundled in it) | 10.5.2 | Apache-2.0, text in `docs/install/vendor/LICENSE` | <https://github.com/esphome/esp-web-tools> |
+| ESP Web Tools, in `docs/install/vendor` (with the parts bundled in it; changed to send at 460800 baud) | 10.5.2 | Apache-2.0, text in `docs/install/vendor/LICENSE` | <https://github.com/esphome/esp-web-tools> |
 
 ## If you ship Owly in a product
 

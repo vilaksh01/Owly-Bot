@@ -67,7 +67,7 @@ allows, so it scans, and numbers and addresses are never broken in the middle. *
 | | Status |
 |---|---|
 | Lua programs and full-screen apps, live from your browser, your editor, or Owly | Works |
-| Installing from the browser | Try it: not tried with a board yet |
+| Installing from the browser | Works |
 | A simulator for your computer | Works: apps, and the whole device |
 | Add other people's apps after reading them | Works |
 | A program that starts with Owly | Works |
