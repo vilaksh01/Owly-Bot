@@ -217,6 +217,21 @@ def design():
     return run(sys.executable, "tools/design.py", "--check")
 
 
+def lua_calls():
+    """The device, the simulator and the user guide have the same owly.* calls."""
+    script = (ROOT / "firmware/src/script/script.cpp").read_text(encoding="utf-8")
+    device = set(re.findall(r'\{"(\w+)"', script.split("OWLY[] = {", 1)[1].split("nullptr", 1)[0]))
+    calls = (ROOT / "tools/simulate.py").read_text(encoding="utf-8").split("def calls", 1)[1].split("def run(self, path)", 1)[0]
+    simulator = set(re.findall(r'^\s+"(\w+)": ', calls, re.M))
+    guide = (ROOT / "docs/USER_GUIDE.md").read_text(encoding="utf-8")
+    problems = [f"owly.{name} is not in the simulator" for name in sorted(device - simulator)]
+    problems += [f"owly.{name} is only in the simulator" for name in sorted(simulator - device)]
+    problems += [f"owly.{name} is not in the user guide" for name in sorted(device) if not re.search(rf"\b{name}\(", guide)]
+    for problem in problems:
+        print("  " + problem)
+    return bool(device) and not problems
+
+
 def run(*command, env=None, cwd=ROOT):
     return subprocess.run(command, cwd=cwd, env=env).returncode == 0
 
@@ -226,7 +241,7 @@ def main():
     python = sys.executable
     steps = [("layers", layers), ("no keys or tokens", secrets), ("language fonts", fonts), ("authorship", authorship), ("file headers", headers),
              ("design files", design), ("links in the docs", doc_links), ("python lint", lint),
-             ("web page", web_page)]
+             ("web page", web_page), ("Lua calls", lua_calls)]
     if shutil.which("sh") and shutil.which("c++"):
         steps.append(("logic tests", lambda: run("sh", "firmware/test/run.sh")))
     steps += [("bridge tests", lambda: run(python, "test/test_bridge.py")),
