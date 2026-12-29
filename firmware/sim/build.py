@@ -21,7 +21,7 @@ LIBS = FIRMWARE / ".pio/libdeps/core2"
 BUILD = SIM / "build"
 # What talks to a radio or a chip; hardware.cpp stands in for all of it.
 REPLACED = {"hal/power.cpp", "hal/board.cpp", "hal/beat.cpp", "hal/recorder.cpp", "hal/volumes.cpp", "hal/ota.cpp",
-            "hal/lv_memory.cpp", "services/play.cpp"}
+            "hal/lv_memory.cpp", "hal/lamps.cpp", "services/play.cpp"}
 
 
 def sources():

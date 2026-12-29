@@ -88,6 +88,7 @@ void runnerPoll(bool screenOn) {
       M5.Display.startWrite();
       M5.Display.pushImage(0, TOP, APP_W, APP_H, (const lgfx::swap565_t*)shown);
       M5.Display.endWrite();  // the SD card shares these wires
+      uiPanelDrawn();
     }
   }
   if (!scriptRunning() && !ended) {  // it finished or stopped: say why

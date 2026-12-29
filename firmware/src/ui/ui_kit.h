@@ -5,8 +5,8 @@
 // The rules every screen follows:
 //   1. One screen answers one question within a second.
 //   2. Touch targets are at least 44 px.
-//   3. One brand colour. The accent means "look here"; everything else is neutral. Green is
-//      kept for the two things every phone uses it for: charging and answering a call.
+//   3. One brand colour. The accent means "look here"; everything else is neutral, but for the apps'
+//      icons, which have a colour each. Green is kept for charging, answering a call, and a yes.
 //   4. Destructive things need a hold; saying no is one tap.
 //   5. Every touch answers at once.
 //   6. Back is always in the same place.
@@ -18,10 +18,10 @@ struct Palette {
   uint32_t bg, card, raised, text, dim, accent, ok, info, warn;
 };
 extern const Palette* pal;
-const uint32_t GO_GREEN = 0x32D74B;  // charging and "answer" only
+const uint32_t GO_GREEN = 0x32D74B;  // charging, "answer" and yes
 
 const uint32_t PAPER = 0xFFFFFF, INK = 0x111114, GREY = 0x6B6B74;
-const uint32_t APP_DISC = 0xF4F4F6;  // app icons in the dark theme; INK in the light one
+const uint32_t APP_DISC = 0xF4F4F6;  // app icons on dark e-paper; INK on light. The others have their own (ui/app_art.h)
 // The chosen theme's colours. SIGNAL is the accent: headlines, icons, the dots on the owl.
 extern uint32_t SIGNAL, HERO, HERO_INK;
 

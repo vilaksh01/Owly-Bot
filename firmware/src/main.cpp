@@ -199,6 +199,14 @@ static void serviceSerial() {
         disableLoopWDT();  // it opens every screen in one go, which takes longer than the watchdog allows
         uiBench(Serial);
         enableLoopWDT();
+      } else if (line.startsWith("edge ")) {  // the ring of light and the side lights, for ten seconds
+        const char* const names[] = {"none", "work", "ask", "yes", "no", "news", "voice", "music", "calm"};
+        for (int i = 0; i < 9; i++)
+          if (line.substring(5) == names[i]) fxShow((edge::Look)i, 10000);
+      } else if (line == "torch on" || line == "torch off") {
+        fxTorch(line == "torch on");
+      } else if (line == "panelcheck") {
+        uiPanelCheck(Serial);
       } else if (line == "splash") {
         uiShowSplash();
       } else if (line == "rec") {

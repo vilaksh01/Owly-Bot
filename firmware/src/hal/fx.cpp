@@ -2,13 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "hal/fx.h"
 
-#include <Adafruit_NeoPixel.h>
-
-#include "hal/board.h"
 #include "hal/beat.h"
+#include "hal/lamps.h"
+#include "hal/recorder.h"
 #include <M5Unified.h>
 #include <esp_system.h>
 
+#include "core/colour.h"
 #include "core/media.h"
 #include "core/owl_mind.h"
 #include "core/settings.h"
@@ -17,32 +17,12 @@
 #include "ui/ui.h"
 #include "ui/ui_kit.h"
 
-using board::LED_COUNT;
-using board::LED_PIN;
 struct Rgb {
   uint8_t r = 0, g = 0, b = 0;
   Rgb() {}
   Rgb(uint32_t c) : r(c >> 16), g(c >> 8), b(c) {}
   Rgb(int red, int green, int blue) : r(red), g(green), b(blue) {}
-  Rgb scaled(float k) const { return Rgb(int(r * k), int(g * k), int(b * k)); }
-  void operator+=(const Rgb& o) {
-    r = min(255, r + o.r);
-    g = min(255, g + o.g);
-    b = min(255, b + o.b);
-  }
 };
-static Rgb blend(const Rgb& a, const Rgb& b, int t) {  // t: 0 = a, 255 = b
-  return Rgb(a.r + (b.r - a.r) * t / 255, a.g + (b.g - a.g) * t / 255, a.b + (b.b - a.b) * t / 255);
-}
-static Rgb leds[LED_COUNT];
-static Adafruit_NeoPixel strip(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);
-static void showLeds() {
-  for (int i = 0; i < LED_COUNT; i++) strip.setPixelColor(i, leds[i].r, leds[i].g, leds[i].b);
-  strip.show();
-}
-static void darkLeds() {
-  for (auto& l : leds) l = Rgb();
-}
 
 // ---- sound: soft mallet/bell chimes, synthesised once and then replayed ----
 static const uint32_t RATE = 22050;
@@ -251,21 +231,36 @@ void fxBuzzPoll() {
 }
 
 // ---- lights ----
-// Two bars of five, in the theme's colour like the screen, pushed to full saturation because
-// LEDs wash pastels out. Green only for charging.
+// Two bars of five, drawn by a task of their own (hal/lamps.cpp) from a copy of what loop() decided: the scene. What
+// goes on, and most events, are the same light as the ring on the screen, seen from the bars' places on it.
 static const uint32_t LED_RED = 0xFF1030, LED_GREEN = 0x00F050, LED_AQUA = 0x00E0C0, LED_ICE = 0x80A0FF;
 
-enum class Anim { None, Boot, Message, Fill, Urgent, Fall, Converge, Part, Swipe, Tap, Charge, Solid, Sparkle, Sigh };
-static Anim anim = Anim::None;
-static Rgb animColor;
-static uint32_t animStart = 0, animLength = 0;
-static int animValue = 0;  // swipe direction, or battery percent
-static Ambient mood = Ambient::None;
-static float progress = 0;
-static bool lit = false;
-
-// side 0 is LEDs 0-4, side 1 is LEDs 5-9; the chain runs as a ring. y: 0 bottom .. 4 top.
-static Rgb& at(int side, int y) { return leds[side ? 5 + y : 4 - y]; }
+enum class Anim { None, Boot, Ring, Fill, Urgent, Converge, Part, Swipe, Tap, Charge, Solid, Sparkle, Sigh };
+struct Scene {
+  Anim anim = Anim::None;
+  Rgb colour;
+  uint32_t start = 0, length = 0;
+  int value = 0;  // swipe direction, battery percent, or a Look
+  edge::Hues hues;  // of an event
+  Ambient mood = Ambient::None;
+  uint32_t moodSince = 0;
+  float progress = 0;
+  edge::Hues theme, song, feel;  // feel: the theme in the mood the owl is in
+  float pace = 1, light = 1;
+  float beat = 1.8f;
+  float bright = 0.27f;
+  bool torch = false;
+  lamp::Lamp torchLight;
+  bool on = false;
+};
+static Scene scene;
+static portMUX_TYPE sceneLock = portMUX_INITIALIZER_UNLOCKED;
+template <class Change>
+static void change(Change what) {
+  portENTER_CRITICAL(&sceneLock);
+  what(scene);
+  portEXIT_CRITICAL(&sceneLock);
+}
 
 // Screen colours are softened for the eye; make them pure enough for an LED.
 static Rgb vivid(uint32_t rgb) {
@@ -276,11 +271,14 @@ static Rgb vivid(uint32_t rgb) {
   return Rgb((r - cut) * 255 / top, (g - cut) * 255 / top, (b - cut) * 255 / top);
 }
 
-// Add light at level 0..1; squared, so fades look even to the eye.
+static lamp::Lamp wanted[lamp::COUNT];  // the task's own, from here to drawLamps()
+// Add light at level 0..1 of a colour as the LED takes it. side 0 is LEDs 0-4, side 1 is 5-9; y: 0 bottom .. 4 top.
+static lamp::Lamp& at(int side, int y) { return wanted[side ? 5 + y : 4 - y]; }
 static void glow(int side, int y, const Rgb& colour, float level) {
   if (y < 0 || y > 4 || level <= 0) return;
-  float l = min(1.0f, level);
-  at(side, y) += colour.scaled(l * sqrtf(l));
+  float l = min(1.0f, level) * sqrtf(min(1.0f, level)) / 255;  // so fades look even to the eye
+  lamp::Lamp& to = at(side, y);
+  to.r += colour.r * l, to.g += colour.g * l, to.b += colour.b * l;
 }
 static void both(int y, const Rgb& colour, float level) {
   glow(0, y, colour, level);
@@ -295,125 +293,127 @@ static float ease(float t) { return t * t * (3 - 2 * t); }
 static float swell(float t) { return t <= 0 || t >= 1 ? 0 : sinf(t * PI); }
 
 // The side lights' colour: the theme's, or a warm reading lamp for e-paper's black ink.
-static uint32_t lamp() { return paperTheme() ? 0xFFB060 : SIGNAL; }
+static uint32_t lampColour() { return paperTheme() ? 0xFFB060 : SIGNAL; }
 
 static void lights(Anim a, uint32_t rgb, uint32_t ms, int value = 0, bool urgent = false) {
   if (!cfg.lights || (saving() && !urgent)) return;
-  anim = a;
-  animColor = vivid(paperTheme() && rgb == SIGNAL ? lamp() : rgb);
-  animStart = millis();
-  animLength = ms;
-  animValue = value;
+  uint32_t shown = paperTheme() && rgb == SIGNAL ? lampColour() : rgb;
+  edge::Hues hues = edge::huesOf(shown);
+  change([&](Scene& to) {
+    to.anim = a, to.colour = vivid(shown), to.start = millis(), to.length = ms, to.value = value, to.hues = hues;
+  });
 }
+static bool playing() { return scene.anim != Anim::None; }
 
-// Colours drawn from the track's name, so each song has its own, drifting along the bars to a beat. The
-// phone does not send the sound, only its name: without the microphone the pulse is a groove, not the audio.
-static Rgb hue(float degrees, float level) {
-  float h = fmodf(degrees, 360.0f) / 60.0f, f = h - floorf(h), q = 1 - f;
-  float r = 0, g = 0, b = 0;
-  switch ((int)h % 6) {
-    case 0: r = 1, g = f; break;
-    case 1: r = q, g = 1; break;
-    case 2: g = 1, b = f; break;
-    case 3: g = q, b = 1; break;
-    case 4: r = f, b = 1; break;
-    default: r = 1, b = q; break;
-  }
-  return Rgb(((int)(r * 255 * level) << 16) | ((int)(g * 255 * level) << 8) | (int)(b * 255 * level));
-}
-
-static void musicLights(uint32_t now) {
-  uint32_t seed = 2166136261u;
-  for (char c : np.title) seed = (seed ^ (uint8_t)c) * 16777619u;
-  float base = seed % 360, beat = 1.6f + (seed >> 9) % 9 * 0.1f;  // 96 to 156 beats a minute
-  float t = now / 1000.0f;
-  float bass = 0, treble = 0, loud = 0;
-  beatBands(bass, treble, loud);
-  bool heard = beatPulse(now) >= 0;  // the microphone has the beat: otherwise a groove of the song's own
-  // Heard: the left bars follow the bass and the right the treble, each beat climbs them, and the
-  // colour leans warm for a deep sound and cool for a bright one. Calm music is softer, loud music whiter on the beat.
-  float lean = (treble - bass) * 70;
-  float calm = 0.55f + 0.45f * loud;
+// The ring's light where the bars are. `most` keeps what goes on all day below what happens now.
+static void ringLights(edge::Look look, float t, const edge::Hues& hues, const edge::Sound& sound, float most) {
+  if (edge::lightOver(look, t)) return;
   for (int side = 0; side < 2; side++)
     for (int y = 0; y < 5; y++) {
-      float level;
-      Rgb colour;
-      if (heard) {
-        float band = min(1.0f, (side ? treble : bass) * 1.5f);
-        float bar = constrain(band * 5 - y, 0.0f, 1.0f);  // how much of this bar's height the sound reaches
-        float pulse = beatPulse(now, y * 35);
-        level = (0.05f + 0.4f * bar + 0.55f * pulse) * calm;
-        colour = blend(hue(base + lean + y * 22 + side * 40 + sinf(t * 0.35f) * 20, 1), Rgb(255, 255, 255), (uint8_t)(pulse * loud * 80));
-      } else {
-        float wave = 0.5f + 0.5f * sinf(t * beat * 2 * PI - y * 0.9f + side * 1.7f);
-        level = 0.06f + 0.5f * powf(wave, 3);  // short bright pulses with a dim glow between
-        colour = hue(base + y * 24 + side * 50 + sinf(t * 0.35f) * 30, 1);
-      }
-      glow(side, y, colour, level);
+      edge::Light l = edge::lightAt(look, t, lamp::place(side, y), hues, sound);
+      lamp::Lamp add = lamp::of(l.colour, l.strength * most), &to = at(side, y);
+      to.r += add.r, to.g += add.g, to.b += add.b;
     }
 }
 
-static void frame(float t, uint32_t now) {
-  switch (anim) {
-    case Anim::Boot:  // the brand colour rising, with a bright crest
+edge::Sound fxSound() {
+  edge::Sound sound;
+  sound.voice = recLevel() / 255.0f;
+  sound.beat = scene.beat;
+  uint32_t now = millis();
+  beatBands(sound.bass, sound.treble, sound.loud);
+  for (int i = 0; i < 5; i++) sound.pulse[i] = beatPulse(now, i * 35);
+  return sound;
+}
+
+// What the bars do while nothing else happens.
+static void moodLights(const Scene& s, uint32_t now) {
+  static float calm = 0;  // seconds of breathing, faster or slower with the mood, so a new mood never makes it jump
+  static uint32_t before = 0;
+  calm += min<uint32_t>(now - before, 40) / 1000.0f * s.pace;
+  before = now;
+  float t = (now - s.moodSince) / 1000.0f;
+  switch (s.mood) {
+    case Ambient::Waiting: ringLights(edge::Look::Ask, t, s.theme, {}, 0.95f); break;
+    case Ambient::Working: ringLights(edge::Look::Work, t, s.theme, {}, 0.62f); break;
+    case Ambient::Music: ringLights(edge::Look::Music, t, s.song, fxSound(), 1); break;
+    case Ambient::Recording: {  // red, whatever the theme: the microphone is on. It climbs with your voice
+      float loud = recLevel() / 255.0f * 5;
+      for (int y = 0; y < 5; y++) both(4 - y, Rgb(LED_RED), 0.30f + 0.05f * sinf(now / 500.0f) + 0.6f * constrain(loud - y, 0.0f, 1.0f));
+      break;
+    }
+    case Ambient::Focus:  // the bars fill as the session goes by, and the light at the top of them breathes
       for (int y = 0; y < 5; y++) {
-        float wave = ease(min(1.0f, t * 2.2f - y * 0.18f));
-        if (t * 2.2f - y * 0.18f <= 0) continue;
-        Rgb c = blend(vivid(lamp()), Rgb(LED_ICE), (uint8_t)(swell(t) * 70));
-        both(y, c, wave * min(1.0f, (1 - t) * 2.5f));
+        float full = constrain(s.progress * 5 - y, 0.0f, 1.0f), here = full < 1 ? 0.25f * (0.5f + 0.5f * sinf(now / 700.0f)) : 0;
+        if (full > 0 || y == (int)(s.progress * 5)) both(y, Rgb(LED_AQUA), 0.5f * full + here);
       }
       break;
-    case Anim::Message:  // two comets rise, one after the other, in the app's colour
-      for (int k = 0; k < 2; k++) {
-        float u = (t - k * 0.38f) / 0.62f;
-        if (u <= 0 || u >= 1) continue;
-        float head = ease(u) * 8 - 1;
-        for (int y = 0; y < 5; y++) {
-          float behind = head - y;
-          if (behind >= -0.8f) both(y, animColor, behind < 0 ? 1 + behind : 1 - behind / 3.2f);
-        }
+    case Ambient::LowBattery:
+      if (now % 9000 < 700) both(0, Rgb(LED_RED), swell((now % 9000) / 700.0f) * 0.8f);
+      break;
+    case Ambient::Unread: {  // asleep, with something to read: a heartbeat from the middle every few seconds
+      uint32_t m = now % 7000;
+      for (int y = 0; y < 5; y++) {
+        float late = fabsf(y - 2) * 90, level = max(swell((m - late) / 420.0f), 0.7f * swell((m - late - 480) / 520.0f));
+        both(y, vivid(s.theme.stop[0]), level * (1 - fabsf(y - 2) * 0.3f));
       }
+      break;
+    }
+    default: ringLights(edge::Look::Calm, 1 + calm, s.feel, {}, s.light);
+  }
+}
+
+static void eventLights(const Scene& s, float t, uint32_t now) {
+  const Rgb& colour = s.colour;
+  switch (s.anim) {
+    case Anim::Ring: ringLights((edge::Look)s.value, (now - s.start) / 1000.0f, s.hues, {}, 1); break;
+    case Anim::Boot:  // the theme's colours rising, with a bright crest
+      for (int side = 0; side < 2; side++)
+        for (int y = 0; y < 5; y++) {
+          float in = t * 2.2f - y * 0.18f;
+          if (in <= 0) continue;
+          lamp::Lamp add = lamp::of(edge::flow(lamp::place(side, y) - t * 0.8f, s.theme), ease(min(1.0f, in)) * min(1.0f, (1 - t) * 2.5f));
+          lamp::Lamp& to = at(side, y);
+          to.r += add.r, to.g += add.g, to.b += add.b;
+          glow(side, y, Rgb(255, 255, 255), 0.6f * swell(in / 0.6f));
+        }
       break;
     case Anim::Fill: {  // fills to the top, a white glint, then fades
       float level = min(1.0f, t / 0.45f) * 5;
       float fade = t < 0.6f ? 1 : (1 - t) / 0.4f;
-      for (int y = 0; y < 5; y++) both(y, animColor, min(1.0f, level - y) * fade);
+      for (int y = 0; y < 5; y++) both(y, colour, min(1.0f, level - y) * fade);
       dot(4, Rgb(150, 150, 150), swell((t - 0.4f) / 0.25f), 1.2f);
       break;
     }
     case Anim::Urgent: {  // the bars take turns, calmly enough not to strobe
       int beat = (int)(t * 5);
       float u = t * 5 - beat;
-      for (int y = 0; y < 5; y++) glow(beat % 2, y, animColor, swell(u) * (1 - fabsf(y - 2) * 0.12f));
+      for (int y = 0; y < 5; y++) glow(beat % 2, y, colour, swell(u) * (1 - fabsf(y - 2) * 0.12f));
       break;
     }
-    case Anim::Fall:  // drains from the top: no
-      for (int y = 0; y < 5; y++) both(y, animColor, swell((t * 1.7f - (4 - y) * 0.14f)));
-      break;
     case Anim::Converge: {  // two points meet in the middle and bloom
       if (t < 0.5f) {
         float u = ease(t * 2);
-        dot(u * 2, animColor, 1);
+        dot(u * 2, colour, 1);
         dot(4 - u * 2, Rgb(LED_ICE), 1);
       } else {
         float u = (t - 0.5f) * 2;
-        for (int y = 0; y < 5; y++) both(y, animColor, (1 - u) * (1.2f - fabsf(y - 2) * 0.25f));
+        for (int y = 0; y < 5; y++) both(y, colour, (1 - u) * (1.2f - fabsf(y - 2) * 0.25f));
       }
       break;
     }
     case Anim::Part:  // from the middle outwards, fading
-      dot(2 - ease(t) * 2.6f, animColor, 1 - t);
-      dot(2 + ease(t) * 2.6f, animColor, 1 - t);
+      dot(2 - ease(t) * 2.6f, colour, 1 - t);
+      dot(2 + ease(t) * 2.6f, colour, 1 - t);
       break;
     case Anim::Swipe:  // light crosses the device the way your finger went
       for (int k = 0; k < 2; k++) {
-        int side = animValue > 0 ? k : 1 - k;  // forward: right bar first, then left
-        float level = swell((t - k * 0.3f) / 0.7f);
-        for (int y = 1; y <= 3; y++) glow(side, y, animColor, level * (y == 2 ? 0.9f : 0.6f));
+        int side = s.value > 0 ? k : 1 - k;  // forward: right bar first, then left
+        for (int y = 0; y < 5; y++) glow(side, y, colour, swell((t - k * 0.3f) / 0.7f) * (0.95f - fabsf(y - 2) * 0.25f));
       }
       break;
     case Anim::Solid:
-      for (int y = 0; y < 5; y++) both(y, animColor, 1);
+      for (int y = 0; y < 5; y++) both(y, colour, 1);
       break;
     case Anim::Sparkle: {  // each light twinkles on its own beat, and all fade out together
       float fade = t < 0.75f ? 1 : (1 - t) / 0.25f;
@@ -421,85 +421,109 @@ static void frame(float t, uint32_t now) {
         for (int y = 0; y < 5; y++) {
           float phase = fmodf(now / 520.0f + (side * 5 + y) * 0.37f, 1.0f);
           float twinkle = powf(0.5f - 0.5f * cosf(phase * 2 * PI), 4);
-          glow(side, y, (y + side) % 2 ? animColor : Rgb(0xFFFFFF), twinkle * fade * 0.9f);
+          glow(side, y, (y + side) % 2 ? colour : Rgb(0xFFFFFF), twinkle * fade * 0.9f);
         }
       break;
     }
     case Anim::Sigh:  // a slow fall from the top, the way a breath goes out
-      dot(4 - ease(t) * 4.2f, animColor, 0.55f * (1 - t), 1.8f);
+      dot(4 - ease(t) * 4.2f, colour, 0.55f * (1 - t), 1.8f);
       break;
-    case Anim::Tap:
-      both(2, animColor, swell(t) * 0.7f);
+    case Anim::Tap:  // a drop: from the middle outwards
+      for (int y = 0; y < 5; y++) both(y, colour, 0.7f * swell(t * 1.5f - fabsf(y - 2) * 0.22f) * (1 - fabsf(y - 2) * 0.2f));
       break;
     case Anim::Charge: {  // the bars fill to the battery level
-      float shown = ease(min(1.0f, t / 0.45f)) * animValue / 20.0f;
+      float shown = ease(min(1.0f, t / 0.45f)) * s.value / 20.0f;
       float fade = t < 0.8f ? 1 : (1 - t) / 0.2f;
       for (int y = 0; y < 5; y++) both(y, Rgb(LED_GREEN), min(1.0f, shown - y) * fade);
-      int top = min(4, animValue / 20);
+      int top = min(4, s.value / 20);
       if (t > 0.45f) both(top, Rgb(LED_GREEN), swell(fmodf((t - 0.45f) * 4, 1)) * 0.6f * fade);
       break;
     }
-    default:
-      if (mood == Ambient::Waiting) {  // slow amber breathing: something needs you
-        float b = 0.25f + 0.75f * (0.5f - 0.5f * cosf(now / 3200.0f * 2 * PI));
-        for (int y = 0; y < 5; y++) both(y, vivid(lamp()), b * (1 - fabsf(y - 2) * 0.13f));
-      } else if (mood == Ambient::Working) {  // a quiet wave of aqua and violet drifting up
-        for (int y = 0; y < 5; y++) {
-          float w = 0.5f - 0.5f * cosf((now / 2400.0f - y / 5.0f) * 2 * PI);
-          both(y, vivid(lamp()), 0.04f + 0.34f * w);  // one colour, flowing
-        }
-      } else if (mood == Ambient::Recording) {  // a steady red light: the microphone is on
-        float b = 0.45f + 0.2f * sinf(now / 500.0f);
-        both(4, Rgb(LED_RED), b);
-      } else if (mood == Ambient::Focus) {  // the bars fill as the session goes by
-        for (int y = 0; y < 5; y++) both(y, Rgb(LED_AQUA), 0.55f * min(1.0f, max(0.0f, progress * 5 - y)));
-      } else if (mood == Ambient::Music) {
-        musicLights(now);
-      } else if (mood == Ambient::LowBattery) {
-        if (now % 9000 < 500) both(0, Rgb(LED_RED), swell((now % 9000) / 500.0f) * 0.8f);
-      } else if (mood == Ambient::None) {  // awake and calm: the theme colour, breathing slowly
-        float b = 0.34f + 0.08f * sinf(now / 900.0f);
-        for (int y = 0; y < 5; y++) both(y, vivid(lamp()), b - fabsf(y - 2) * 0.05f);
-      } else {  // unread while asleep: a violet heartbeat every few seconds
-        uint32_t m = now % 7000;
-        float b = max(swell(m / 260.0f), m > 340 ? swell((m - 340) / 300.0f) * 0.7f : 0.0f);
-        both(2, vivid(lamp()), b);
-      }
+    default: break;
   }
 }
 
-static bool glowing() { return cfg.glow != 2 && (cfg.glow == 1 || !saving()) && uiScreenOn(); }
+// Called by the lamps' task. Whatever changes, the light eases from what it was to what it should be.
+static bool drawLamps(lamp::Lamp out[lamp::COUNT]) {
+  portENTER_CRITICAL(&sceneLock);
+  Scene s = scene;
+  portEXIT_CRITICAL(&sceneLock);
+  static uint32_t before = 0;
+  uint32_t now = millis();
+  float ms = min<uint32_t>(now - before, 40);
+  before = now;
+  for (auto& l : wanted) l = lamp::Lamp();
+  bool event = s.anim != Anim::None && now - s.start < s.length && (!s.torch || s.anim == Anim::Urgent);
+  bool over = s.anim == Anim::Tap || s.anim == Anim::Swipe;  // these play on top of what goes on
+  if (s.on && !s.torch && (!event || over)) moodLights(s, now);
+  if (event) eventLights(s, (float)(now - s.start) / s.length, now);
+  float most = 0;
+  bool quick = event || s.mood == Ambient::Music;
+  for (int i = 0; i < lamp::COUNT; i++) {
+    lamp::Lamp& w = wanted[i];
+    w = s.torch && !event ? s.torchLight : lamp::Lamp(min(w.r, 1.0f) * s.bright, min(w.g, 1.0f) * s.bright, min(w.b, 1.0f) * s.bright);
+    out[i] = lamp::towards(out[i], w, ms, quick ? 12 : 60, quick ? 45 : 180);
+    most = max(most, max(out[i].r, max(out[i].g, out[i].b)));
+  }
+  return event || s.on || s.torch || most > 0.001f;
+}
+
+// A saver turns off every light that is only for show. What you must not miss still shows: an alarm, a low battery, the
+// microphone. "On" in Settings holds against the gentle saver, not against the strong one.
+static bool glowing() { return cfg.glow != 2 && (cfg.glow == 1 ? saving() < 2 : !saving()) && uiScreenOn(); }
+
+bool fxTorchOn() { return scene.torch; }
+void fxTorch(bool on) {
+  uint32_t rgb = (uint32_t)cfg.torch[0] << 16 | (uint32_t)cfg.torch[1] << 8 | cfg.torch[2];
+  float level = cfg.torchLevel / 100.0f;
+  lamp::Lamp light = lamp::torch(rgb, saving() == 2 ? min(level, 0.35f) : saving() ? min(level, 0.6f) : level);
+  change([&](Scene& to) { to.torch = on, to.torchLight = light; });
+}
 
 static bool ambientAllowed() {
   if (!cfg.lights) return false;
-  if (mood == Ambient::None) return glowing();
-  return !saving() || mood == Ambient::LowBattery || mood == Ambient::Recording;
+  if (scene.mood == Ambient::None) return glowing();
+  return !saving() || scene.mood == Ambient::LowBattery || scene.mood == Ambient::Recording;
 }
 
 static bool boosted = false;
+static int feeling = OWL_AWAKE;
+void fxFeel(int moodNow) { feeling = moodNow; }
 
 static void lightsPoll() {
-  static uint32_t lastFrame = 0;
+  static uint32_t themeOf = 1;
+  static int feltOf = -1;
+  static String titleOf = "-";
   uint32_t now = millis();
-  if (now - lastFrame < 20) return;
-  lastFrame = now;
-  if (anim != Anim::None && now - animStart >= animLength) anim = Anim::None;
-  if (anim == Anim::None && !ambientAllowed()) {
-    if (lit) {
-      darkLeds();
-      showLeds();
-      lit = false;
-    }
-    // The booster that feeds them draws current even when they are dark.
-    if (boosted && !cableIn()) M5.Power.setExtOutput(boosted = false);
-    return;
+  if (playing() && now - scene.start >= scene.length) change([](Scene& s) { s.anim = Anim::None; });
+  if (themeOf != lampColour() || feltOf != feeling) {
+    themeOf = lampColour(), feltOf = feeling;
+    lamp::Feeling felt = lamp::feelingOf((Mood)feeling);
+    edge::Hues hues = edge::huesOf(themeOf), feel = felt.colour ? edge::huesOf(felt.colour) : hues;
+    change([&](Scene& s) { s.theme = hues, s.feel = feel, s.pace = felt.pace, s.light = felt.light; });
   }
-  if (!boosted) M5.Power.setExtOutput(boosted = true);
-  darkLeds();
-  frame(anim == Anim::None ? 0 : (float)(now - animStart) / animLength, now);
-  strip.setBrightness(cfg.lights == 1 ? 70 : 140);  // at full strength they glare across a desk
-  showLeds();
-  lit = true;
+  if (titleOf != np.title) {  // each song has colours, and a groove, of its own
+    titleOf = np.title;
+    uint32_t seed = 2166136261u;
+    for (char c : np.title) seed = (seed ^ (uint8_t)c) * 16777619u;
+    edge::Hues hues = edge::huesOf(oklchToRgb(0.66f, 0.22f, seed % 360));
+    float beat = 1.6f + (seed >> 9) % 9 * 0.1f;  // 96 to 156 beats a minute
+    change([&](Scene& s) { s.song = hues, s.beat = beat; });
+  }
+  static int saver = 0;
+  if (saver != saving()) {
+    saver = saving();
+    if (scene.torch) fxTorch(true);  // as bright as is allowed now
+  }
+  bool on = ambientAllowed();
+  float bright = cfg.lights == 1 ? 0.27f : 0.55f;  // at full strength they glare across a desk
+  change([&](Scene& s) { s.on = on, s.bright = bright; });
+  if (on || playing() || scene.torch) {
+    if (!boosted) M5.Power.setExtOutput(boosted = true);
+    if (lampsDark()) lampsWake();
+  } else if (boosted && lampsDark() && !cableIn()) {
+    M5.Power.setExtOutput(boosted = false);  // the booster that feeds them draws current even when they are dark
+  }
 }
 
 // ---- events ----
@@ -511,8 +535,7 @@ void fxBegin() {
   motorOff();
   esp_register_shutdown_handler(motorOff);  // runs before any restart we ask for
   M5.Power.setExtOutput(boosted = true);  // 5 V for the side lights
-  strip.begin();
-  strip.show();
+  lampsBegin(drawLamps);
 }
 
 // An alarm clock that stays silent because the volume was down has failed, so this one plays
@@ -549,11 +572,11 @@ void fxAlarm(bool on) {
   if (speakerOn) M5.Speaker.stop();
   patternLen = 0;
   M5.Power.setVibration(0);
-  anim = Anim::None;
+  change([](Scene& to) { to.anim = Anim::None; });
 }
 
 void fxPoll() {
-  beatPoll(mood == Ambient::Music && cfg.beatMic && cfg.vibes && ambientAllowed() && !audioHeld && !alarmOn && !speakerOn);
+  beatPoll(scene.mood == Ambient::Music && cfg.beatMic && cfg.vibes && ambientAllowed() && !audioHeld && !alarmOn && !speakerOn);
   alarmPoll();
   soundPoll();
   fxBuzzPoll();
@@ -585,42 +608,44 @@ void alert(Alert level, uint32_t color) {
   } else if (level == Alert::Normal) {
     play(S_NOTIFY);
     buzz({90, 80, 90}, true);
-    lights(Anim::Message, color ? color : lamp(), 1500);
+    lights(Anim::Ring, color ? color : lampColour(), 1600, (int)edge::Look::News);
   } else {
     play(S_DONE);
     buzz({70});
-    lights(Anim::Fill, color ? color : lamp(), 1100);
+    lights(Anim::Fill, color ? color : lampColour(), 1100);
   }
+  if (level != Alert::Strong) fxShowEdge(edge::Look::News, color ? color : lampColour());
   if (level == Alert::Strong || saving() < 2) uiWake();  // max saver: only urgent lights the screen
 }
 
 void fxTap() {
   play(S_TAP);
   tick();
-  if (anim == Anim::None) lights(Anim::Tap, LED_ICE, 220);
+  if (!playing()) lights(Anim::Tap, LED_ICE, 420);
 }
 
 void fxPage(int direction) {
   play(direction > 0 ? S_FORWARD : S_BACK);
-  lights(Anim::Swipe, SIGNAL, 360, direction);
+  lights(Anim::Swipe, SIGNAL, 420, direction);
 }
 
 void fxDecision(bool allowed) {
+  fxShowEdge(allowed ? edge::Look::Yes : edge::Look::No, 0);
   if (allowed) {
     play(S_APPROVE);
     buzz({60, 60, 160});
-    lights(Anim::Fill, SIGNAL, 1000);
+    lights(Anim::Ring, LED_GREEN, 1300, (int)edge::Look::Yes);  // as the ring on the screen does
   } else {
     play(S_DENY);
     buzz({120, 80, 120});
-    lights(Anim::Fall, LED_RED, 800);
+    lights(Anim::Ring, LED_RED, 1000, (int)edge::Look::No);
   }
 }
 
 void fxConnect(bool on) {
   if (on) {
     play(S_ON);
-    if (anim != Anim::Boot) lights(Anim::Converge, SIGNAL, 900);
+    if (scene.anim != Anim::Boot) lights(Anim::Converge, SIGNAL, 900);
   } else {
     play(S_OFF);
     lights(Anim::Part, SIGNAL, 700);
@@ -645,8 +670,36 @@ void fxCharge(int percent) {
   lights(Anim::Charge, LED_GREEN, 2500, percent);
 }
 
-void fxAmbient(Ambient m) { mood = m; }
-void fxProgress(float done) { progress = done; }
+void fxAmbient(Ambient m) {
+  if (m != scene.mood) change([&](Scene& s) { s.mood = m, s.moodSince = millis(); });
+}
+
+static edge::Look edgeLook = edge::Look::None;  // a moment that plays over whatever goes on
+static edge::Hues edgeHues;
+static uint32_t edgeSince = 0, edgeLasts = 0;
+void fxShowEdge(edge::Look look, uint32_t colour, uint32_t ms) {
+  edgeLook = look, edgeHues = edge::huesOf(colour), edgeSince = millis(), edgeLasts = ms ? ms : 1600;
+}
+void fxShow(edge::Look look, uint32_t ms) {
+  uint32_t colour = look == edge::Look::Music ? scene.song.stop[0] : lampColour();
+  fxShowEdge(look, colour, ms);
+  if (look == edge::Look::None) change([](Scene& to) { to.anim = Anim::None; });
+  else lights(Anim::Ring, colour, ms, (int)look);
+}
+edge::Look fxEdge(edge::Hues& hues, uint32_t& since) {
+  if (edgeLook != edge::Look::None && millis() - edgeSince < edgeLasts) {
+    hues = edgeHues, since = edgeSince;
+    return edgeLook;
+  }
+  edgeLook = edge::Look::None;
+  hues = scene.mood == Ambient::Music ? scene.song : scene.theme, since = scene.moodSince;
+  return scene.mood == Ambient::Waiting     ? edge::Look::Ask
+         : scene.mood == Ambient::Working   ? edge::Look::Work
+         : scene.mood == Ambient::Recording ? edge::Look::Voice
+         : scene.mood == Ambient::Music     ? edge::Look::Music
+                                            : edge::Look::None;
+}
+void fxProgress(float done) { change([&](Scene& s) { s.progress = done; }); }
 
 void fxTone(uint32_t hz, uint32_t ms) {
   if (audioHeld || !cfg.sound) return;
@@ -664,11 +717,11 @@ void fxBuzz(uint32_t ms) {
 
 void fxLight(uint32_t rgb, uint32_t ms) {
   if (ms) lights(Anim::Solid, rgb, min<uint32_t>(ms, 60000), 0, true);
-  else anim = Anim::None;
+  else change([](Scene& to) { to.anim = Anim::None; });
 }
 
 void fxTest(Stream& out) {
-  out.printf("leds: setting=%u glow=%s saver=%d 5V-output=%d\n", cfg.lights, cfg.glow == 2 ? "off" : "on", saving(),
-             (int)M5.Power.getExtOutput());
+  out.printf("leds: setting=%u glow=%s saver=%d 5V-output=%d draw=%u us\n", cfg.lights, cfg.glow == 2 ? "off" : "on", saving(),
+             (int)M5.Power.getExtOutput(), (unsigned)lampsMicros());
   fxLight(0xFFFFFF, 3000);
 }

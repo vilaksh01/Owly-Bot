@@ -11,6 +11,7 @@
 //   approval   Deny              Later                  hold to approve
 #include "ui/ui.h"
 #include "services/screenshot.h"
+#include "ui/edge_glow.h"
 #include "ui/emoji.h"
 
 #include <M5Unified.h>
@@ -32,6 +33,7 @@
 #include "services/play.h"
 #include "services/protocol.h"
 #include "hal/recorder.h"
+#include "core/sent_rows.h"
 #include "core/settings.h"
 #include "ui/splash.h"
 #include "core/state.h"
@@ -52,7 +54,7 @@ static const App* const APPS_BY_PAGE[PAGE_COUNT] = {&homeApp,  &appsApp,  &inbox
                                                     &remoteApp, &recorderApp, &filesApp, &petApp,
                                                     &playApp,  &settingsApp, &calcApp,  &focusApp, &scriptsApp, &wifiApp,
                                                     &runnerApp, &clockApp, &todoApp, &notesApp,
-                                                    &spendApp, &weatherApp, &cardsApp};
+                                                    &spendApp, &weatherApp, &cardsApp, &torchApp};
 
 static Page page = HOME;
 static Page stack[PAGE_COUNT];
@@ -71,6 +73,8 @@ static int brightness = 0;
 static uint16_t* capture = nullptr;  // only while taking a screenshot
 static uint16_t* slideBuf = nullptr;  // the next screen, drawn off the display
 static bool drawingAside = false;
+static SentRows sentRows;
+static uint32_t rowsDrawn = 0, rowsSent = 0;  // for the bench
 static lv_indev_t* touchInput = nullptr;
 
 static lv_obj_t *callLayer, *updateLayer;
@@ -286,6 +290,7 @@ static void slide(int direction) {
     fxBuzzPoll();
   }
   M5.Display.endWrite();
+  sentRows.forget();
 }
 
 static void onGesture(lv_event_t*) {
@@ -1325,21 +1330,30 @@ static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
   int w = a->x2 - a->x1 + 1, h = a->y2 - a->y1 + 1;
   fxBuzzPoll();
   if (paperTheme()) paperPixels((uint16_t*)px, a->x1, a->y1, w, h);
+  edgeGlowUnder((const uint16_t*)px, a->x1, a->y1, w, h);
   if (drawingAside) {
     for (int row = 0; row < h; row++)
       memcpy(slideBuf + (a->y1 + row) * 320 + a->x1, (const uint16_t*)px + row * w, w * 2);
     lv_display_flush_ready(d);
     return;
   }
+  edgeGlowOver((uint16_t*)px, a->x1, a->y1, w, h);
   if (capture)
     for (int row = 0; row < h; row++) {
       uint16_t* to = capture + (a->y1 + row) * 320 + a->x1;
       const uint16_t* from = (const uint16_t*)px + row * w;
       for (int x = 0; x < w; x++) to[x] = __builtin_bswap16(from[x]);
     }
-  if (M5.Display.getStartCount() == 0) M5.Display.startWrite();
-  M5.Display.pushImageDMA(a->x1, a->y1, w, h, (const lgfx::swap565_t*)px);
-  if (lv_display_flush_is_last(d)) {  // give the bus back: the SD card shares it
+  // The other buffer may still be on its way, and is drawn into next. Sending would wait for it; skipping must too.
+  M5.Display.waitDMA();
+  rowsDrawn += h;
+  int first, count;
+  for (int from = 0; sentRows.next((const uint16_t*)px, a->x1, a->y1, w, h, from, first, count); from = first + count) {
+    if (M5.Display.getStartCount() == 0) M5.Display.startWrite();
+    M5.Display.pushImageDMA(a->x1, a->y1 + first, w, count, (const lgfx::swap565_t*)px + first * w);
+    rowsSent += count;
+  }
+  if (lv_display_flush_is_last(d) && M5.Display.getStartCount()) {  // give the bus back: the SD card shares it
     M5.Display.waitDMA();
     M5.Display.endWrite();
   }
@@ -1406,6 +1420,7 @@ static uint32_t sleptAt = 0;
 static void endSaver() {
   if (!saverRunning()) return;
   saverStop();
+  sentRows.forget();
   Serial.println("saver: ended");
   if (!previewing) brightness = 0;  // fades back up; a preview just goes back where it came from
   previewing = false;
@@ -1425,6 +1440,7 @@ static void startSaver(int style) {
   quickClose();
   closeSheet();
   closeCharge();
+  edgeGlowDrop();
   saverStart(style);
   if (!saverRunning()) return Serial.printf("saver: %d did not start\n", style), void();
   Serial.printf("saver: %d running\n", style);
@@ -1461,6 +1477,7 @@ void uiWake() {
   if (sleptAt && millis() - sleptAt > 5 * 60000 && page != HOME && !playModeActive()) rootPage(HOME);
   setCpuFrequencyMhz(saving() ? 80 : 240);
   M5.Display.wakeup();
+  sentRows.forget();
   brightness = 0;
   st.dirty = true;
   lv_obj_invalidate(lv_screen_active());
@@ -1473,6 +1490,7 @@ static void sleepScreen() {
   M5.Display.setBrightness(0);
   M5.Display.sleep();
   screenOn = false;
+  edgeGlowDrop();
   closeSheet();
   closeCharge();
   closePowerMenu();
@@ -1503,6 +1521,7 @@ static void startGraphics() {
   lv_display_set_buffers(d, one, two, bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);  // a missing second is allowed
   lv_display_set_flush_wait_cb(d, waitFlush);
   slideBuf = (uint16_t*)ps_malloc(320 * 240 * 2);
+  edgeGlowBegin();
   lv_indev_t* touch = lv_indev_create();
   touchInput = touch;
   lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
@@ -1677,12 +1696,24 @@ static void pollPager() {
   watching = false;
   int top = APPS_BY_PAGE[page]->pageTop ? APPS_BY_PAGE[page]->pageTop : 30;
   int result = pagerRun(PAGER, from.x, dx < 0 ? 1 : -1, top, end - top);
+  sentRows.forget();
   if (!result) return;  // no page that way: it stays an ordinary swipe
   lv_indev_wait_release(touchInput);  // the drag is not also a tap
   if (result > 0) fxPage(dx < 0 ? 1 : -1);
   lastActivity = millis();
   rebuild = true;
   down = false;
+}
+
+// The ring of light. A battery saver turns it off, as does "Lights with screen on". An agent at work and a song
+// show only on their own pages: they can take all day.
+static void pollEdge() {
+  edge::Hues hues;
+  uint32_t since;
+  edge::Look look = fxEdge(hues, since);
+  bool here = look == edge::Look::Work ? page == AGENTS : look != edge::Look::Music || page == REMOTE;
+  bool allowed = here && !saving() && cfg.glow != 2 && !paperTheme() && !splash && page != APPRUN && !playModeActive();
+  if (edgeGlowPoll(millis(), allowed, plugged)) sentRows.forget();
 }
 
 void uiPoll() {
@@ -1828,6 +1859,7 @@ void uiPoll() {
   }
   pollPager();
   lv_timer_handler();
+  pollEdge();
   if (!pagerPrepared() && !touching && pagerAllowed() && millis() - lastActivity > 300) {
     lv_refr_now(nullptr);  // anything pending reaches the panel before drawing moves aside
     pagerPrepare(PAGER);
@@ -1880,6 +1912,8 @@ void uiShowSplash() {
   if (!splash) openSplash();
 }
 
+void uiPanelDrawn() { sentRows.forget(); }
+
 // Time to draw and send a whole screen, which is what limits animation speed.
 void uiBench(Stream& out) {
   uiWake();
@@ -1887,6 +1921,7 @@ void uiBench(Stream& out) {
   M5.Display.setBrightness(brightness = screenBrightness());
   uint32_t t = micros();
   for (int i = 0; i < 20; i++) {
+    sentRows.forget();
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(nullptr);
   }
@@ -1895,6 +1930,14 @@ void uiBench(Stream& out) {
   auto bus = static_cast<lgfx::Bus_SPI*>(static_cast<lgfx::Panel_Device*>(M5.Display.getPanel())->getBus());
   out.printf("bench: %.1f ms per full screen (%.0f fps), cpu %u MHz, display bus %u MHz\n", ms, 1000 / ms,
              getCpuFrequencyMhz(), (unsigned)(bus->config().freq_write / 1000000));
+  fxShowEdge(edge::Look::Work, SIGNAL, 5000);
+  uint32_t now = millis();
+  t = micros();
+  for (int i = 0; i < 20; i++) edgeGlowPoll(now += 100, true, true);
+  out.printf("bench: %.1f ms for a frame of the edge light\n", (micros() - t) / 20000.0f);
+  fxShowEdge(edge::Look::None, 0);
+  edgeGlowPoll(now + 100, false, true);
+  sentRows.forget();
   if (!slideBuf) return;
   drawingAside = true;
   t = micros();
@@ -1913,14 +1956,47 @@ void uiBench(Stream& out) {
     lv_refr_now(nullptr);
     M5.Display.waitDMA();
     uint32_t opened = (micros() - t) / 1000;
+    sentRows.forget();
     t = micros();
     lv_obj_invalidate(lv_screen_active());  // one more full draw: what a scroll or animation costs
     lv_refr_now(nullptr);
     M5.Display.waitDMA();
-    out.printf("bench: %-10s opens in %3u ms, redraws in %3u ms\n", APPS_BY_PAGE[i]->title, (unsigned)opened,
-               (unsigned)((micros() - t) / 1000));
+    uint32_t redrawn = (micros() - t) / 1000;
+    uint32_t took[2];
+    for (bool all : {true, false}) {  // what a new message or a changed switch costs, sending every row and then not
+      if (all) sentRows.forget();
+      rowsDrawn = rowsSent = 0;
+      t = micros();
+      refresh();
+      lv_refr_now(nullptr);
+      M5.Display.waitDMA();
+      took[all] = (micros() - t) / 1000;
+    }
+    out.printf("bench: %-10s opens in %3u ms, redraws in %3u ms, updates in %3u ms (%3u sending all), %u of %u rows\n",
+               APPS_BY_PAGE[i]->title, (unsigned)opened, (unsigned)redrawn, (unsigned)took[0], (unsigned)took[1],
+               (unsigned)rowsSent, (unsigned)rowsDrawn);
   }
   rootPage(HOME);
+}
+
+// Draws the screen again in memory and compares it with what the panel really shows.
+void uiPanelCheck(Stream& out) {
+  if (!slideBuf || saverRunning() || page == APPRUN || edgeGlowing())
+    return (void)out.println("panel: nothing to compare");
+  uint16_t* back = (uint16_t*)ps_malloc(320 * 240 * 2);
+  if (!back) return (void)out.println("panel: no memory");
+  lv_refr_now(nullptr);
+  M5.Display.waitDMA();
+  drawingAside = true;
+  lv_obj_invalidate(lv_screen_active());
+  lv_refr_now(nullptr);
+  drawingAside = false;
+  M5.Display.readRect(0, 0, 320, 240, (lgfx::swap565_t*)back);
+  int wrong = 0, first = -1, last = -1;
+  for (int i = 0; i < 320 * 240; i++)
+    if (back[i] != slideBuf[i]) wrong++, last = i / 320, first = first < 0 ? last : first;
+  out.printf("panel: %d pixels differ, rows %d to %d\n", wrong, first, last);
+  free(back);
 }
 
 // Writes random blocks at a bus speed and reads them back from the panel's own memory.
@@ -1947,6 +2023,7 @@ void uiBusTest(Stream& out, uint32_t mhz) {
     }
     c.freq_write = before;
     bus->config(c);
+    sentRows.forget();
     out.printf("bustest: %u MHz, %u of %u pixels wrong\n", mhz, wrong, n * 30);
     lv_obj_invalidate(lv_screen_active());
   }

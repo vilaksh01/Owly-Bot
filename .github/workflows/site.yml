@@ -1,0 +1,44 @@
+# The website: docs/ as it is, and the newest release cut into the pieces the install page writes to a Core2. A browser
+# may only read those from the page's own address, and they are too large to keep in the repository.
+# Needs Settings > Pages > Source set to "GitHub Actions".
+name: site
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "tools/web_install.py", ".github/workflows/site.yml"]
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+jobs:
+  site:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: The newest release, checked against its checksums
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          mkdir release && cd release
+          gh release download "$tag" -p owly-core2-full.bin -p firmware.bin -p images.sha256
+          sha256sum -c images.sha256
+          cd ..
+          python3 tools/web_install.py release/owly-core2-full.bin "$tag" docs/install/files
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -28,3 +28,5 @@ void uiShowSplash();
 void uiShowSaver(int style);   // start a screensaver now
 void uiBusTest(Stream& out, uint32_t mhz);
 void uiBench(Stream& out);
+void uiPanelCheck(Stream& out);
+void uiPanelDrawn();  // call after drawing on the panel directly, so the next redraw sends every row

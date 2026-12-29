@@ -231,7 +231,8 @@ def main():
         steps.append(("logic tests", lambda: run("sh", "firmware/test/run.sh")))
     steps += [("bridge tests", lambda: run(python, "test/test_bridge.py")),
               ("note sync tests", lambda: run(python, "test/test_notes.py")),
-              ("installer", lambda: run(python, "test/test_installer.py"))]
+              ("installer", lambda: run(python, "test/test_installer.py")),
+              ("install page files", lambda: run(python, "test/test_web_install.py"))]
     try:
         import lupa  # noqa: F401
         examples = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "examples").rglob("*.lua"))

@@ -13,12 +13,12 @@ phones and computers: [TESTING.md](TESTING.md).
 
 | What | Why | What it needs |
 |---|---|---|
-| Install from the browser | Flashing needs a toolchain today, and that is the biggest hurdle for a new owner | A page on GitHub Pages using ESP Web Tools (Web Serial, so Chrome or Edge). The release workflow has the image already; it has to publish it, with a manifest, from the same address as the page, because a browser only reads an image from there |
 | `pipx install owly-bridge`, a Homebrew formula, winget | The bridge is a Python script | `bridge/pyproject.toml` is ready. Publish it to PyPI and add the formulas |
 | Place from a phone | Owly has no GPS, and a phone cannot hand over its location over Bluetooth without an app | An Android companion, iOS Shortcuts recipes for the web API, or a page using Web Bluetooth |
 | A GPS unit on the Grove port | A live place without a phone | A small driver in `hal/` and an NMEA reader in `core/`, which can be tested on a computer |
 | A list of community apps | Finding and adding apps without hunting for links | `community/index.json` in this repository, and `owly.py market` to list and install from it, with the same "read it first" prompt as `owly.py add` |
 | Plugins for the bridge | Notify yourself when a build fails, show a number from your server, answer your own buttons | A folder of small Python files the bridge loads, with `on_agent`, `on_connect` and `every(seconds)` |
+| Apps from compiled languages | C, Rust or Zig for what Lua is too slow for | WebAssembly run by WAMR, in a box as Lua is, with the same `owly` calls. Installed as a file, so the firmware is not touched. First measure its speed and memory on the Core2. Toit was looked at too: it is a system of its own that takes the firmware's place, so it does not fit inside Owly |
 | Accessories from Lua | Today a wired motor or sensor needs a firmware build | `owly.pin`, `owly.i2c` and `owly.servo`, limited to the Grove port so an app cannot upset the board, with the same calls in the simulator |
 | Blocks for children | A way in before Lua | Blockly in the web page, writing the same Lua |
 | Smaller builds | A build with fewer apps, for a kiosk or a classroom | Feature flags in `platformio.ini` |

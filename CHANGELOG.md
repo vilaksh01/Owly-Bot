@@ -5,6 +5,15 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- A ring of light round the screen: an agent working, a question, yes, no, news, your voice
+- Approving lights the sides in green
+- A colour and a new icon for every app, Lua apps too
+- Side lights that pulse smoothly in the theme's colours, follow the owl's mood and move with the ring on the screen
+- Torch: the side lights in any colour and strength. Hold its key in the control panel to open it
+- Battery savers turn off every light that is only for show, and dim the torch
+- Install from the browser, on a page of its own
+- Screens update faster: only the rows that changed are sent to the panel
+- `panelcheck` over USB compares the panel with what should be on it
 - A 3D view of the device in the emulator, and a stand-in microphone for trying the dancing
 - 3D renders in the README, a landing page and `llms.txt`
 - `owly.py mcp`: AI apps can put messages, questions and their own little apps on Owly

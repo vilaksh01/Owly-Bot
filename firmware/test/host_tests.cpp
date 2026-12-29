@@ -3,8 +3,17 @@
 // Tests for the parts with no hardware in them. Run: sh test/run.sh
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <vector>
+
+#include "core/app_tone.h"
+#include "core/edge_light.h"
+#include "core/lamp_light.h"
+#include "core/sent_rows.h"
+#include "core/small_blocks.h"
 #include "core/controller.h"
 #include "core/friend_card.h"
 #include "core/pet_rules.h"
@@ -22,7 +31,6 @@
 #include "core/music_log.h"
 #include "core/colour.h"
 #include "core/text_fit.h"
-#include <vector>
 #include "core/script_text.h"
 #include "hal/gauge.h"
 
@@ -663,6 +671,70 @@ static void colourTests() {
   CHECK(vivid <= 0xFFFFFF);
 }
 
+static void sideLights() {
+  using namespace lamp;
+  for (int y = 0; y < 5; y++) {  // the bars are the two sides of the ring, and mirror each other
+    CHECK(fabsf(place(0, y) + place(1, y) - 1) < 1e-5f);
+    CHECK(place(0, y) > 0.62f && place(0, y) < 0.88f && (!y || place(0, y) > place(0, y - 1)));
+  }
+  Lamp off = of(0xFF0000, 0), full = of(0xFFFFFF, 1), dim = of(0x800000, 1);
+  CHECK(off.r == 0 && full.r > 0.999f && full.g > 0.999f && dim.r > 0.999f && dim.g == 0);  // the hue at full, not a dark red
+
+  for (float v = 0; v <= 255; v += 0.25f) {  // four frames together are the quarter step that one cannot show
+    int sum = 0;
+    for (unsigned i = 0; i < 4; i++) sum += step(v, i);
+    CHECK(fabsf(sum / 4.0f - v) < 0.13f);
+  }
+  Lamp l;
+  for (int i = 0; i < 100; i++) {
+    Lamp before = l;
+    l = towards(l, full, 8, 60, 180);
+    CHECK(l.r >= before.r && l.r - before.r < 0.14f);
+  }
+  CHECK(l.r > 0.99f);
+
+  for (uint32_t c : {0xFFFFFFu, 0xFF0000u, 0xFFB46Bu, 0x00FFFFu}) {  // a torch stays within what the supply gives
+    Lamp a = torch(c, 1), b = torch(c, 0.5f);
+    CHECK(a.r + a.g + a.b <= 1.651f && a.r + a.g + a.b > 0.99f && b.r + b.g + b.b < a.r + a.g + a.b);
+  }
+
+  for (int m = 0; m < OWL_MOODS; m++) {  // every mood glows
+    Feeling feel = feelingOf((Mood)m);
+    CHECK(feel.pace > 0.3f && feel.pace < 4 && feel.light > 0.3f && feel.light <= 1.25f);
+  }
+  CHECK(feelingOf(OWL_ASLEEP).pace < feelingOf(OWL_AWAKE).pace && feelingOf(OWL_AWAKE).pace < feelingOf(OWL_PLAYFUL).pace);
+
+  // A slow breath moves through many steps, even on Low, and never jumps.
+  edge::Hues hues = edge::huesOf(0xF0342B);
+  float least = 255, most = 0, last = -1;
+  for (float t = 2; t < 13; t += 0.008f) {
+    edge::Light a = edge::lightAt(edge::Look::Calm, t, place(0, 2), hues, {});
+    Lamp shown = of(a.colour, a.strength);
+    float v = 255 * 0.27f * std::max(shown.r, std::max(shown.g, shown.b));
+    if (last >= 0) CHECK(fabsf(v - last) < 1);
+    last = v, least = std::min(least, v), most = std::max(most, v);
+  }
+  CHECK(least > 3 && most > 5 * least);
+
+  float chroma = 1;  // themes give their own colours, and a grey one no colour at all
+  CHECK(fabsf(hueOf(oklchToRgb(0.6f, 0.15f, 200)) - 200) < 3);
+  hueOf(0x808080, &chroma);
+  CHECK(chroma < 0.01f);
+  CHECK(edge::huesOf(0x1E8BFF).stop[1] != hues.stop[1]);
+}
+
+static void appTones() {
+  for (int hue = 0; hue < 360; hue += 3)
+    for (int kind = AppTone::Vivid; kind <= AppTone::Stone; kind++) {
+      AppTone t = appTone((AppTone::Kind)kind, hue);
+      CHECK(contrastRatio(t.ink, t.disc) >= 3);                               // the object reads on its round
+      CHECK(contrastRatio(t.shade, t.tint) >= (kind == AppTone::Sunny ? 2 : 3));
+      if (kind != AppTone::Slate) CHECK(contrastRatio(t.disc, 0x000000) >= 3);  // and the round on a dark screen
+    }
+  CHECK(appHue("dice.lua") == appHue("dice.lua") && appHue("dice.lua") != appHue("clock.lua"));
+  CHECK(appHue("") >= 0 && appHue("a long name with spaces.lua") < 360);
+}
+
 static void musicTests() {
   MusicLog log;
   TrackStat top[5];
@@ -923,10 +995,150 @@ static void controllerTests() {
   CHECK(buttons(s, PlayObject::Cue, Flick::Hit) == 1 && stick(s, PlayObject::Cue, Flick::Hit, 5) < -90);
 }
 
+// What the panel shows after a block is flushed through the row memory; returns the rows sent.
+static int flushRows(SentRows& sent, std::vector<uint16_t>& panel, const std::vector<uint16_t>& block, int x, int y, int w) {
+  int h = block.size() / w, rows = 0, first, count;
+  for (int from = 0; sent.next(block.data(), x, y, w, h, from, first, count); from = first + count) {
+    for (int row = first; row < first + count; row++)
+      std::copy(block.begin() + row * w, block.begin() + (row + 1) * w, panel.begin() + (y + row) * 320 + x);
+    rows += count;
+  }
+  return rows;
+}
+static void rowsSentOnce() {
+  SentRows sent;
+  std::vector<uint16_t> panel(320 * 240), block(320 * 24, 0x1234);
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 24);
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 0);
+  block[5 * 320 + 319] ^= 1;  // the last pixel of one row
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 1);
+  block[2 * 320] ^= 0x8000, block[2 * 320 + 2] ^= 0x8000;  // two that could cancel out
+  block[9 * 320] ^= 0x8000;
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 2);
+  std::vector<uint16_t> small(7 * 3, 0x5555);  // part of those rows drawn over: the whole ones have to go again
+  CHECK(flushRows(sent, panel, small, 11, 30, 7) == 3);
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 3);
+  sent.forget();
+  CHECK(flushRows(sent, panel, block, 0, 24, 320) == 24);
+
+  // Any mix of blocks leaves the panel exactly as sending everything would.
+  std::vector<uint16_t> whole = panel;
+  srand(7);
+  for (int i = 0; i < 20000; i++) {
+    int w = 1 + rand() % 320, h = 1 + rand() % 24, x = rand() % (321 - w), y = rand() % (241 - h);
+    if (rand() % 2) x = 0, w = 320, y = y / 24 * 24, h = 24;
+    std::vector<uint16_t> b(w * h, rand() % 3);
+    if (rand() % 3 == 0) b[rand() % b.size()] = rand();
+    flushRows(sent, panel, b, x, y, w);
+    for (int row = 0; row < h; row++) std::copy(b.begin() + row * w, b.begin() + (row + 1) * w, whole.begin() + (y + row) * 320 + x);
+    if (panel != whole) {
+      CHECK(!"the panel differs");
+      break;
+    }
+  }
+}
+
+static void smallBlocks() {
+  std::vector<uint64_t> room(SmallBlocks::SLAB * 6 * SmallBlocks::LARGEST / SmallBlocks::STEP / 8);
+  SmallBlocks pool;
+  CHECK(!pool.take(8));  // nothing to hand out yet
+  pool.begin(room.data(), room.size() * 8);
+  void* a = pool.take(20);
+  CHECK(a && pool.owns(a) && pool.room(a) == 32 && (uintptr_t)a % 8 == 0);
+  CHECK(!pool.take(0) && !pool.take(SmallBlocks::LARGEST + 1) && !pool.owns(&pool));
+  pool.give(a);
+  CHECK(pool.take(32) == a);  // the last one given back is the next one taken
+  pool.give(a);
+
+  // Blocks never overlap, and a full pool says so and recovers.
+  struct Held {
+    uint8_t* p;
+    size_t n;
+    uint8_t mark;
+  };
+  std::vector<Held> held;
+  int refused = 0;
+  srand(3);
+  for (int i = 0; i < 200000; i++) {
+    if (rand() % 100 < (i / 20000 % 2 ? 40 : 60)) {
+      size_t n = 1 + rand() % SmallBlocks::LARGEST;
+      uint8_t* p = (uint8_t*)pool.take(n);
+      if (!p) {
+        refused++;
+        continue;
+      }
+      memset(p, i & 255, n);
+      held.push_back({p, n, (uint8_t)(i & 255)});
+    } else if (!held.empty()) {
+      size_t k = rand() % held.size();
+      Held h = held[k];
+      if (!std::all_of(h.p, h.p + h.n, [&](uint8_t v) { return v == h.mark; })) {
+        CHECK(!"a block was written over");
+        return;
+      }
+      pool.give(h.p);
+      held[k] = held.back(), held.pop_back();
+    }
+  }
+  CHECK(refused > 0);
+}
+
+static void edgeLight() {
+  using namespace edge;
+  bool seen[AROUND] = {};
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      Spot s = spot(x, y);
+      bool band = x < BAND || y < BAND || x >= W - BAND || y >= H - BAND;
+      if (!band && s.strength) CHECK(!"light outside the band that is drawn");
+      if (s.strength != spot(W - 1 - x, y).strength || s.strength != spot(x, H - 1 - y).strength) CHECK(!"lopsided");
+      if (band) seen[s.around] = true;
+    }
+  CHECK(std::all_of(seen, seen + AROUND, [](bool v) { return v; }));
+  CHECK(spot(160, 0).strength == FULL && spot(160, DEPTH).strength == 0 && spot(0, 0).strength == FULL);
+  CHECK(spot(160, 0).around == 0 && spot(319, 120).around == 64 && spot(160, 239).around == 127);
+
+  CHECK(mix(0x1234, 0xFFFF, 0) == 0x1234 && mix(0x1234, 0xABCD, FULL) == 0xABCD);
+
+  Ring r, next;
+  Sound quiet, loud, half, beat;
+  loud.voice = 1, half.voice = 0.5f, beat.bass = 0.8f, beat.treble = 0.3f, beat.loud = 1;
+  for (float& p : beat.pulse) p = 0.5f;
+  const Hues hues = huesOf(0xF0342B);
+  CHECK(!ring(Look::None, 0, hues, quiet, r));
+  for (Look look : {Look::Yes, Look::No, Look::News}) {  // these end, and are dark by then, so nothing jumps
+    float last = 0;
+    for (float t = 0; ring(look, t, hues, quiet, r); t += 0.01f) {
+      last = t;
+      for (int i = 0; i < AROUND; i++)
+        if (abs(r.strength[i] - r.strength[(i + 1) % AROUND]) > 5) CHECK(!"a hard edge");
+    }
+    CHECK(last > 0.5f && last < 2);
+    ring(look, last, hues, quiet, r);
+    CHECK(*std::max_element(r.strength, r.strength + AROUND) <= 3);
+  }
+  for (Look look : {Look::Work, Look::Ask, Look::Voice, Look::Music, Look::Calm}) {  // these go on, begin dark, and move smoothly
+    CHECK(ring(look, 600, hues, loud, r));
+    CHECK(ring(look, 0, hues, quiet, r) && *std::max_element(r.strength, r.strength + AROUND) == 0);
+    for (float t = 1; t < 6; t += 1 / 30.0f) {
+      ring(look, t, hues, half, r), ring(look, t + 1 / 30.0f, hues, half, next);
+      for (int i = 0; i < AROUND; i++) {
+        if (abs(r.strength[i] - next.strength[i]) > (look == Look::Music ? 9 : 4)) CHECK(!"it jumps in time");  // a beat is quick
+        if (abs(r.strength[i] - r.strength[(i + 1) % AROUND]) > 3) CHECK(!"it has a seam");
+      }
+    }
+  }
+}
+
 int main() {
+  edgeLight();
+  smallBlocks();
+  rowsSentOnce();
   controllerTests();
   textFitTests();
   colourTests();
+  appTones();
+  sideLights();
   musicTests();
   cardTests();
   pointerTests();

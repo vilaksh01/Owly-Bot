@@ -7,3 +7,4 @@
 #include <stdint.h>
 
 uint32_t oklchToRgb(float lightness, float chroma, float hueDegrees);  // 0xRRGGBB
+float hueOf(uint32_t rgb, float* chroma = nullptr);                    // 0..360, and how colourful it is

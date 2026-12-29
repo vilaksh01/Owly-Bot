@@ -5,5 +5,5 @@
 
 void quickOpen();
 void quickClose();
-bool quickShowing();  // the panel or the torch
+bool quickShowing();
 void quickPoll();     // call from loop(), while the screen is on

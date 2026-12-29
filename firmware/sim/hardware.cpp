@@ -12,6 +12,7 @@
 #include "hal/beat.h"
 #include "hal/board.h"
 #include "hal/ota.h"
+#include "hal/lamps.h"
 #include "hal/power.h"
 #include "hal/recorder.h"
 #include "hal/volumes.h"
@@ -19,7 +20,20 @@
 #include "net/net.h"
 #include "services/play.h"
 
-uint32_t simLights[10];
+uint32_t simLights[lamp::COUNT];
+static bool lampsLit = false;
+static void showLamps(void* draw) {
+  static lamp::Lamp lamps[lamp::COUNT];
+  for (;; delay(8)) {
+    lampsLit = ((LampDraw)draw)(lamps);
+    for (int i = 0; i < lamp::COUNT; i++)
+      simLights[i] = (uint32_t)(lamps[i].r * 255 + 0.5f) << 16 | (uint32_t)(lamps[i].g * 255 + 0.5f) << 8 | (uint32_t)(lamps[i].b * 255 + 0.5f);
+  }
+}
+void lampsBegin(LampDraw draw) { xTaskCreatePinnedToCore(showLamps, "lamps", 0, (void*)draw, 1, nullptr, 0); }
+void lampsWake() {}
+uint32_t lampsMicros() { return 0; }
+bool lampsDark() { return !lampsLit; }
 
 // ---- messages (the device keeps these beside its Bluetooth code)
 void addMessage(uint32_t uid, const String& app, const String& title, const String& body, uint32_t color, const String& at) {

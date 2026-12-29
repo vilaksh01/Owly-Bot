@@ -7,7 +7,6 @@ Owly's own code is Apache-2.0. These keep their own licences.
 | What | Version | Licence | From |
 |---|---|---|---|
 | Arduino core for ESP32 (with ESP-IDF, Apache-2.0) | 2.0.17 | LGPL-2.1 | <https://github.com/espressif/arduino-esp32> |
-| Adafruit NeoPixel | 1.16.0 | LGPL-3.0 | <https://github.com/adafruit/Adafruit_NeoPixel> |
 | NimBLE-Arduino (see its NOTICE) | 2.6.0 | Apache-2.0 | <https://github.com/h2zero/NimBLE-Arduino> |
 | LVGL (includes Nayuki's QR code generator, MIT) | 9.6.1 | MIT | <https://github.com/lvgl/lvgl> |
 | M5Unified | 0.3.1 | MIT | <https://github.com/m5stack/M5Unified> |
@@ -33,6 +32,12 @@ Owly's own code is Apache-2.0. These keep their own licences.
 
 The bridge installs `bleak` (MIT) and `pyserial` (BSD-3-Clause) with pip; they are not copied
 into this project.
+
+## On the website
+
+| What | Version | Licence | From |
+|---|---|---|---|
+| ESP Web Tools, in `docs/install/vendor` (with the parts bundled in it) | 10.5.2 | Apache-2.0, text in `docs/install/vendor/LICENSE` | <https://github.com/esphome/esp-web-tools> |
 
 ## If you ship Owly in a product
 

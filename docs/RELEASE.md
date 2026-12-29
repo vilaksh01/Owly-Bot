@@ -4,8 +4,8 @@
 
 - [ ] Sign firmware updates. Today they are protected only by the web page's PIN and a tap on
       the device, and the page is plain HTTP.
-- [ ] Get legal advice on the licences before selling: the code is Apache-2.0, and Adafruit
-      NeoPixel (LGPL-3) and the Arduino-ESP32 core (LGPL-2.1) carry their own obligations
+- [ ] Get legal advice on the licences before selling: the code is Apache-2.0, and the
+      Arduino-ESP32 core (LGPL-2.1) carries its own obligations
       (see THIRD_PARTY_NOTICES.md). Attach that file, LICENSE and NOTICE to what you ship.
 - [ ] Search the name "Owly": it is already in use, for example by a graphic-novel series.
 - [ ] Agree resale or rebranding terms with M5Stack, and check which certification your finished
@@ -17,6 +17,12 @@
 - [ ] Try a second, known-good SD card. The one in the development unit stalls for seconds on
       writes (large web uploads fail, small files work), so the update-from-card path has only
       been tried with web uploads of up to 70 KB.
+
+## The website and the install page
+
+`.github/workflows/site.yml` publishes `docs/` together with the newest release, cut into pieces for the
+[install page](https://vilaksh01.github.io/Owly-Bot/install/). It runs after a release and when `docs/` changes on `main`. It needs
+**Settings > Pages > Source** set to **GitHub Actions**, once. Until then the page says where to get the files instead.
 
 ## Refreshing a release
 

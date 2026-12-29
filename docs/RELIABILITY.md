@@ -72,6 +72,28 @@ whole program back from flash to check it. The size is now read once for each bu
 and asked for at start-up. The SD card's folders are counted a few entries at a time from the main loop, and a screen
 only ever reads the last complete count.
 
+## What reaches the screen
+
+Drawing goes to a small buffer and then down a wire to the panel. The wire takes about 31 ms for a full screen, and it cannot
+go faster: at the next speed up, 80 MHz, the panel gets almost every pixel wrong (`bustest 80`). So Owly remembers a number
+for each row it has sent (`core/sent_rows.cpp`) and leaves out the rows that come out the same. A change that redraws a page
+used to send all 240 rows; on most pages it now sends only the ones that changed.
+
+| Redrawing a page after a change | Sending every row | Sending what changed |
+|---|---|---|
+| Inbox | 61 ms | 39 ms |
+| Playing | 64 ms | 46 ms |
+| To-do | 64 ms | 45 ms |
+| Weather | 64 ms | 46 ms |
+| Settings | 215 ms | 210 ms |
+
+Settings hardly gains, because its time goes on building the page. The small pieces a page is made of come from a pool
+(`core/small_blocks.cpp`) and not the system's allocator, which takes 6% off opening a page, measured with the pool on and
+off in one build. It uses 256 KB of external RAM.
+
+`bench` prints these times. `panelcheck` reads the panel's own memory back and counts the pixels that are not what they should
+be. After a page has come to rest the answer is 0, apart from a moving owl or a ticking clock.
+
 <!-- owly:footer -->
 <p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>
 <p align="center"><a href="../README.md">Owly</a> &nbsp;·&nbsp; <a href="../docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="../docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="../docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contribute</a></p>

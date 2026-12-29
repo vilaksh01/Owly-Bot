@@ -217,6 +217,7 @@ void owlPoll() {
   }
   notice(now);
   notePosture(now);
+  fxFeel(mood);
   if ((int32_t)(now - moodUntil) < 0) return;
   if (mood == OWL_AWAKE) {
     become(owlNext(mind, around(now)), now, 0);

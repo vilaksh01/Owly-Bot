@@ -8,6 +8,7 @@
 
 #include "script/script.h"
 #include "core/store.h"
+#include "ui/app_art.h"
 #include "ui/ui_kit.h"
 
 namespace {
@@ -171,6 +172,6 @@ void appIconTile(lv_obj_t* parent, int x, int y, int slot, const String& file, i
   } else if (face.colour >= 0) {
     colourTile(parent, x, y, size, (uint32_t)face.colour, face.icon);
   } else {
-    iconTile(parent, x, y, size, disc, face.icon);
+    appTile(parent, x, y, size, face.icon, file.c_str());
   }
 }

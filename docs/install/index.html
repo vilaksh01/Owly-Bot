@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Sumit (vilaksh01) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Owly on an M5Stack Core2</title>
+<meta name="description" content="Put Owly on an M5Stack Core2 from your browser. Nothing to download.">
+<link rel="canonical" href="https://vilaksh01.github.io/Owly-Bot/install/">
+<link rel="icon" href="../images/renders/owl-happy.jpg">
+<script type="module" src="vendor/install-button.js"></script>
+<style>
+  body{margin:0;background:#f5f5f7;color:#1d1d1f;font:18px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:48px 20px 80px}
+  h1{margin:0 0 8px;font-size:40px;line-height:1.15;text-align:center}
+  .lead{text-align:center;color:#6e6e73;margin:0 0 28px}
+  img{display:block;width:220px;max-width:60%;height:auto;margin:0 auto 20px;border-radius:24px}
+  ol{background:#fff;border-radius:18px;padding:22px 24px 22px 46px;margin:0 0 24px}
+  li+li{margin-top:10px}
+  .go{text-align:center;min-height:56px}
+  button{font:inherit;border:0;border-radius:999px;padding:14px 34px;background:#d3261f;color:#fff;cursor:pointer}
+  button:focus-visible{outline:3px solid #0066cc;outline-offset:3px}
+  .note{background:#fff;border-radius:18px;padding:16px 24px}
+  a{color:#0066cc}
+  h2{font-size:20px;margin:32px 0 6px}
+</style>
+</head>
+<body>
+<main>
+  <img src="../images/renders/owl-happy.jpg" alt="Owly, smiling, on a Core2">
+  <h1>Install Owly</h1>
+  <p class="lead">On an M5Stack Core2, from this page. It takes about two minutes.</p>
+  <ol>
+    <li>Open this page in Chrome or Edge on a computer.</li>
+    <li>Plug the Core2 in with a USB-C cable that carries data.</li>
+    <li>Press <b>Install</b> and choose its port. It is often called CP210x, CH9102 or USB Serial.</li>
+  </ol>
+  <div class="go" id="go" hidden>
+    <esp-web-install-button id="install">
+      <button slot="activate">Install</button>
+    </esp-web-install-button>
+  </div>
+  <p class="note" id="note" role="status">Looking for the newest version…</p>
+
+  <h2>Already have Owly?</h2>
+  <p>Installing again keeps your settings and pairings, unless you tick <b>Erase device</b>.</p>
+  <h2>The port is not in the list</h2>
+  <p>Try another cable first: many only charge. On Windows and older Macs the board may need a
+    <a href="https://docs.m5stack.com/en/download">USB driver from M5Stack</a>.</p>
+  <h2>Another way</h2>
+  <p>The <a href="https://github.com/vilaksh01/Owly-Bot/blob/main/docs/USER_GUIDE.md#install">user guide</a> shows how to
+    install from the command line.</p>
+</main>
+<script>
+  const note = document.getElementById("note");
+  const files = "files/manifest.json";
+  if (!("serial" in navigator)) {
+    note.textContent = "This browser cannot reach a USB port. Use Chrome or Edge on a computer.";
+  } else {
+    fetch(files, {cache: "no-store"}).then(r => r.ok ? r.json() : Promise.reject()).then(m => {
+      document.getElementById("install").manifest = files;
+      document.getElementById("go").hidden = false;
+      note.textContent = "Version " + m.version + ".";
+    }).catch(() => {
+      note.innerHTML = 'The files are not here at the moment. Take <b>owly-core2-full.bin</b> from the ' +
+        '<a href="https://github.com/vilaksh01/Owly-Bot/releases/latest">newest release</a> and follow the user guide.';
+    });
+  }
+</script>
+</body>
+</html>

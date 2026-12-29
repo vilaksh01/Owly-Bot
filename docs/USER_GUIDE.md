@@ -37,8 +37,11 @@ at once. Do the first three parts, then dip into whatever you are curious about.
 
 ## Install
 
-The quick way needs no programming tools. Download `owly-core2-full.bin` from the project's releases page, plug in your
-Core2 with a USB cable and type:
+The quick way: open the [install page](https://vilaksh01.github.io/Owly-Bot/install/) in Chrome or Edge on a computer, plug in
+your Core2 with a USB cable, press **Install** and choose its port. If Owly is already on it, your settings and pairings stay,
+unless you choose to erase it. (New: the page has not been tried with a board yet.)
+
+Without a browser, download `owly-core2-full.bin` from the project's releases page and type:
 
     python -m pip install esptool
     python -m esptool --chip esp32 write_flash 0x0 owly-core2-full.bin
@@ -106,6 +109,8 @@ Below the screen are three small circles. They work like buttons.
 - Swipe sideways to go back or turn pages.
 - The side button turns the screen off and on. After that, one touch won't wake it by accident: tap twice. Hold the
   button for one second to power off or restart. Hold it for four seconds to force it off.
+- Tap the **torch** in the control panel to light the sides, and hold it to choose the colour and strength. Tap it again to
+  switch it off. In battery saver the torch is dimmer and the lights that are only for show stay off.
 - Press and hold one of the three icons on Home to swap it for another.
 - On Apps, press and hold an app, then drag it onto Tools or More to tidy it away. To bring it back, open the folder and
   drag it down to **Take out**. With more than six apps, swipe for the next page.
@@ -145,6 +150,9 @@ it says nothing. You can silence it in **Settings > Sound and haptics > Owl soun
 The owl sleeps at night, like you. **Settings > Home screen > Owl** sets its bedtime (9 PM to 1 AM, at first 11 PM) and
 how long it sleeps (5 to 10 hours, at first 7). Wake it and it grumbles. Would you rather see a clock on the home
 screen? You can change that on the same page.
+
+Its side lights follow its mood in the colours of your theme: quick when it plays, dim and slow when it sleeps, pink in love,
+red when it is angry. **Settings > Display and lights** makes them stronger or turns them off.
 
 The screensaver runs while Owly charges. You can let it run on battery too.
 
@@ -456,7 +464,7 @@ the web page. Owly skips it if it has just restarted after a crash. **Settings >
 64 KB), or name a built-in one at the top of the script:
 
     -- icon: dice
-    -- colour: #32D74B      (optional)
+    -- colour: #32D74B      (optional: Owly picks one)
 
 Icons: `dice ball pencil heart star game music mic folder owl gear sun moon bell torch timer calc code wifi mail spark
 speaker bluetooth`.
