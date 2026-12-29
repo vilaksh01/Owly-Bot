@@ -12,6 +12,7 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest
+    environment: release  # where the signing key is kept; only builds of a v* tag may read it
     env:
       # Only this repository's own releases say "Official" on the device (Settings > About > Build).
       OWLY_OFFICIAL: ${{ github.repository == 'vilaksh01/Owly-Bot' && '1' || '0' }}
@@ -22,6 +23,13 @@ jobs:
           python-version: "3.12"
       - run: pip install platformio -r tools/requirements.txt
       - run: python3 tools/check.py  # nothing is published that the checks would turn down
+      - name: Seal the update, so an Owly can tell it from a forged one
+        if: github.repository == 'vilaksh01/Owly-Bot'  # a fork has a key of its own: docs/RELEASE.md
+        run: |
+          python3 tools/sign_firmware.py firmware/.pio/build/core2/firmware.bin
+          python3 tools/sign_firmware.py --check firmware/.pio/build/core2/firmware.bin
+        env:
+          OWLY_SIGNING_KEY: ${{ secrets.OWLY_SIGNING_KEY }}
       - name: Computer installers, named as the install commands in the user guide expect
         run: |
           mkdir release-files

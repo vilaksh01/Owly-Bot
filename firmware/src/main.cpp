@@ -206,6 +206,8 @@ static void serviceSerial() {
           if (line.substring(5) == names[i]) fxShow((edge::Look)i, 10000);
       } else if (line == "torch on" || line == "torch off") {
         fxTorch(line == "torch on");
+      } else if (line == "sealcheck") {  // can this Owly tell a real update from a forged one?
+        updateSelfCheck();
       } else if (line == "panelcheck") {
         uiPanelCheck(Serial);
       } else if (line == "splash") {

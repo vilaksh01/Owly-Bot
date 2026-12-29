@@ -2,8 +2,6 @@
 
 ## Must do
 
-- [ ] Sign firmware updates. Today they are protected only by the web page's PIN and a tap on
-      the device, and the page is plain HTTP.
 - [ ] Get legal advice on the licences before selling: the code is Apache-2.0, and the
       Arduino-ESP32 core (LGPL-2.1) carries its own obligations
       (see THIRD_PARTY_NOTICES.md). Attach that file, LICENSE and NOTICE to what you ship.
@@ -33,10 +31,26 @@ it again. The release workflow builds from that commit and replaces the files an
 
 Only do this before people depend on the files. After that, change the version.
 
+## Signed updates
+
+The release workflow signs `firmware.bin` (ECDSA P-256 over SHA-256, 72 bytes on the end of the file) and an official release refuses an
+update without a good signature. The private key is the secret `OWLY_SIGNING_KEY` in the repository's `release` environment, which only
+builds of a `v*` tag can read. Keep a copy somewhere safe and offline: without it no new update can be installed over Wi-Fi, only
+over USB. If it leaks, publish a release with a new key in `core/release_key.h`, signed with the old one, and say so.
+
+    python3 tools/sign_firmware.py --check firmware.bin    # is this file really signed?
+
+`sealcheck` over USB asks a device to try a right, a forged and a changed signature.
+
+A fork that publishes its own releases makes its own key, puts the public half in `core/release_key.h`, and signs with the same tool:
+
+    openssl ecparam -name prime256v1 -genkey -noout -out key.pem
+    OWLY_SIGNING_KEY=key.pem python3 tools/sign_firmware.py --public
+
 ## Check a download
 
 Settings > About > Build says **Official release** for a build made by this repository's own release workflow, and
-**Community build** for anything you built yourself. It is only a label. Each release has SHA-256 checksums and a
+**Community build** for anything you built yourself. Each release has SHA-256 checksums and a
 build attestation made by GitHub, so you can check that a file is the one that was published:
 
     gh attestation verify owly-core2-full.bin --repo vilaksh01/Owly-Bot

@@ -525,6 +525,9 @@ Owly always asks you on its own screen before it updates.
 | Memory card | Put it at `/owly/update.bin`, and Settings shows **Update on the card** |
 | USB | `pio run -t upload` |
 
+An official release only takes official updates over Wi-Fi or from the card. To put a version of your own on it, install it over
+USB once; after that it takes your builds either way.
+
 An update replaces only the program. Your settings, pairings, networks, card and apps stay. If a new version fails within
 20 seconds of starting, Owly should go back to the old one. We have tried updating from the web page, which takes about
 two minutes, but not yet from the card, nor the going back.

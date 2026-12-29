@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // New versions of Owly, over Wi-Fi or from the card. A file is only staged: it becomes the
 // running version after a tap on the device, and a version that fails to start is rolled back.
+// An official release only takes updates sealed with the release key. A build of your own takes any Owly build.
 #pragma once
 #include <Arduino.h>
 
@@ -20,3 +21,4 @@ void updateDiscard();
 bool updateRepaint();               // true once after the progress screen drew over everything
 
 void updateConfirm();               // the running version works: keep it
+void updateSelfCheck();             // over USB: does a right seal pass, a wrong one fail, and how long does it take

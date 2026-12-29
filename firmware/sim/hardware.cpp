@@ -142,6 +142,7 @@ void updateInstall() {}
 void updateDiscard() {}
 bool updateRepaint() { return false; }
 void updateConfirm() {}
+void updateSelfCheck() {}
 
 // ---- Bluetooth: a pretend laptop (whose messages are what the browser types) and a pretend phone
 static bool radio = true;
