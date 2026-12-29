@@ -63,7 +63,9 @@ allows, so it scans, and numbers and addresses are never broken in the middle. *
 | | Status |
 |---|---|
 | Lua programs and full-screen apps, live from your browser, your editor, or Owly | Works |
-| A simulator for your computer | Works for apps; a whole-device one is Planned |
+| A ring of light round the screen: working, a question, yes, no, news, your voice | Works |
+| Installing from the browser | Try it: not tried with a board yet |
+| A simulator for your computer | Works: apps, and the whole device |
 | Add other people's apps after reading them | Works |
 | A program that starts with Owly | Works |
 | Trigger things on your computer or over Wi-Fi (`owly.action`, `owly.get`, `owly.post`) | Works |

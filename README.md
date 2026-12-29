@@ -5,13 +5,14 @@
 <h3 align="center">A little owl that lives on your desk.</h3>
 
 <p align="center">
-  <a href="#install"><img alt="Get started" src="https://img.shields.io/badge/Get%20started-F0342B?style=for-the-badge"></a>
+  <a href="https://vilaksh01.github.io/Owly-Bot/install/"><img alt="Install from your browser" src="https://img.shields.io/badge/Install%20from%20your%20browser-F0342B?style=for-the-badge"></a>
   <a href="#join-the-flock"><img alt="Join in" src="https://img.shields.io/badge/Join%20in-8B5CF6?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="Apache-2.0 licence" src="https://img.shields.io/badge/licence-Apache--2.0-4CC38A?style=for-the-badge"></a>
   <a href="docs/HARDWARE.md"><img alt="M5Stack Core2" src="https://img.shields.io/badge/M5Stack-Core2-1E8BFF?style=for-the-badge"></a>
 </p>
 
 <p align="center">
+  <a href="#write-an-app-while-it-runs"><b>Live coding</b></a> &nbsp;·&nbsp;
   <a href="#your-coding-agents"><b>Agents</b></a> &nbsp;·&nbsp;
   <a href="#your-pet"><b>Pet</b></a> &nbsp;·&nbsp;
   <a href="#your-phone"><b>Phone</b></a> &nbsp;·&nbsp;
@@ -25,22 +26,12 @@
 <p align="center">
   <img src="docs/images/renders/hero.jpg" width="100%" alt="Three Owlys: approving a coding agent, the home screen and the pet">
 </p>
-<p align="center"><sub>3D renders of M5Stack's Core2 case, with screens captured from a device.</sub></p>
+<p align="center"><sub>3D renders of M5Stack's Core2 case, with screens captured from a device. The two moving pictures below are the same
+firmware recorded in the emulator.</sub></p>
 
 Owly is a small gadget with a touch screen and an owl inside it. It blinks at you, gets sleepy at night and goes dizzy if you
 shake it. It also makes itself useful. It tells you when your phone rings, changes the song, holds your business card up
 for someone to scan, and lets you know when the AI helper writing your code needs an answer.
-
-You can change almost anything about it. If you can type ten lines, you can write your own app for Owly and see it on the
-screen a second later.
-
-<p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
-
-## Your coding agents
-
-<p align="center">
-  <img src="docs/images/renders/agents.jpg" width="100%" alt="The steps an agent took, a permission request, and usage limits">
-</p>
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=Ok2RIjve-gs">
@@ -50,8 +41,42 @@ screen a second later.
   <a href="https://www.youtube.com/watch?v=Ok2RIjve-gs">▶ Watch the video</a>
 </p>
 
+<p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
+
+## Write an app while it runs
+
+<p align="center">
+  <img src="docs/images/live-reload.webp" width="100%" alt="A few lines of Lua being changed, and the app on Owly's screen changing with them">
+</p>
+
+Type, pause, and Owly is already running it. There is nothing to compile and nothing to install again. If you make a mistake,
+it shows you the line and the last version that worked keeps running.
+
+- **In a browser**, on a computer or a phone: open Owly's own page, choose **Code** and tick **Live**.
+- **In your own editor**: `python3 bridge/owly.py watch ball.lua` sends the file each time you save.
+- **Without an Owly**: `python3 tools/simulate.py ball.lua` runs it on your computer.
+
+An app is one small Lua file. It can draw, read touch and tilt, make sounds, light the sides, keep things on the card and call a web
+address. It can't break Owly: it runs in a box of its own, and Back always gets you out.
+[Seven short lessons](docs/learn/README.md) · [Everything an app can call](docs/EXTENDING.md)
+
+<p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
+
+## Your coding agents
+
+<p align="center">
+  <img src="docs/images/renders/agents.jpg" width="100%" alt="The steps an agent took, a permission request, and usage limits">
+</p>
+
 Say you have asked Claude Code to fix a bug, and you go to make tea. A few minutes later Owly hoots. Claude wants to run
-a command and is waiting for you. You read it on the little screen, tap **Approve**, and carry on with your tea.
+a command and is waiting for you. You read it on the little screen, hold **Approve** for a moment, and carry on with your tea.
+
+<p align="center">
+  <img src="docs/images/edge-light.webp" width="440" alt="Light flows round the screen while an agent works, breathes when it asks, and rises in green when you approve">
+</p>
+
+A ring of light round the screen tells you how things stand from across the room, together with the lights on its sides. It
+flows while an agent works, breathes when it needs you, and answers in green or red.
 
 From Owly you can:
 
@@ -144,10 +169,6 @@ to install. From there you can write apps, edit your cards with a real keyboard,
   <img src="docs/images/web-home.png" width="49%" alt="The Home tab: the owl, battery, connections and a Get started list">
 </p>
 
-The best part is writing apps. Tick **Live**, start typing, and Owly runs your app again each time you pause. If you make a
-mistake it shows you the line, and the last version that worked keeps running. Prefer your own editor? That works
-[too](docs/USER_GUIDE.md#scripts-and-apps).
-
 The page is locked with a PIN, but what you send is not encrypted, so only use it on a network you trust.
 [More about the web page](docs/USER_GUIDE.md#wi-fi-and-the-web-page).
 
@@ -187,7 +208,10 @@ a web address when you tap a button. [Automation](docs/AUTOMATION.md) has exampl
 You need an **M5Stack Core2** (the AWS edition has the lights on the sides), a USB-C cable and, if you have one, a microSD
 card formatted as FAT32.
 
-**1. Put Owly on the board.** Install [PlatformIO](https://platformio.org/install/cli), then:
+**1. Put Owly on the board.** Open the [install page](https://vilaksh01.github.io/Owly-Bot/install/) in Chrome or Edge, plug
+the Core2 in and press **Install**.
+
+To build it yourself, install [PlatformIO](https://platformio.org/install/cli), then:
 
 ```sh
 git clone https://github.com/vilaksh01/Owly-Bot && cd Owly-Bot/firmware

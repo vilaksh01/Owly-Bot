@@ -18,6 +18,12 @@
       writes (large web uploads fail, small files work), so the update-from-card path has only
       been tried with web uploads of up to 70 KB.
 
+## The website and the install page
+
+`.github/workflows/site.yml` publishes `docs/` together with the newest release, cut into pieces for the
+[install page](https://vilaksh01.github.io/Owly-Bot/install/). It runs after a release and when `docs/` changes on `main`. It needs
+**Settings > Pages > Source** set to **GitHub Actions**, once. Until then the page says where to get the files instead.
+
 ## Refreshing a release
 
 If the files on a release are out of date and the version number has not changed, move the tag to the newer commit and push

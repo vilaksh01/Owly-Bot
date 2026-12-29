@@ -5,6 +5,9 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- A ring of light round the screen: an agent working, a question, yes, no, news, your voice
+- Approving lights the sides in green
+- Install from the browser, on a page of its own
 - Screens update faster: only the rows that changed are sent to the panel
 - `panelcheck` over USB compares the panel with what should be on it
 - A 3D view of the device in the emulator, and a stand-in microphone for trying the dancing

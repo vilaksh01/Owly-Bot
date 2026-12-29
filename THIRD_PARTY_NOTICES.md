@@ -34,6 +34,12 @@ Owly's own code is Apache-2.0. These keep their own licences.
 The bridge installs `bleak` (MIT) and `pyserial` (BSD-3-Clause) with pip; they are not copied
 into this project.
 
+## On the website
+
+| What | Version | Licence | From |
+|---|---|---|---|
+| ESP Web Tools, in `docs/install/vendor` (with the parts bundled in it) | 10.5.2 | Apache-2.0, text in `docs/install/vendor/LICENSE` | <https://github.com/esphome/esp-web-tools> |
+
 ## If you ship Owly in a product
 
 The two LGPL libraries mean whoever receives your firmware must be able to rebuild it with their

@@ -37,8 +37,11 @@ at once. Do the first three parts, then dip into whatever you are curious about.
 
 ## Install
 
-The quick way needs no programming tools. Download `owly-core2-full.bin` from the project's releases page, plug in your
-Core2 with a USB cable and type:
+The quick way: open the [install page](https://vilaksh01.github.io/Owly-Bot/install/) in Chrome or Edge on a computer, plug in
+your Core2 with a USB cable, press **Install** and choose its port. If Owly is already on it, your settings and pairings stay,
+unless you choose to erase it. (New: the page has not been tried with a board yet.)
+
+Without a browser, download `owly-core2-full.bin` from the project's releases page and type:
 
     python -m pip install esptool
     python -m esptool --chip esp32 write_flash 0x0 owly-core2-full.bin
