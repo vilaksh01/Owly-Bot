@@ -1027,9 +1027,9 @@ void blePlay(bool on) {
   server->updateConnParams(st.target, on ? 9 : 12, on ? 12 : 24, 0, 500);
 }
 
-void bleMouse(uint8_t buttons, int8_t x, int8_t y, int8_t wheel) {
+bool bleMouse(uint8_t buttons, int8_t x, int8_t y, int8_t wheel) {
   uint8_t report[4] = {buttons, (uint8_t)x, (uint8_t)y, (uint8_t)wheel};
-  if (st.target != NO_CONN) mouseReport->notify(report, sizeof(report), st.target);
+  return st.target == NO_CONN || mouseReport->notify(report, sizeof(report), st.target);
 }
 
 void blePad(const uint8_t* report, size_t size) {

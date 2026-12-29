@@ -5,6 +5,7 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- The touchpad goes by how fast your finger moves, so a swipe carries the pointer much further, and no movement is lost on a busy link
 - Signed updates: an official release refuses an update that is not signed with the project's key. Your own builds still take any
 - A ring of light round the screen: an agent working, a question, yes, no, news, your voice
 - Approving lights the sides in green

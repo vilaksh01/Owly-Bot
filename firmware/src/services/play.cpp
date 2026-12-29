@@ -150,13 +150,16 @@ bool playConnected() { return st.phone || st.computers; }
 void playRecentre() { centred = false; }
 void playTouch(bool down) { state.touch = down; }
 void playMouse(bool left, bool right, int wheel, int dx, int dy) {
-  static float carryX = 0, carryY = 0;
+  static PadPointer pointer;
   screenLeft = left;
   screenRight = right;
   wheelSteps += wheel;
   state.scroll = wheel != 0;
-  padX += padSteps(dx, carryX);
-  padY += padSteps(dy, carryY);
+  int stepsX, stepsY;
+  pointer.move(dx, dy, millis(), stepsX, stepsY);
+  // If the link stalls, a little is kept to send after it. More than that would leap when it comes back.
+  padX = constrain(padX + stepsX, -400, 400);
+  padY = constrain(padY + stepsY, -400, 400);
 }
 void playClick() { clickUntil = millis() + 40; }
 void playPull(bool down) { pullHeld = down; }
@@ -214,20 +217,23 @@ static void sendPad(uint32_t now) {
   blePad(report, sizeof(report));
 }
 
-static void point(uint8_t buttons, int dx, int dy, int wheel) {
+// False when the radio had no room for it.
+static bool point(uint8_t buttons, int dx, int dy, int wheel) {
+  if (!bleMouse(buttons, (int8_t)dx, (int8_t)dy, (int8_t)wheel)) return false;
   lastButtons = buttons;
-  bleMouse(buttons, (int8_t)dx, (int8_t)dy, (int8_t)wheel);
+  return true;
 }
 
 // The mouse screen is a touchpad: a finger moves the pointer, a tap clicks, the strip turns the wheel.
 static void sendMouse(uint32_t now) {
   int dx = max(-127, min(127, padX)), dy = max(-127, min(127, padY));
+  int wheel = max(-20, min(20, wheelSteps));
+  uint8_t buttons = (state.b || (int32_t)(clickUntil - now) > 0 ? 1 : 0) | (state.a ? 2 : 0);
+  if (!dx && !dy && !wheel && buttons == lastButtons) return;
+  if (!point(buttons, dx, dy, wheel)) return;  // tried again next time, so no movement or click is lost
   padX -= dx;  // a long swipe goes out over the next reports
   padY -= dy;
-  int wheel = max(-20, min(20, wheelSteps));
   wheelSteps = 0;
-  uint8_t buttons = (state.b || (int32_t)(clickUntil - now) > 0 ? 1 : 0) | (state.a ? 2 : 0);
-  if (dx || dy || wheel || buttons != lastButtons) point(buttons, dx, dy, wheel);
 }
 
 // With Swipes there is no pad to touch, so leaning aims the pointer.

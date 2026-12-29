@@ -997,18 +997,35 @@ static void controllerTests() {
     CHECK(playOutputFor(o, true) == PlayOutput::Swipe);  // an iPhone ignores a game pad
   }
   {  // the touchpad: still is still, a slow finger is not lost, a quick one goes further per pixel
-    float c = 0;
-    CHECK(padSteps(0, c) == 0);
-    int slow = 0, quick = 0;
-    for (int i = 0; i < 20; i++) slow += padSteps(1, c);
-    c = 0;
-    quick = padSteps(20, c);
-    CHECK(slow > 20 && quick > slow);
-    CHECK(quick >= 100);  // one quick flick of 20 px goes a good way across a screen
+    // Steps for a swipe of `pixels` at `speed` pixels a second, looked at every `every` ms.
+    auto swipe = [](int pixels, float speed, int every) {
+      PadPointer p;
+      int total = 0, seen = 0;
+      for (uint32_t ms = every; seen < pixels; ms += every) {
+        int at = (int)(speed * ms / 1000);
+        if (at > pixels) at = pixels;
+        int x, y;
+        p.move(at - seen, 0, 1000 + ms, x, y);
+        CHECK(y == 0);
+        seen = at, total += x;
+      }
+      return total;
+    };
+    int slow = swipe(20, 40, 12), quick = swipe(200, 600, 12);
+    CHECK(slow >= 38 && slow <= 60);  // about two steps for a pixel: small things can be hit
+    CHECK(quick >= 1500);             // one swipe goes most of the way across a screen
+    int often = swipe(200, 600, 5), seldom = swipe(200, 600, 25);
+    CHECK(abs(often - quick) < quick / 5 && abs(seldom - quick) < quick / 5);  // how often we look does not matter
+    PadPointer a, b;
+    int x, y, bx, by;
+    a.move(0, 0, 10, x, y);
+    CHECK(x == 0 && y == 0);
+    a.move(-6, 0, 1000, x, y), b.move(6, 0, 1000, bx, by);
+    CHECK(x < 0 && x == -bx);
+    a.move(4, 4, 2000, x, y);
+    CHECK(x == y && x > 0);  // a slanted swipe stays straight
     CHECK(padTap(0, 0, 80) && padTap(6, -5, 200));
     CHECK(!padTap(20, 0, 100) && !padTap(0, 0, 600));  // a slide or a long rest is not a click
-    c = 0;
-    CHECK(padSteps(-20, c) == -quick);
   }
 
   const Flick moves[] = {Flick::None, Flick::Up,       Flick::Down,      Flick::Left,
