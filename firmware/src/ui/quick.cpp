@@ -18,7 +18,7 @@
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
 
-static lv_obj_t *panel = nullptr, *torch = nullptr;
+static lv_obj_t* panel = nullptr;
 static bool refill = false;
 static uint32_t seenState = 0;
 static const uint32_t BRIGHT = 0xFFFFFF;
@@ -26,25 +26,19 @@ static const uint32_t BRIGHT = 0xFFFFFF;
 static void fill();
 static void slideTo(void* o, int32_t y) { lv_obj_set_y((lv_obj_t*)o, y); }
 
-bool quickShowing() { return panel || torch; }
-
-static void torchOff() {
-  if (!torch) return;
-  lv_obj_delete_async(torch);
-  torch = nullptr;
-  fxLight(0, 0);
-  M5.Display.setBrightness(screenBrightness());
-}
+bool quickShowing() { return panel; }
 
 void quickClose() {
-  torchOff();
   if (!panel) return;
   lv_obj_delete_async(panel);
   panel = nullptr;
   rebuildPage();
 }
 
-static void onTorchTap(lv_event_t*) { torchOff(); }
+static void onHoldTorch(lv_event_t*) {  // its colour and strength
+  quickClose();
+  openPage(TORCHLIGHT);
+}
 
 // ---------------------------------------------------------------- pieces
 static lv_obj_t* glass(int x, int y, int w, int h, int radius) {
@@ -106,11 +100,8 @@ static void onToggle(lv_event_t* e) {
     case LIGHTS: cfg.lights = cfg.lights ? 0 : 1; break;
     case SAVER: cfg.power = saving() ? 0 : 2; break;
     case TORCH:
-      torch = box(lv_layer_top(), 0, 0, 320, 240, BRIGHT, 0);
-      lv_obj_set_clickable(torch, true);
-      lv_obj_add_event_cb(torch, onTorchTap, LV_EVENT_CLICKED, nullptr);
-      fxLight(BRIGHT, 60000);
-      M5.Display.setBrightness(255);
+      fxTorch(!fxTorchOn());
+      refill = true;
       return;
     case SCREEN_OFF:
       quickClose();
@@ -244,10 +235,11 @@ static void fill() {
   player();
 
   const Icon icons[] = {Icon::Bell, Icon::Wave, Icon::Sun, Icon::Torch, Icon::Battery, Icon::Moon, Icon::Camera};
-  const bool lit[] = {cfg.quiet, cfg.buzz != 0, cfg.lights != 0, false, saving() != 0, false, false};
+  const bool lit[] = {cfg.quiet, cfg.buzz != 0, cfg.lights != 0, fxTorchOn(), saving() != 0, false, false};
   for (int i = 0; i < 7; i++) {
     lv_obj_t* o = orb(panel, 8 + i * 44, 121, 40, icons[i], lit[i]);
     pressable(o, onToggle, QUIET + i);
+    if (QUIET + i == TORCH) holdable(o, onHoldTorch);
   }
 
   slider(170, &cfg.bright, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_EYE_OPEN);
@@ -283,7 +275,6 @@ void quickOpen() {
 }
 
 void quickPoll() {
-  if (torch) stayAwake();
   if (!panel) return;
   static uint32_t checked = 0;
   if (millis() - checked > 300) {

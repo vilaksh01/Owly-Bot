@@ -54,7 +54,7 @@ static const App* const APPS_BY_PAGE[PAGE_COUNT] = {&homeApp,  &appsApp,  &inbox
                                                     &remoteApp, &recorderApp, &filesApp, &petApp,
                                                     &playApp,  &settingsApp, &calcApp,  &focusApp, &scriptsApp, &wifiApp,
                                                     &runnerApp, &clockApp, &todoApp, &notesApp,
-                                                    &spendApp, &weatherApp, &cardsApp};
+                                                    &spendApp, &weatherApp, &cardsApp, &torchApp};
 
 static Page page = HOME;
 static Page stack[PAGE_COUNT];
@@ -1705,11 +1705,13 @@ static void pollPager() {
   down = false;
 }
 
-// The ring of light. A battery saver turns it off, as does "Lights with screen on". An agent at work shows only on
-// its own page: it can take all day.
+// The ring of light. A battery saver turns it off, as does "Lights with screen on". An agent at work and a song
+// show only on their own pages: they can take all day.
 static void pollEdge() {
-  uint32_t colour, since;
-  bool here = page == AGENTS || fxEdge(colour, since) != edge::Look::Work;
+  edge::Hues hues;
+  uint32_t since;
+  edge::Look look = fxEdge(hues, since);
+  bool here = look == edge::Look::Work ? page == AGENTS : look != edge::Look::Music || page == REMOTE;
   bool allowed = here && !saving() && cfg.glow != 2 && !paperTheme() && !splash && page != APPRUN && !playModeActive();
   if (edgeGlowPoll(millis(), allowed, plugged)) sentRows.forget();
 }

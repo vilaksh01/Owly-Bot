@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-// A ring of light round the edge of the screen, for the moments that matter: an agent at work, a question, yes,
-// no. Where each pixel of the ring lies, and the light at each place. ui/edge_glow.cpp puts it on the panel.
+// Owly's light: one ring that runs round the edge of the screen and through the side lights, so that both always show the
+// same moment. Where each pixel of the ring lies, and the light at each place. ui/edge_glow.cpp puts it on the panel and
+// hal/fx.cpp on the side lights (core/lamp_light.h).
 #pragma once
 #include <stdint.h>
 
@@ -17,16 +18,38 @@ struct Spot {
 };
 Spot spot(int x, int y);
 
-enum class Look : uint8_t { None, Work, Ask, Yes, No, News, Voice };
+// Calm is for the side lights only: awake, with nothing to say.
+enum class Look : uint8_t { None, Work, Ask, Yes, No, News, Voice, Music, Calm };
 
-// One moment of a look: a colour (0xRRGGBB) and a strength (0..FULL) for every step round the ring.
+// The colours light flows through: the accent, its neighbours on either side, and a pale glint. Every theme, and every song,
+// has its own.
+struct Hues {
+  uint32_t stop[5];
+};
+Hues huesOf(uint32_t accent);
+uint32_t flow(float at, const Hues& hues);  // at: turns, any number
+
+struct Sound {
+  float voice = 0;                         // how loud you speak, 0..1
+  float bass = 0, treble = 0, loud = 0;    // the music in the room
+  float pulse[5] = {-1, -1, -1, -1, -1};   // the beat, from the bottom to the top as it climbs; below 0: not heard
+  float beat = 1.8f;                       // beats a second, for a groove of its own when nothing is heard
+};
+
+struct Light {
+  uint32_t colour;  // 0xRRGGBB
+  float strength;   // 0..1
+};
+// The light `at` turns round the ring, `t` seconds after the look began.
+Light lightAt(Look look, float t, float at, const Hues& hues, const Sound& sound);
+bool lightOver(Look look, float t);  // a look that ends by itself has
+
+// One moment of a look: a colour and a strength (0..FULL) for every step round the ring. False once it is over.
 struct Ring {
   uint32_t colour[AROUND];
   uint8_t strength[AROUND];
 };
-// `t` is seconds since it began, `accent` the theme's colour (or an app's, for News), `voice` 0..1 how loud it is.
-// Returns false once a look that ends by itself is over.
-bool ring(Look look, float t, uint32_t accent, float voice, Ring& out);
+bool ring(Look look, float t, const Hues& hues, const Sound& sound, Ring& out);
 
 // `strength` of FULL parts of `colour` over `under`, both RGB565.
 inline uint16_t mix(uint16_t under, uint16_t colour, uint32_t strength) {

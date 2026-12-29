@@ -37,6 +37,8 @@ Status, as honestly as we can say it:
 | | Status |
 |---|---|
 | The player: play, pause, skip, volume, a bar to seek, shuffle, repeat | Works |
+| One light round the screen and through the side lights: working, a question, yes, no, news, the owl's mood, your theme | Works |
+| A torch: the side lights in any colour and strength | Works |
 | Side lights that follow the song's colour; **Follow the beat** with the microphone (off until you turn it on, nothing recorded) | Works; real music Try it |
 | The owl: moods that follow what is happening, a bedtime, learning when you come back | Works |
 | Feed it, dress it, level up, meet other Owlys nearby | Works |
@@ -63,7 +65,6 @@ allows, so it scans, and numbers and addresses are never broken in the middle. *
 | | Status |
 |---|---|
 | Lua programs and full-screen apps, live from your browser, your editor, or Owly | Works |
-| A ring of light round the screen: working, a question, yes, no, news, your voice | Works |
 | Installing from the browser | Try it: not tried with a board yet |
 | A simulator for your computer | Works: apps, and the whole device |
 | Add other people's apps after reading them | Works |

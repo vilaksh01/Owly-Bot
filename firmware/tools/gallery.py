@@ -17,7 +17,7 @@ from owl_faces import OUT, open_port, say, shot
 
 SCREENS = os.path.join(OUT, "screens")
 PAGES = (("files", 6), ("play", 8), ("calc", 10), ("focus", 11), ("scripts", 12), ("clock", 15), ("todo", 16), ("notes", 17),
-         ("spend", 18), ("weather", 19), ("cards", 20), ("pet", 7))
+         ("spend", 18), ("weather", 19), ("cards", 20), ("torch", 21), ("pet", 7))
 
 
 def audit(port, name):

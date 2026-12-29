@@ -109,6 +109,8 @@ Below the screen are three small circles. They work like buttons.
 - Swipe sideways to go back or turn pages.
 - The side button turns the screen off and on. After that, one touch won't wake it by accident: tap twice. Hold the
   button for one second to power off or restart. Hold it for four seconds to force it off.
+- Tap the **torch** in the control panel to light the sides, and hold it to choose the colour and strength. Tap it again to
+  switch it off. In battery saver the torch is dimmer and the lights that are only for show stay off.
 - Press and hold one of the three icons on Home to swap it for another.
 - On Apps, press and hold an app, then drag it onto Tools or More to tidy it away. To bring it back, open the folder and
   drag it down to **Take out**. With more than six apps, swipe for the next page.
@@ -148,6 +150,9 @@ it says nothing. You can silence it in **Settings > Sound and haptics > Owl soun
 The owl sleeps at night, like you. **Settings > Home screen > Owl** sets its bedtime (9 PM to 1 AM, at first 11 PM) and
 how long it sleeps (5 to 10 hours, at first 7). Wake it and it grumbles. Would you rather see a clock on the home
 screen? You can change that on the same page.
+
+Its side lights follow its mood in the colours of your theme: quick when it plays, dim and slow when it sleeps, pink in love,
+red when it is angry. **Settings > Display and lights** makes them stronger or turns them off.
 
 The screensaver runs while Owly charges. You can let it run on battery too.
 

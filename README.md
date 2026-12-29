@@ -24,10 +24,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/renders/hero.jpg" width="100%" alt="Three Owlys: approving a coding agent, the home screen and the pet">
+  <img src="docs/images/renders/hero.webp" width="100%" alt="Three Owlys at work: approving a coding agent, choosing a colour for the torch, and lights moving with the music">
 </p>
-<p align="center"><sub>3D renders of M5Stack's Core2 case, with screens captured from a device. The two moving pictures below are the same
-firmware recorded in the emulator.</sub></p>
+<p align="center"><sub>3D renders of M5Stack's Core2 case. What moves is Owly's own firmware, screen and side lights, recorded in the
+emulator. The still screens are captures from a device.</sub></p>
 
 Owly is a small gadget with a touch screen and an owl inside it. It blinks at you, gets sleepy at night and goes dizzy if you
 shake it. It also makes itself useful. It tells you when your phone rings, changes the song, holds your business card up
@@ -72,10 +72,10 @@ Say you have asked Claude Code to fix a bug, and you go to make tea. A few minut
 a command and is waiting for you. You read it on the little screen, hold **Approve** for a moment, and carry on with your tea.
 
 <p align="center">
-  <img src="docs/images/edge-light.webp" width="440" alt="Light flows round the screen while an agent works, breathes when it asks, and rises in green when you approve">
+  <img src="docs/images/edge-light.webp" width="520" alt="Light flows round the screen while an agent works, breathes when it asks, and rises in green when you approve">
 </p>
 
-A ring of light round the screen tells you how things stand from across the room, together with the lights on its sides. It
+One light runs round the screen and on through the lights on its sides, so you know how things stand from across the room. It
 flows while an agent works, breathes when it needs you, and answers in green or red.
 
 From Owly you can:
@@ -111,7 +111,8 @@ Do you use a different tool? Codex, Aider and others can send their news to Owly
 ## Your pet
 
 Owly has 23 faces. Give it a shake and it gets dizzy. Leave it alone and it yawns, then looks around for you. Play some
-music and it puts on headphones and nods along. Come back after a few days away and it tells you it missed you.
+music and it puts on headphones and nods along. Its side lights share the mood: quick when it plays, dim when it sleeps,
+pink in love. Come back after a few days away and it tells you it missed you.
 
 It gets hungry, so give it a snack now and then. As you use it, it earns hats, scarves and even a crown. And if a friend
 has an Owly too, the two can spot each other and say hello.
@@ -176,13 +177,14 @@ The page is locked with a PIN, but what you send is not encrypted, so only use i
 
 ## Make it yours
 
-Pick your colours, a wallpaper and a screensaver. Dress the owl. Choose from ten languages.
+Pick your colours, a wallpaper and a screensaver, and the light follows your theme. Dress the owl. Choose from ten languages.
+Need a lamp? The torch turns the side lights any colour you like.
 [See every screen](docs/SCREENS.md).
 
 <p align="center">
   <img src="docs/images/renders/yours.jpg" width="100%" alt="Apps, every app at once and Play mode">
 </p>
-<p align="center"><sub>Your apps &nbsp;·&nbsp; Your settings &nbsp;·&nbsp; Game pad or mouse</sub></p>
+<p align="center"><sub>Your apps &nbsp;·&nbsp; All of them at once &nbsp;·&nbsp; Game pad or mouse</sub></p>
 
 Here is a complete app. It draws a green ball that rolls about as you tilt Owly. On the web page, choose **Code**, then
 **+ App**, paste it in and press **Run**.

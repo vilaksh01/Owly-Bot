@@ -43,6 +43,8 @@ struct Settings {
   uint8_t owlSleep = 2;      // and for how long: 5 to 10 hours
   bool fahrenheit = false;   // the weather in °F and mph
   bool musicLog = true;      // count what plays for the Top tracks card: kept on Owly only, can be cleared
+  uint8_t torch[3] = {255, 228, 206};  // the torch: its red, green and blue
+  uint8_t torchLevel = 60;              // 1 to 100
 };
 
 extern Settings cfg;

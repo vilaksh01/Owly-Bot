@@ -68,13 +68,14 @@ The screen is drawn by a small processor, so what is cheap to draw is part of th
 ## Motion and feedback
 
 A touch is answered on the same frame (colour change, then the action). Pages slide with the finger on
-the apps that drag; the battery saver turns the slide off. The side lights and the hoots belong to the
-owl, and are not used to decorate other screens.
+the apps that drag; the battery saver turns the slide off. The hoots belong to the owl, and are not used
+on other screens.
 
-### The ring of light
+### The light
 
-Light round the edge of the screen says how things stand, in step with the side lights ([`core/edge_light.h`](../firmware/src/core/edge_light.h)).
-It is the one place where colours blend, and it is never decoration:
+Owly has one light: a ring that runs round the edge of the screen and on through the side lights, so that both show the same
+moment ([`core/edge_light.h`](../firmware/src/core/edge_light.h)). It is the one place where colours blend, and it always means
+something. Its colours are the theme's accent and its neighbours, or those of the song:
 
 | Light | Means |
 |---|---|
@@ -83,11 +84,14 @@ It is the one place where colours blend, and it is never decoration:
 | Green, rising | You said yes |
 | Red, draining | You said no |
 | One comet, in the app's colour | Something arrived |
-| Colours that swell with your voice | The microphone is on |
+| Colours that swell with your voice | The microphone is on (the side lights are red) |
+| Pulses climbing the sides | Music, on the player page |
+| A slow breath, on the side lights only | All is calm. It follows the owl's mood: quick when it plays, dim when it sleeps, pink in love, red when angry |
 
 A frame takes 12.6 ms on a Core2 and only the edge is sent, so it runs at about 35 frames a second. Either battery saver turns it off, and so does
-**Lights with screen on**. On battery, a light that would go on fades after eight seconds. E-paper has none. To see one, send
-`edge work` over USB (or `ask`, `yes`, `no`, `news`, `voice`).
+**Lights with screen on**. The side lights are drawn by a task of their own, 125 times a second, with steps finer than an LED has
+([`core/lamp_light.h`](../firmware/src/core/lamp_light.h)), so a slow breath stays smooth while a page is being built. On battery, a light that would go on fades after eight seconds. E-paper has none. To see one, send
+`edge work` over USB (or `ask`, `yes`, `no`, `news`, `voice`, `music`, `calm`), and `owl 7` for a mood.
 
 ## Codes people scan
 

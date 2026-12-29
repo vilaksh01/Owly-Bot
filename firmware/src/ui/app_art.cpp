@@ -40,7 +40,7 @@ Look lookOf(Icon icon) {
     case Icon::Star: return {AppTone::Vivid, 285};
     case Icon::Sun: return {AppTone::Vivid, 230};
     case Icon::Moon: return {AppTone::Vivid, 275};
-    case Icon::Torch: return {AppTone::Slate, 270};
+    case Icon::Torch: return {AppTone::Vivid, 262};
     case Icon::Bell: return {AppTone::Vivid, 25};
     case Icon::Speaker: return {AppTone::Vivid, 325};
     default: return {AppTone::Vivid, 250};
@@ -211,10 +211,16 @@ void drawApp(lv_layer_t* l, Icon icon, float cx, float cy, float k, const AppTon
       line(4, 0, 8.5f, 0, 2.2f, c.tint);
       line(4, 5, 8.5f, 5, 2.2f, c.tint);
       break;
+    case Icon::Torch:  // held up, and lit
+      tri(-14, -16, 14, -16, -6, -3, paint.yellow);
+      tri(14, -16, 6, -3, -6, -3, paint.yellow);
+      box_(0, -1, 16, 6, 2, c.ink);
+      box_(0, 9, 10, 17, 3, c.ink);
+      box_(0, 7, 3.6f, 6, 2, c.disc);
+      break;
     case Icon::Sun:
     case Icon::Star:
     case Icon::Moon:
-    case Icon::Torch:
       drawIcon(l, icon, cx, cy, k * 1.15f, paint.yellow, c.disc);
       break;
     default: drawIcon(l, icon, cx, cy, k * 1.15f, c.ink, c.disc);

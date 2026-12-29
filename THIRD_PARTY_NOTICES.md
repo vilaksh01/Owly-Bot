@@ -7,7 +7,6 @@ Owly's own code is Apache-2.0. These keep their own licences.
 | What | Version | Licence | From |
 |---|---|---|---|
 | Arduino core for ESP32 (with ESP-IDF, Apache-2.0) | 2.0.17 | LGPL-2.1 | <https://github.com/espressif/arduino-esp32> |
-| Adafruit NeoPixel | 1.16.0 | LGPL-3.0 | <https://github.com/adafruit/Adafruit_NeoPixel> |
 | NimBLE-Arduino (see its NOTICE) | 2.6.0 | Apache-2.0 | <https://github.com/h2zero/NimBLE-Arduino> |
 | LVGL (includes Nayuki's QR code generator, MIT) | 9.6.1 | MIT | <https://github.com/lvgl/lvgl> |
 | M5Unified | 0.3.1 | MIT | <https://github.com/m5stack/M5Unified> |

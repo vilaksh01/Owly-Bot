@@ -11,6 +11,7 @@
 
 #include "core/app_tone.h"
 #include "core/edge_light.h"
+#include "core/lamp_light.h"
 #include "core/sent_rows.h"
 #include "core/small_blocks.h"
 #include "core/controller.h"
@@ -670,6 +671,58 @@ static void colourTests() {
   CHECK(vivid <= 0xFFFFFF);
 }
 
+static void sideLights() {
+  using namespace lamp;
+  for (int y = 0; y < 5; y++) {  // the bars are the two sides of the ring, and mirror each other
+    CHECK(fabsf(place(0, y) + place(1, y) - 1) < 1e-5f);
+    CHECK(place(0, y) > 0.62f && place(0, y) < 0.88f && (!y || place(0, y) > place(0, y - 1)));
+  }
+  Lamp off = of(0xFF0000, 0), full = of(0xFFFFFF, 1), dim = of(0x800000, 1);
+  CHECK(off.r == 0 && full.r > 0.999f && full.g > 0.999f && dim.r > 0.999f && dim.g == 0);  // the hue at full, not a dark red
+
+  for (float v = 0; v <= 255; v += 0.25f) {  // four frames together are the quarter step that one cannot show
+    int sum = 0;
+    for (unsigned i = 0; i < 4; i++) sum += step(v, i);
+    CHECK(fabsf(sum / 4.0f - v) < 0.13f);
+  }
+  Lamp l;
+  for (int i = 0; i < 100; i++) {
+    Lamp before = l;
+    l = towards(l, full, 8, 60, 180);
+    CHECK(l.r >= before.r && l.r - before.r < 0.14f);
+  }
+  CHECK(l.r > 0.99f);
+
+  for (uint32_t c : {0xFFFFFFu, 0xFF0000u, 0xFFB46Bu, 0x00FFFFu}) {  // a torch stays within what the supply gives
+    Lamp a = torch(c, 1), b = torch(c, 0.5f);
+    CHECK(a.r + a.g + a.b <= 1.651f && a.r + a.g + a.b > 0.99f && b.r + b.g + b.b < a.r + a.g + a.b);
+  }
+
+  for (int m = 0; m < OWL_MOODS; m++) {  // every mood glows
+    Feeling feel = feelingOf((Mood)m);
+    CHECK(feel.pace > 0.3f && feel.pace < 4 && feel.light > 0.3f && feel.light <= 1.25f);
+  }
+  CHECK(feelingOf(OWL_ASLEEP).pace < feelingOf(OWL_AWAKE).pace && feelingOf(OWL_AWAKE).pace < feelingOf(OWL_PLAYFUL).pace);
+
+  // A slow breath moves through many steps, even on Low, and never jumps.
+  edge::Hues hues = edge::huesOf(0xF0342B);
+  float least = 255, most = 0, last = -1;
+  for (float t = 2; t < 13; t += 0.008f) {
+    edge::Light a = edge::lightAt(edge::Look::Calm, t, place(0, 2), hues, {});
+    Lamp shown = of(a.colour, a.strength);
+    float v = 255 * 0.27f * std::max(shown.r, std::max(shown.g, shown.b));
+    if (last >= 0) CHECK(fabsf(v - last) < 1);
+    last = v, least = std::min(least, v), most = std::max(most, v);
+  }
+  CHECK(least > 3 && most > 5 * least);
+
+  float chroma = 1;  // themes give their own colours, and a grey one no colour at all
+  CHECK(fabsf(hueOf(oklchToRgb(0.6f, 0.15f, 200)) - 200) < 3);
+  hueOf(0x808080, &chroma);
+  CHECK(chroma < 0.01f);
+  CHECK(edge::huesOf(0x1E8BFF).stop[1] != hues.stop[1]);
+}
+
 static void appTones() {
   for (int hue = 0; hue < 360; hue += 3)
     for (int kind = AppTone::Vivid; kind <= AppTone::Stone; kind++) {
@@ -1048,25 +1101,29 @@ static void edgeLight() {
   CHECK(mix(0x1234, 0xFFFF, 0) == 0x1234 && mix(0x1234, 0xABCD, FULL) == 0xABCD);
 
   Ring r, next;
-  CHECK(!ring(Look::None, 0, 0, 0, r));
+  Sound quiet, loud, half, beat;
+  loud.voice = 1, half.voice = 0.5f, beat.bass = 0.8f, beat.treble = 0.3f, beat.loud = 1;
+  for (float& p : beat.pulse) p = 0.5f;
+  const Hues hues = huesOf(0xF0342B);
+  CHECK(!ring(Look::None, 0, hues, quiet, r));
   for (Look look : {Look::Yes, Look::No, Look::News}) {  // these end, and are dark by then, so nothing jumps
     float last = 0;
-    for (float t = 0; ring(look, t, 0xF0342B, 0, r); t += 0.01f) {
+    for (float t = 0; ring(look, t, hues, quiet, r); t += 0.01f) {
       last = t;
       for (int i = 0; i < AROUND; i++)
         if (abs(r.strength[i] - r.strength[(i + 1) % AROUND]) > 5) CHECK(!"a hard edge");
     }
     CHECK(last > 0.5f && last < 2);
-    ring(look, last, 0xF0342B, 0, r);
+    ring(look, last, hues, quiet, r);
     CHECK(*std::max_element(r.strength, r.strength + AROUND) <= 3);
   }
-  for (Look look : {Look::Work, Look::Ask, Look::Voice}) {  // these go on, begin dark, and move smoothly
-    CHECK(ring(look, 600, 0xF0342B, 1, r));
-    CHECK(ring(look, 0, 0xF0342B, 0, r) && *std::max_element(r.strength, r.strength + AROUND) == 0);
+  for (Look look : {Look::Work, Look::Ask, Look::Voice, Look::Music, Look::Calm}) {  // these go on, begin dark, and move smoothly
+    CHECK(ring(look, 600, hues, loud, r));
+    CHECK(ring(look, 0, hues, quiet, r) && *std::max_element(r.strength, r.strength + AROUND) == 0);
     for (float t = 1; t < 6; t += 1 / 30.0f) {
-      ring(look, t, 0xF0342B, 0.5f, r), ring(look, t + 1 / 30.0f, 0xF0342B, 0.5f, next);
+      ring(look, t, hues, half, r), ring(look, t + 1 / 30.0f, hues, half, next);
       for (int i = 0; i < AROUND; i++) {
-        if (abs(r.strength[i] - next.strength[i]) > 4) CHECK(!"it jumps in time");
+        if (abs(r.strength[i] - next.strength[i]) > (look == Look::Music ? 9 : 4)) CHECK(!"it jumps in time");  // a beat is quick
         if (abs(r.strength[i] - r.strength[(i + 1) % AROUND]) > 3) CHECK(!"it has a seam");
       }
     }
@@ -1081,6 +1138,7 @@ int main() {
   textFitTests();
   colourTests();
   appTones();
+  sideLights();
   musicTests();
   cardTests();
   pointerTests();

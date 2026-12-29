@@ -45,8 +45,9 @@ static const Launcher LAUNCHERS[] = {
     {SPEND, "Expenses", Icon::Wallet, false},
     {WEATHER, "Weather", Icon::Partly, false},
     {CARDS, "Cards", Icon::Qr, false},
+    {TORCHLIGHT, "Torch", Icon::Torch, false},
 };  // the saved Home dock refers to these by position: only add at the end
-static const int CHOICES = 19, ALL_APPS = 8;
+static const int CHOICES = 20, ALL_APPS = 8;
 
 const char* launcherName(int choice) { return LAUNCHERS[choice < CHOICES ? choice : ALL_APPS].name; }
 int launcherCount() { return CHOICES; }

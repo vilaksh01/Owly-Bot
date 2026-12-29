@@ -346,6 +346,7 @@ static const Row ROWS[] = {
     {"Game pad", {"Mando", "Manette", "Gamepad", "Controle", "Game pad", "Gamepad", "游戏手柄", "ゲームパッド", "게임패드"}},
     {"Swipes", {"Deslizar", "Balayer", "Wischen", "Deslizar", "Mag-swipe", "Gesek", "滑动", "スワイプ", "스와이프"}},
     {"Not changed", {"No se cambió", "Non modifié", "Nicht geändert", "Não alterado", "Hindi nabago", "Tidak diubah", "未更改", "変更できません", "바뀌지 않았어요"}},
+    {"Torch", {"Linterna", "Lampe", "Lampe", "Lanterna", "Flashlight", "Senter", "手电", "ライト", "조명"}},
     {"Cards", {"Tarjetas", "Cartes", "Karten", "Cartões", "Mga card", "Kartu", "名片夹", "カード", "카드"}},
     {"No cards yet", {"Aún no hay tarjetas", "Pas encore de carte", "Noch keine Karten", "Nenhum cartão ainda", "Wala pang card", "Belum ada kartu", "还没有卡片", "カードはまだありません", "아직 카드가 없어요"}},
     {"Make one to share", {"Crea una para compartir", "Créez-en une à partager", "Erstelle eine zum Teilen", "Crie uma para compartilhar", "Gumawa para ibahagi", "Buat satu untuk dibagikan", "做一张来分享", "共有するカードを作ろう", "공유할 카드를 만들어요"}},

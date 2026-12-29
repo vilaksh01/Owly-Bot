@@ -6,7 +6,7 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
-enum Page : uint8_t { HOME, APPS, INBOX, AGENTS, REMOTE, RECORDER, FILES, PET, PLAY, SETTINGS, CALC, FOCUS, SCRIPTS, WIFI, APPRUN, CLOCKAPP, TODO, NOTES, SPEND, WEATHER, CARDS,
+enum Page : uint8_t { HOME, APPS, INBOX, AGENTS, REMOTE, RECORDER, FILES, PET, PLAY, SETTINGS, CALC, FOCUS, SCRIPTS, WIFI, APPRUN, CLOCKAPP, TODO, NOTES, SPEND, WEATHER, CARDS, TORCHLIGHT,
                       PAGE_COUNT };
 
 struct App {
@@ -24,7 +24,7 @@ struct App {
 };
 extern const App homeApp, appsApp, inboxApp, agentsApp, remoteApp, recorderApp, filesApp, petApp, playApp,
     settingsApp, calcApp, focusApp, scriptsApp, wifiApp, runnerApp, clockApp,
-    todoApp, notesApp, spendApp, weatherApp, cardsApp;
+    todoApp, notesApp, spendApp, weatherApp, cardsApp, torchApp;
 
 // ---- what the shell offers to apps ----
 void openPage(Page page);

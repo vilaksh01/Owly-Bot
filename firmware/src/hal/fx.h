@@ -32,12 +32,18 @@ void fxTest(Stream& out);  // all side lights on for three seconds, measuring th
 void fxTone(uint32_t hz, uint32_t ms);
 void fxBuzz(uint32_t ms);
 void fxLight(uint32_t rgb, uint32_t ms);  // 0 ms turns them off again
+// The side lights as a torch, in the colour and strength of the settings. A battery saver dims it.
+void fxTorch(bool on);
+bool fxTorchOn();
 void fxProgress(float done);              // how far Ambient::Focus has filled the bars
 
 enum class Ambient { None, Working, Waiting, Unread, LowBattery, Recording, Focus, Music };
 // How the lights and the motor answer something the owl feels: a short glow, and at most a tick.
 void fxReact(int mood);  // a Mood from core/owl_mind.h
-// What the ring of light on the screen shows, so that it says the same as the side lights: its colour and when it began.
-edge::Look fxEdge(uint32_t& colour, uint32_t& since);
+// What the ring of light on the screen shows, so that it says the same as the side lights: its colours and when it began.
+edge::Look fxEdge(edge::Hues& hues, uint32_t& since);
+edge::Sound fxSound();  // what the microphone hears now, as a level and a beat
+void fxFeel(int mood);  // the owl's mood, which the calm light shows
 void fxShowEdge(edge::Look look, uint32_t colour, uint32_t ms = 0);  // 0 ms: until it ends by itself
+void fxShow(edge::Look look, uint32_t ms);  // the ring and the side lights together, to try a look
 void fxAmbient(Ambient mood);  // what the lights do while nothing else is playing

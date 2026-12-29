@@ -29,7 +29,7 @@ nothing cut off and nothing overlapping. `firmware/tools/gallery.py` retakes the
 <tr><td align="center" width="33%"><img src="images/screens/clock.png" width="260" alt="Clock"><br><sub>Clock</sub></td><td align="center" width="33%"><img src="images/screens/focus.png" width="260" alt="Focus"><br><sub>Focus</sub></td><td align="center" width="33%"><img src="images/screens/calc.png" width="260" alt="Calculator"><br><sub>Calculator</sub></td></tr>
 <tr><td align="center" width="33%"><img src="images/screens/todo.png" width="260" alt="To-do"><br><sub>To-do</sub></td><td align="center" width="33%"><img src="images/screens/notes.png" width="260" alt="Notes"><br><sub>Notes</sub></td><td align="center" width="33%"><img src="images/screens/spend.png" width="260" alt="Expenses"><br><sub>Expenses</sub></td></tr>
 <tr><td align="center" width="33%"><img src="images/screens/cards.png" width="260" alt="Cards"><br><sub>Cards</sub></td><td align="center" width="33%"><img src="images/screens/files.png" width="260" alt="Files"><br><sub>Files</sub></td><td align="center" width="33%"><img src="images/screens/scripts.png" width="260" alt="Scripts"><br><sub>Scripts</sub></td></tr>
-<tr><td align="center" width="33%"><img src="images/screens/play.png" width="260" alt="Play"><br><sub>Play</sub></td></tr>
+<tr><td align="center" width="33%"><img src="images/screens/play.png" width="260" alt="Play"><br><sub>Play</sub></td><td align="center" width="33%"><img src="images/screens/torch.png" width="260" alt="Torch"><br><sub>Torch</sub></td></tr>
 </table>
 
 ## Settings

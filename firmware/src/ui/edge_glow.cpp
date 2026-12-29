@@ -6,7 +6,6 @@
 
 #include "core/edge_light.h"
 #include "hal/fx.h"
-#include "hal/recorder.h"
 
 using namespace edge;
 
@@ -91,12 +90,13 @@ bool edgeGlowPoll(uint32_t now, bool allowed, bool steady) {
   last = now;
 
   static Ring ringNow;
-  uint32_t colour = 0, since = 0;
-  Look look = fxEdge(colour, since);
+  uint32_t since = 0;
+  Hues hues;
+  Look look = fxEdge(hues, since);
   uint32_t age = now - since;
-  bool goesOn = look == Look::Work || look == Look::Ask || look == Look::Voice;
+  bool goesOn = look == Look::Work || look == Look::Ask || look == Look::Voice || look == Look::Music;
   bool over = goesOn && !steady && age >= ON_BATTERY_MS + FADE_MS;
-  if (!allowed || over || !ring(look, age / 1000.0f, colour, recLevel() / 255.0f, ringNow)) {
+  if (!allowed || over || !ring(look, age / 1000.0f, hues, fxSound(), ringNow)) {
     if (!lit) return false;
     lit = false;
     send(under);

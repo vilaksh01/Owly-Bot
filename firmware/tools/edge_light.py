@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-"""Makes docs/images/edge-light.webp: a made-up agent at work, its question, and the answer, with the ring of light.
+"""Makes docs/images/edge-light.webp: a made-up agent at work, its question, and the answer, with the ring of light and the side lights.
 
 It records the real firmware in the emulator. Build that first (python3 firmware/sim/build.py). Needs Pillow:
 
@@ -14,12 +14,26 @@ import time
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/images/edge-light.webp"
 PORT = 8821
 STEP = 1 / 20
+PIXELS = 320 * 240 * 2
+
+
+def side_lights(raw):
+    """The desk behind the device, lit by its ten lights: five down the left, then five up the right."""
+    glow = Image.new("RGB", (210, 145))
+    draw = ImageDraw.Draw(glow)
+    for i in range(10):
+        colour = tuple(min(255, int(255 * (v / 90) ** (1 / 2.2))) for v in raw[i * 3:i * 3 + 3])  # as bright as an LED looks
+        x, y = (15, 22 + i * 20) if i < 5 else (187, 22 + (9 - i) * 20)
+        draw.rectangle((x, y, x + 8, y + 19), fill=colour)
+    wide, near = glow.filter(ImageFilter.GaussianBlur(13)), glow.filter(ImageFilter.GaussianBlur(4))
+    glow = ImageChops.add(wide.point(lambda v: min(255, int(v * 1.6))), near)
+    return ImageChops.add(Image.new("RGB", (840, 580), (13, 13, 16)), glow.resize((840, 580), Image.BICUBIC))
 
 
 def main():
@@ -40,13 +54,13 @@ def main():
             began = time.time()
             for i in range(int(seconds / STEP)):
                 time.sleep(max(0, began + i * STEP - time.time()))
-                raw = ask("/frame")[: 320 * 240 * 2]
-                screen = Image.frombytes("RGB", (320, 240), raw, "raw", "BGR;16").resize((640, 480), Image.LANCZOS)
-                sheet = Image.new("RGB", (720, 560), (245, 245, 247))
+                raw = ask("/frame")
+                screen = Image.frombytes("RGB", (320, 240), raw[:PIXELS], "raw", "BGR;16").resize((640, 480), Image.LANCZOS)
+                sheet = side_lights(raw[PIXELS:])
                 draw = ImageDraw.Draw(sheet)
-                draw.rounded_rectangle((8, 8, 712, 552), 52, (32, 32, 36))
-                draw.rounded_rectangle((26, 26, 694, 534), 30, (0, 0, 0))
-                sheet.paste(screen, (40, 40))
+                draw.rounded_rectangle((68, 18, 772, 562), 52, (32, 32, 36))
+                draw.rounded_rectangle((86, 36, 754, 544), 30, (0, 0, 0))
+                sheet.paste(screen, (100, 50))
                 frames.append(sheet)
 
         try:

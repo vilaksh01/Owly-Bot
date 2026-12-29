@@ -25,3 +25,19 @@ uint32_t oklchToRgb(float L, float C, float h) {
   }
   return (uint32_t)lroundf(encode(r) * 255) << 16 | (uint32_t)lroundf(encode(g) * 255) << 8 | (uint32_t)lroundf(encode(b) * 255);
 }
+
+static float decode(uint32_t v) {  // sRGB to linear light
+  float c = (v & 255) / 255.0f;
+  return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+}
+
+float hueOf(uint32_t rgb, float* chroma) {
+  float r = decode(rgb >> 16), g = decode(rgb >> 8), b = decode(rgb);
+  float l = cbrtf(0.4122214708f * r + 0.5363325363f * g + 0.0514459929f * b),
+        m = cbrtf(0.2119034982f * r + 0.6806995451f * g + 0.1073969566f * b),
+        s = cbrtf(0.0883024619f * r + 0.2817188376f * g + 0.6299787005f * b);
+  float a = 1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s, bb = 0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s;
+  if (chroma) *chroma = sqrtf(a * a + bb * bb);
+  float h = atan2f(bb, a) * 180 / 3.14159265f;
+  return h < 0 ? h + 360 : h;
+}

@@ -63,6 +63,13 @@ inline int xSemaphoreGiveRecursive(SemaphoreHandle_t s) {
   return pdTRUE;
 }
 
+struct portMUX_TYPE {
+  std::mutex m;
+};
+#define portMUX_INITIALIZER_UNLOCKED {}
+inline void portENTER_CRITICAL(portMUX_TYPE* mux) { mux->m.lock(); }
+inline void portEXIT_CRITICAL(portMUX_TYPE* mux) { mux->m.unlock(); }
+
 struct SimQueue {
   std::mutex m;
   std::deque<std::string> items;
