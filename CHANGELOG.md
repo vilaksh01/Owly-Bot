@@ -7,7 +7,7 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 ### Latest
 - A ring of light round the screen: an agent working, a question, yes, no, news, your voice
 - Approving lights the sides in green
-- A colour and a new icon for every app, Lua apps too
+- A colour and a new icon for every app, Lua apps too. `palette` joins the icons a script can ask for, and Sketch uses it
 - Side lights that pulse smoothly in the theme's colours, follow the owl's mood and move with the ring on the screen
 - Torch: the side lights in any colour and strength. Hold its key in the control panel to open it
 - Battery savers turn off every light that is only for show, and dim the torch

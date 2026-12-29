@@ -106,7 +106,7 @@ enum class Icon : uint8_t {
   Bluetooth, Text, Wave, Calc, Timer, Code, Wifi, Torch, Moon,
   Dice, Ball, Pencil, Heart, Star, Clock, Check, Wallet, Camera,
   Cloud, Partly, Fog, Rain, Snow, Storm,  // the weather, from the sky of core/weather.h
-  Globe, Chat, Qr,
+  Globe, Chat, Qr, Palette,
   // The owl on a postage stamp, with something of its own on its chest: nothing, a bow tie, a globe, a letter, a
   // note, a coin, a song. The stamps stand for the kinds of card.
   StampTie, StampGlobe, StampMail, StampNote, StampCoin, StampMusic

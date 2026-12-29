@@ -638,8 +638,8 @@ while true do
   owly.awake()
 end
 )"},
-    {"sketch.lua", R"(-- owly:bundled 4 (delete this line to keep your own changes)
--- icon: pencil
+    {"sketch.lua", R"(-- owly:bundled 5 (delete this line to keep your own changes)
+-- icon: palette
 -- Draw with your finger. Pick a colour or the eraser; Clear or the right circle starts again.
 local paper, bar = 0x101014, 0x1C1C22
 local colours = {0xFFFFFF, 0xFF5A1F, 0x32D74B, 0x0A84FF, 0xFFD60A}

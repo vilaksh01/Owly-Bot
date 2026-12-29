@@ -36,6 +36,7 @@ Look lookOf(Icon icon) {
     // the ones only card apps ask for
     case Icon::Dice: return {AppTone::Vivid, 25};
     case Icon::Ball: return {AppTone::Vivid, 40};
+    case Icon::Palette: return {AppTone::Vivid, 215};
     case Icon::Heart: return {AppTone::Vivid, 8};
     case Icon::Star: return {AppTone::Vivid, 285};
     case Icon::Sun: return {AppTone::Vivid, 230};
@@ -182,6 +183,14 @@ void drawApp(lv_layer_t* l, Icon icon, float cx, float cy, float k, const AppTon
       for (int i = 0; i < 3; i++) line(-9, -6 + i * 6, i == 2 ? -3 : 1, -6 + i * 6, 2, c.shade);
       line(3, 7, 13, -8, 6, paint.red);
       tri(-1, 13.5f, 0.3f, 5.6f, 5.8f, 9, c.ink);
+      break;
+    case Icon::Palette:  // a painter's, four paints and a thumb hole
+      box_(0, 0, 33, 28, 14, c.ink);
+      box_(-10, 1.5f, 6, 6, 99, paint.red);
+      box_(-5.5f, -6.5f, 6, 6, 99, paint.amber);
+      box_(3, -8, 6, 6, 99, paint.green);
+      box_(10, -2.5f, 6, 6, 99, paint.blue);
+      box_(3.5f, 6.5f, 8.5f, 6.5f, 99, c.disc);
       break;
     case Icon::Wallet:
       line(-9, -10, 7, -10, 7, paint.green);  // a note standing out of it
