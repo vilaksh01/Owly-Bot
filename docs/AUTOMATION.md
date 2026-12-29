@@ -79,6 +79,28 @@ to be running.
 An app can do anything Owly can, including reaching the web and, through the bridge, your computer's clipboard. So read
 what your AI app is about to send before you allow it. Its apps are named `mcp-something`, and never replace yours.
 
+## Make Owly a gadget of your Muse
+
+Meta's [Muse](https://github.com/meta/muse-gadget-sdk) can use gadgets you build. `owly.py muse` makes Owly one of yours, with
+Meta's own open source client. Then you can ask Muse to "tell me on Owly when it's done" or "ask me on Owly first".
+
+You need a Linux computer with Bluetooth, such as a Raspberry Pi, with Owly's bridge running on it, and an SDK token of
+your own from [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens). Read the
+[terms](https://gadgets.muse.ai/sdk-terms) first. The token is yours alone: never share it, or put it in a repository or an app.
+
+    sudo apt install bluez git python3-venv python3-dbus python3-gi python3-cryptography
+    python3 -m venv --system-site-packages ~/.owly/muse-venv
+    ~/.owly/muse-venv/bin/pip install "musegadget @ git+https://github.com/meta/muse-gadget-sdk@e03fbcc2bd1b9a9c32e4a384c6c0f285d2f0a1e3#subdirectory=linux"
+    ~/.owly/muse-venv/bin/python ~/.owly/bridge/owly.py muse --token
+
+It asks for the token, then opens pairing for the Muse app. After that, `owly.py muse` with the same Python connects again.
+
+Muse gets the three things in the table above, as `owly.notify`, `owly.ask` and `owly.run_app`. It cannot run commands or
+read files on the computer, which Meta's own installer would allow. Each app it writes waits for your yes on Owly. What Muse
+sends goes through Meta's service, under its terms. Owly is not made or endorsed by Meta.
+
+The commands were tested with Meta's client. Pairing with a Muse account has not been tried yet: tell us how it goes.
+
 ## Not built yet
 
 Plugins for the bridge (a folder of Python files with hooks such as `on_agent` and `every(seconds)`), a

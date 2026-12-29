@@ -35,6 +35,20 @@ rpc("tools/call", name="owl_notify", arguments={"title": "t" * 90, "body": "b"})
 assert [m["cmd"] for m in heard] == ["ask", "app", "note"], heard
 assert heard[1]["name"] == "mcp-game.lua" and len(heard[2]["title"]) == 40, heard
 assert rpc("tools/call", name="owl_run_app", arguments={"name": "x", "code": " "})["result"]["isError"]
+
+# Muse gets the same three and nothing else, and a program of its waits for a yes on Owly
+muse = owly.MuseCommands()
+assert sorted(muse.specs()) == ["owly.ask", "owly.notify", "owly.run_app"]
+assert set(muse.specs()["owly.ask"]["required"]["action"]) == {"type", "description"}
+for name in ("system.run", "file.read", "file.write", "owl_notify", ""):
+    assert not muse.run(name, {"command": "id"})["ok"], name
+heard.clear()
+assert muse.run("owly.run_app", {"name": "ball", "code": "owly.flip()"}, 1000)["ok"]
+assert [(m["cmd"], m.get("agent"), m.get("name")) for m in heard] == [("ask", "muse", None), ("app", None, "muse-ball.lua")], heard
+owly.to_daemon = lambda m, wait=0.0: heard.append(m) or {"decision": "deny", "error": ""}
+heard.clear()
+assert not muse.run("owly.run_app", {"name": "ball", "code": "owly.flip()"})["ok"] and [m["cmd"] for m in heard] == ["ask"]
+assert muse.run("owly.notify", {"title": "Hi", "body": "b"})["ok"] and heard[-1]["app"] == "Muse"
 owly.daemon_up = lambda: False
 assert rpc("tools/call", name="owl_notify", arguments={})["result"]["isError"]
 assert rpc("nonsense")["error"]["code"] == -32601
