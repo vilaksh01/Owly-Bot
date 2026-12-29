@@ -74,6 +74,15 @@ lv_obj_t* confirmButton(lv_obj_t* parent, const String& s, const String& sure, i
 // Four bars that dance while something is playing.
 lv_obj_t* equalizer(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colour, bool moving);
 
+// A label that can be told something else later. Saying what it already says costs nothing, so a page can go
+// through all its words on any news and only the ones that differ are drawn.
+struct Words {
+  lv_obj_t* label = nullptr;
+  const lv_font_t* font = nullptr;
+  String said;
+  void on(lv_obj_t* made, const lv_font_t* f, const String& s) { label = made, font = f, said = s; }
+  bool say(const String& s);  // true when it is new
+};
 lv_obj_t* marquee(lv_obj_t* label);  // scroll it if it does not fit
 
 // ---- lists and rows ----

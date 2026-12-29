@@ -91,7 +91,21 @@ Settings hardly gains, because its time goes on building the page. The small pie
 (`core/small_blocks.cpp`) and not the system's allocator, which takes 6% off opening a page, measured with the pool on and
 off in one build. It uses 256 KB of external RAM.
 
-`bench` prints these times. `panelcheck` reads the panel's own memory back and counts the pixels that are not what they should
+Sending is only the last step. The Agents page changes with every step an agent takes, and building and drawing it again each time
+took far longer than sending it. It now changes only the words that differ, and is built again only when its layout changes:
+
+| News on the Agents page | Built again | Changed in place |
+|---|---|---|
+| The list, a new step | 221 ms | 14 ms |
+| The list, nothing new to see | 219 ms | 5 ms |
+| One session, a new step | 335 ms | 80 ms |
+| One session, nothing new to see | 289 ms | 6 ms |
+
+These are the middle of 3 to 9 updates on a Core2, with three made-up sessions (`trace on` prints the cost of every update). A page
+that is changed in place must look like one built from nothing: `test/updates_sim.py` compares the two after random news. The other
+pages are still built again on any news.
+
+`bench` prints the times in the first table. `panelcheck` reads the panel's own memory back and counts the pixels that are not what they should
 be. After a page has come to rest the answer is 0, apart from a moving owl or a ticking clock.
 
 <!-- owly:footer -->

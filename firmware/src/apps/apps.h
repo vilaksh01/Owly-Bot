@@ -18,9 +18,12 @@ struct App {
   void (*enter)();             // opened from somewhere else; may be null
   bool live;                   // redraw when phones or agents report something new
   bool (*swipe)(int direction);  // sideways, before the shell reads it as back; may be null
-  bool paged;                    // swipe() is a page turn that the finger can drag (see ui/pager.h)
+  bool (*paged)();               // swipe() is, right now, a page turn that the finger can drag (see ui/pager.h); null: never
   int pageEnd;                   // the drag moves only what is above this row (a tab bar stays put); 0: the usual
   int pageTop;                   // and only what is below this one; 0: the usual
+  // Brings what is on screen up to date by changing only what differs. False: the layout has changed, build it again.
+  // Null: always built again.
+  bool (*update)();
 };
 extern const App homeApp, appsApp, inboxApp, agentsApp, remoteApp, recorderApp, filesApp, petApp, playApp,
     settingsApp, calcApp, focusApp, scriptsApp, wifiApp, runnerApp, clockApp,

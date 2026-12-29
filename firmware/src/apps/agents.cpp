@@ -25,6 +25,16 @@ static void runningTime(lv_obj_t* label_, const Session& s) {
   if (clockCount < MAX_SESSIONS) clocks[clockCount++] = {label_, (int)(&s - st.sessions)};
 }
 
+// What the list shows, in its order, so news changes only the words that differ (updateNow).
+static struct Shown {
+  int session;
+  Words name, story, about;
+  Words todo;
+  lv_obj_t* bar;
+} shown[MAX_SESSIONS];
+static int shownCount = 0;
+static String layout;  // everything that decides which objects there are
+
 static void nothing(lv_obj_t* scr, const char* title, const String& detail) {
   iconTile(scr, 128, 52, 64, pal->raised, Icon::Agents);
   lv_obj_align(label(scr, title, &owlyFont20, pal->text, 0, 0), LV_ALIGN_TOP_MID, 0, 128);
@@ -65,6 +75,31 @@ static String story(const Session& s) {
   return s.task.length() && !cfg.hide ? s.task : String("Tap for its keys");
 }
 
+static String todoText(const Session& s) { return String(s.todoDone) + "/" + s.todoTotal; }
+static int todoWidth(const Session& s) { return max(6, min(s.todoDone, s.todoTotal) * 230 / max(1, s.todoTotal)); }
+
+static String heroAbout(const Session& s) {
+  String about = s.agent;
+  if (s.account.length()) about += " · " + s.account;
+  if (s.model.length()) about += " · " + s.model;
+  if (s.context >= 0) about += " · " + String(s.context) + "% full";
+  if (s.host.length()) about += " · " + s.host;
+  return about;
+}
+
+static String rowAbout(const Session& s) {
+  String about = s.account.length() ? s.account : s.agent;
+  if (s.host.length()) about += " · " + s.host;
+  return about;
+}
+
+static Shown& showing(const Session& s) {
+  Shown& now = shown[shownCount < MAX_SESSIONS ? shownCount++ : MAX_SESSIONS - 1];
+  now = Shown();
+  now.session = &s - st.sessions;
+  return now;
+}
+
 // The session that matters most, in full.
 static void hero(lv_obj_t* list, const Session& s) {
   lv_obj_t* c = card(list, 110);
@@ -83,22 +118,20 @@ static void hero(lv_obj_t* list, const Session& s) {
   lv_obj_t* time = label(c, sessionElapsed(s), &owlyFont20, pal->text, 0, 0);
   lv_obj_align(time, LV_ALIGN_TOP_RIGHT, -(14 - in), 8 - in);
   runningTime(time, s);
-  label(c, sessionName(s), &owlyFont20, pal->text, 14 - in, 31 - in, 276);
-  marquee(label(c, story(s), &owlyFont14, pal->text, 14 - in, 58 - in, 276));
+  Shown& now = showing(s);
+  now.name.on(label(c, sessionName(s), &owlyFont20, pal->text, 14 - in, 31 - in, 276), &owlyFont20, sessionName(s));
+  now.story.on(marquee(label(c, story(s), &owlyFont14, pal->text, 14 - in, 58 - in, 276)), &owlyFont14, story(s));
 
   if (s.todoTotal > 0) {  // its own to-do list, or else how full its memory is
     box(c, 14 - in, 82 - in, 230, 6, pal->raised, 3);
     if (s.todoDone > 0)
-      box(c, 14 - in, 82 - in, max(6, min(s.todoDone, s.todoTotal) * 230 / s.todoTotal), 6, pal->accent, 3);
-    lv_obj_t* n = label(c, String(s.todoDone) + "/" + s.todoTotal, &owlyFont12, pal->dim, 0, 0);
+      now.bar = box(c, 14 - in, 82 - in, todoWidth(s), 6, pal->accent, 3);
+    lv_obj_t* n = label(c, todoText(s), &owlyFont12, pal->dim, 0, 0);
+    now.todo.on(n, &owlyFont12, todoText(s));
     lv_obj_align(n, LV_ALIGN_TOP_RIGHT, -(14 - in), 77 - in);
   }
-  String about = s.agent;
-  if (s.account.length()) about += " · " + s.account;
-  if (s.model.length()) about += " · " + s.model;
-  if (s.context >= 0) about += " · " + String(s.context) + "% full";
-  if (s.host.length()) about += " · " + s.host;
-  label(c, about, &owlyFont12, pal->dim, 14 - in, (s.todoTotal > 0 ? 92 : 85) - in, 276);
+  now.about.on(label(c, heroAbout(s), &owlyFont12, pal->dim, 14 - in, (s.todoTotal > 0 ? 92 : 85) - in, 276), &owlyFont12,
+               heroAbout(s));
 }
 
 static void row(lv_obj_t* list, const Session& s) {
@@ -106,10 +139,9 @@ static void row(lv_obj_t* list, const Session& s) {
   lv_obj_set_style_bg_color(c, hex(pal->raised), LV_STATE_PRESSED);
   pressable(c, onSession, (int)(&s - st.sessions));
   stateDot(c, 14, 19, s);
-  label(c, sessionName(s), &owlyFont14, pal->text, 32, 7, 164);
-  String about = s.account.length() ? s.account : s.agent;
-  if (s.host.length()) about += " · " + s.host;
-  label(c, about, &owlyFont12, pal->dim, 32, 27, 164);
+  Shown& now = showing(s);
+  now.name.on(label(c, sessionName(s), &owlyFont14, pal->text, 32, 7, 164), &owlyFont14, sessionName(s));
+  now.about.on(label(c, rowAbout(s), &owlyFont12, pal->dim, 32, 27, 164), &owlyFont12, rowAbout(s));
   String state = sessionWord(s);
   lv_obj_t* w = label(c, state, &owlyFont12, sessionCalls(s) ? pal->accent : pal->dim, 0, 0);
   lv_obj_align(w, LV_ALIGN_TOP_RIGHT, -14, 8);
@@ -118,9 +150,10 @@ static void row(lv_obj_t* list, const Session& s) {
   runningTime(time, s);
 }
 
+// What is asking for you first, then what is working; a stopped one can wait, it is not doing anything.
+static const char* const URGENT[] = {"waiting", "running", "limit", "failed", "done", "idle"};
+
 static void now(lv_obj_t* scr) {
-  // What is asking for you first, then what is working; a stopped one can wait, it is not doing anything.
-  static const char* const URGENT[] = {"waiting", "running", "limit", "failed", "done", "idle"};
   int total = 0;
   for (auto& s : st.sessions) total += s.used;
   if (!total) {
@@ -373,6 +406,51 @@ static bool turnDeck(int direction) {
 }
 
 // ---------------------------------------------------------------- the screen
+// Everything that decides which objects a tab has, and what is in those that are never changed in place.
+static String layoutOf() {
+  String k = String(tab);
+  auto add = [&k](const String& part) { k += '|', k += part; };
+  if (tab == NOW) {
+    for (const char* state : URGENT)
+      for (auto& s : st.sessions)
+        if (s.used && s.state == state)
+          add(String((int)(&s - st.sessions)) + s.state + (s.todoTotal > 0) + (s.todoDone > 0) + (s.sinceMs != 0));
+    if (k.length() > 1) return k;
+    for (auto& d : st.devices) k += d.used ? d.phone ? 'p' : d.bridge ? 'b' : 'c' : '-';  // what to do next
+  } else if (tab == LIMITS) {
+    for (auto& s : st.sessions)
+      if (s.used) add(s.agent + "," + s.account + "," + s.host + "," + (s.state == "running" || s.state == "waiting"));
+    for (auto& u : st.usage) {
+      if (!u.used) continue;
+      add(u.agent + "," + u.account + "," + u.host + "," + u.h5 + "," + u.d7 + "," + u.tokens);
+      add(timeLeft(u.h5Reset) + "," + timeLeft(u.d7Reset) + "," + (u.limitsMs ? (int)((millis() - u.limitsMs) / 60000) : -1));
+    }
+  } else {
+    add(String(keysConn()) + "," + deck);
+    for (auto& d : st.devices)
+      if (d.used) add(String(d.conn) + d.name + d.phone);
+    if (const Actions* a = st.deckOf(keysConn()))
+      for (int i = 0; i < a->count; i++) add(a->icon[i] + "," + a->label[i]);
+  }
+  return k;
+}
+
+static bool update() {
+  if (tab == NOW && detailShowing()) return detailUpdate();
+  if (layoutOf() != layout) return false;
+  if (tab != NOW) return true;
+  for (int i = 0; i < shownCount; i++) {
+    Shown& now = shown[i];
+    const Session& s = st.sessions[now.session];
+    now.name.say(sessionName(s));
+    if (now.story.say(story(s))) marquee(now.story.label);
+    now.about.say(now.story.label ? heroAbout(s) : rowAbout(s));
+    now.todo.say(todoText(s));
+    if (now.bar) lv_obj_set_width(now.bar, todoWidth(s));
+  }
+  return true;
+}
+
 static void onTab(lv_event_t* e) {
   tab = (int)(intptr_t)lv_event_get_user_data(e);
   rebuildPage();
@@ -381,13 +459,15 @@ static void onTab(lv_event_t* e) {
 
 static void build(lv_obj_t* scr) {
   detailForget();
-  clockCount = 0;
+  clockCount = shownCount = 0;
+  layout = "";
   if (tab == NOW && detailShowing()) return detailBuild(scr);  // one session takes the screen
   if (tab == KEYS) keys(scr);
   else if (tab == LIMITS) limits(scr);
   else now(scr);
   static const char* const names[] = {"Now", "Limits", "Keys"};
   bottomTabs(scr, names, 3, tab, onTab);
+  layout = layoutOf();  // last: building Keys may have gone back to its first page
 }
 
 static void action() {  // forget finished and idle sessions
@@ -409,6 +489,8 @@ static void tickAgents(uint32_t now) {
   }
 }
 
+static bool turnsPages() { return tab == KEYS && deckPages() > 1; }
+
 static bool wantKeys = false;
 static void enter() {
   detailOpen(0, "");
@@ -424,4 +506,5 @@ void agentsOpenDeck() {
   openPage(AGENTS);
 }
 
-const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck, true, BOTTOM - 38, 60};  // the keys turn under the finger; the rest stays
+const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck, turnsPages,
+                       BOTTOM - 38, 60, update};  // the keys turn under the finger; the rest stays

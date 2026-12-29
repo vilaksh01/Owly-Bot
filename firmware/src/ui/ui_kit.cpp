@@ -165,6 +165,16 @@ lv_obj_t* label(lv_obj_t* parent, const String& s, const lv_font_t* font, uint32
   return l;
 }
 
+bool Words::say(const String& s) {
+  if (!label || s == said) return false;
+  said = s;
+  const char* shown = tr(s.c_str(), cfg.lang);
+  const lv_font_t* right = hasEmoji(shown) ? withEmoji(font) : font;
+  if (lv_obj_get_style_text_font(label, LV_PART_MAIN) != right) lv_obj_set_style_text_font(label, right, 0);
+  lv_label_set_text(label, shown);
+  return true;
+}
+
 struct Confirm {
   lv_obj_t* text;
   String label, sure;

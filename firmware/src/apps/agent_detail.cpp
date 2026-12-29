@@ -52,6 +52,14 @@ const int MAX_NODES = Changes::STEPS + Changes::COMMITS + 1;
 String heads[MAX_NODES], bodies[MAX_NODES], readHead, readBody;
 int nodes = 0;
 lv_obj_t* elapsed = nullptr;   // the running time
+// What the open page shows, so news changes only the words that differ (detailUpdate).
+struct Link {
+  lv_obj_t *row = nullptr, *dot = nullptr;
+  Words title, detail, when;
+} links[MAX_NODES];
+Words headline, todoCount;
+lv_obj_t* todoBar = nullptr;
+String layout;  // everything that decides which objects there are
 // "Stop" asks twice. The page is redrawn with every step the agent takes, so the asking is
 // remembered here rather than in the key.
 uint32_t armedUntil = 0;
@@ -189,23 +197,31 @@ void message(lv_obj_t* scr, const char* title, const String& detail) {
 }
 
 // ---- how it stands: one line that is on every tab ----
+// Working is the usual thing, so the project is enough; anything else is said first.
+String standing(const Session& s) {
+  return s.state == "running" ? sessionName(s)
+         : s.state == "waiting" ? "Needs you · " + sessionName(s)
+         : s.state == "done" ? "Finished · " + sessionName(s)
+         : s.state == "idle" ? sessionName(s)
+                             : "Stopped · " + sessionName(s);
+}
+
+String todoText(const Session& s) { return String(s.todoDone) + "/" + s.todoTotal; }
+int todoWidth(const Session& s, int full) { return max(6, min(s.todoDone, s.todoTotal) * full / max(1, s.todoTotal)); }
+
 void strip(lv_obj_t* scr, const Session& s) {
   uint32_t mark = sessionCalls(s) || s.state == "running" ? pal->accent : pal->dim;
   box(scr, 12, 39, 8, 8, mark, LV_RADIUS_CIRCLE);
-  // Working is the usual thing, so the project is enough; anything else is said first.
-  String what = s.state == "running" ? sessionName(s)
-                : s.state == "waiting" ? "Needs you · " + sessionName(s)
-                : s.state == "done" ? "Finished · " + sessionName(s)
-                : s.state == "idle" ? sessionName(s)
-                                    : "Stopped · " + sessionName(s);
-  label(scr, what, &owlyFont14, pal->text, 26, 35, 190);
+  String what = standing(s);
+  headline.on(label(scr, what, &owlyFont14, pal->text, 26, 35, 190), &owlyFont14, what);
   elapsed = label(scr, sessionElapsed(s), &owlyFont14, pal->text, 0, 0);
   lv_obj_align(elapsed, LV_ALIGN_TOP_RIGHT, -12, 35);
   if (s.todoTotal > 0) {
-    lv_obj_t* n = label(scr, String(s.todoDone) + "/" + s.todoTotal, &owlyFont12, pal->dim, 0, 0);
+    lv_obj_t* n = label(scr, todoText(s), &owlyFont12, pal->dim, 0, 0);
     lv_obj_align(n, LV_ALIGN_TOP_RIGHT, -60, 36);
+    todoCount.on(n, &owlyFont12, todoText(s));
     box(scr, 12, 55, 296, 3, pal->raised, 1);
-    if (s.todoDone > 0) box(scr, 12, 55, max(6, min(s.todoDone, s.todoTotal) * 296 / s.todoTotal), 3, pal->accent, 1);
+    if (s.todoDone > 0) todoBar = box(scr, 12, 55, todoWidth(s, 296), 3, pal->accent, 1);
   }
 }
 
@@ -244,39 +260,82 @@ void reader(lv_obj_t* scr) {
             });
 }
 
+uint32_t inkOf(Mark mark) { return mark == LIT ? pal->accent : pal->text; }
+
+void drawMark(lv_obj_t* dot, Mark mark) {
+  bool hollow = mark == RING || mark == SQUARE;
+  lv_obj_set_style_bg_color(dot, hex(mark == LIT ? pal->accent : mark == SOLID ? pal->text : mark == DOT ? pal->dim : pal->bg), 0);
+  lv_obj_set_style_radius(dot, mark == SQUARE ? 2 : LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_border_width(dot, hollow ? 2 : 0, 0);
+  if (hollow) lv_obj_set_style_border_color(dot, hex(mark == RING ? pal->accent : pal->text), 0);
+}
+
+// What one link says.
+struct Step {
+  Mark mark;
+  String title, detail, when;
+};
+
+// What opens when a link is tapped.
+void remember(int i, const Step& step) {
+  heads[i] = step.when.length() ? step.title + " · " + step.when : step.title;
+  bodies[i] = step.detail.length() ? step.detail : step.title;
+}
+
+void detailLabel(Link& link, const String& detail) {
+  link.detail.on(label(link.row, detail, &owlyFont12, pal->dim, 30, 18, 266), &owlyFont12, detail);
+}
+
 // One link: the line it hangs on, its mark, what it was and when.
-void node(lv_obj_t* list, Mark mark, const String& title, const String& detail, const String& when, bool first,
-          bool last) {
+void node(lv_obj_t* list, const Step& step, bool first, bool last) {
   int h = 34, mid = 10;  // all alike, so the list shows whole rows: four of them
   lv_obj_t* row = box(list, 0, 0, 304, h, pal->bg, 0);
   if (!first) box(row, 13, 0, 2, mid, pal->raised, 0);
   if (!last) box(row, 13, mid, 2, h - mid, pal->raised, 0);
-  int size = mark == LIT ? 14 : 10;
-  lv_obj_t* dot = box(row, 14 - size / 2, mid - size / 2, size, size,
-                      mark == LIT ? pal->accent : mark == SOLID ? pal->text : mark == DOT ? pal->dim : pal->bg,
-                      mark == SQUARE ? 2 : LV_RADIUS_CIRCLE);
-  if (mark == RING || mark == SQUARE) {
-    lv_obj_set_style_border_width(dot, 2, 0);
-    lv_obj_set_style_border_color(dot, hex(mark == RING ? pal->accent : pal->text), 0);
+  int size = step.mark == LIT ? 14 : 10;
+  lv_obj_t* dot = box(row, 14 - size / 2, mid - size / 2, size, size, pal->bg, LV_RADIUS_CIRCLE);
+  drawMark(dot, step.mark);
+  lv_obj_t* when = label(row, step.when, &owlyFont12, pal->dim, 0, 0);
+  lv_obj_align(when, LV_ALIGN_TOP_RIGHT, -4, 3);
+  lv_obj_t* title = label(row, step.title, &owlyFont14, inkOf(step.mark), 30, 1, 228);
+  if (nodes >= MAX_NODES) {
+    if (step.detail.length()) label(row, step.detail, &owlyFont12, pal->dim, 30, 18, 266);
+    return;
   }
-  lv_obj_align(label(row, when, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -4, 3);
-  label(row, title, &owlyFont14, mark == LIT ? pal->accent : pal->text, 30, 1, 228);
-  if (detail.length()) label(row, detail, &owlyFont12, pal->dim, 30, 18, 266);
-  if (nodes >= MAX_NODES) return;
-  heads[nodes] = when.length() ? title + " · " + when : title;
-  bodies[nodes] = detail.length() ? detail : title;
+  Link& link = links[nodes];
+  link = Link();
+  link.row = row, link.dot = dot;
+  link.when.on(when, &owlyFont12, step.when);
+  link.title.on(title, &owlyFont14, step.title);
+  if (step.detail.length()) detailLabel(link, step.detail);
+  remember(nodes, step);
   lv_obj_set_style_bg_color(row, hex(pal->card), LV_STATE_PRESSED);
   pressable(row, onRead, nodes++);
 }
 
+// The same link saying something else. Its mark keeps its size: LIT is only ever the first (see layoutOf).
+void relink(int i, const Step& step, Mark before) {
+  Link& link = links[i];
+  if (step.mark != before) {
+    drawMark(link.dot, step.mark);
+    lv_obj_set_style_text_color(link.title.label, hex(inkOf(step.mark)), 0);
+  }
+  link.when.say(step.when);
+  link.title.say(step.title);
+  if (link.detail.label) link.detail.say(step.detail);
+  else if (step.detail.length()) detailLabel(link, step.detail);
+  remember(i, step);
+}
+
 // What it is doing, newest first. Before the computer has answered, what the session itself
-// already told us is drawn, so the screen is never empty or waiting.
-void liveChain(lv_obj_t* list, const Session& s) {
+// already told us is shown, so the screen is never empty or waiting.
+Step chain[MAX_NODES];
+
+int liveSteps(const Session& s) {
   const char* hidden = "Hidden";
-  if (s.sent.length()) textCard(list, "Sent, waiting for its next step", s.sent, pal->accent);
-  if (!busy(s) && s.reply.length()) textCard(list, "Reply", cfg.hide ? String(hidden) : s.reply, pal->text);
-  bool working = busy(s);
   const Changes& c = st.changes;
+  bool working = busy(s);
+  int n = 0;
   if (c.loaded && c.steps) {
     for (int i = 0; i < c.steps; i++) {
       const Changes::Step& step = c.flow[i];
@@ -286,27 +345,34 @@ void liveChain(lv_obj_t* list, const Session& s) {
                   : k == "edit" || k == "done" ? SOLID
                   : k == "run" ? SQUARE : DOT;
       bool words = k == "ask" || k == "done";
-      node(list, mark, step.title, words && cfg.hide ? String(hidden) : step.detail, step.ago, i == 0,
-           i == c.steps - 1);
+      chain[n++] = {mark, step.title, words && cfg.hide ? String(hidden) : step.detail, step.ago};
     }
-    return;
+    return n;
   }
   String now = s.state == "waiting" ? "Needs you: " + s.msg : s.doing.length() ? s.doing : String(sessionWord(s));
-  node(list, working ? LIT : SOLID, now, "", "", true, !s.task.length());
+  chain[n++] = {working ? LIT : SOLID, now, "", ""};
   for (int i = 1; i >= 0; i--)
-    if (s.steps[i].length()) node(list, DOT, s.steps[i], "", "", false, false);
-  if (s.task.length()) node(list, RING, "Prompt", cfg.hide ? String(hidden) : s.task, "", false, true);
+    if (s.steps[i].length()) chain[n++] = {DOT, s.steps[i], "", ""};
+  if (s.task.length()) chain[n++] = {RING, "Prompt", cfg.hide ? String(hidden) : s.task, ""};
+  return n;
+}
+
+void liveChain(lv_obj_t* list, const Session& s) {
+  if (s.sent.length()) textCard(list, "Sent, waiting for its next step", s.sent, pal->accent);
+  if (!busy(s) && s.reply.length()) textCard(list, "Reply", cfg.hide ? String("Hidden") : s.reply, pal->text);
+  int n = liveSteps(s);
+  for (int i = 0; i < n; i++) node(list, chain[i], i == 0, i == n - 1);
 }
 
 void commitChain(lv_obj_t* list, const Changes& c) {
   if (c.files) {
     String lines = c.added || c.removed ? "+" + String(c.added) + " -" + String(c.removed) + " lines" : "";
-    node(list, RING, String(c.files) + (c.files == 1 ? " file not committed" : " files not committed"), lines, "",
-         true, !c.commits);
+    node(list, {RING, String(c.files) + (c.files == 1 ? " file not committed" : " files not committed"), lines, ""}, true,
+         !c.commits);
   }
   for (int i = 0; i < c.commits; i++) {
     const Changes::Commit& k = c.log[i];
-    node(list, i ? DOT : SOLID, k.subject, k.ref.length() ? k.hash + " · " + k.ref : k.hash, k.ago, !i && !c.files,
+    node(list, {i ? DOT : SOLID, k.subject, k.ref.length() ? k.hash + " · " + k.ref : k.hash, k.ago}, !i && !c.files,
          i == c.commits - 1);
     if (nodes) {  // the subject is too long for a heading: it goes first in the text
       heads[nodes - 1] = k.ago.length() ? "Commit · " + k.ago : String("Commit");
@@ -362,7 +428,49 @@ void sessionScreen(lv_obj_t* scr, const Session& s) {
   else fileRows(list, c);
 }
 
+// Everything that decides which objects the page has, and what is in those that are never changed in place.
+String layoutOf(const Session& s) {
+  String k = openSid + "|" + view + "|" + tab;
+  auto add = [&k](const String& part) { k += '|', k += part; };
+  if (view == COMPOSE) return k;
+  if (view == READ) return add(readHead), add(readBody), k;
+  add(s.state), add(String(s.todoTotal > 0) + (s.todoDone > 0));
+  const Changes& c = st.changes;
+  if (tab == ACT) {
+    add(String(armed()) + s.watch + (s.reply.length() > 0)), add(s.agent);
+  } else if (tab == LIVE) {
+    add(s.sent), add(busy(s) || !s.reply.length() ? String("") : cfg.hide ? String("Hidden") : s.reply);
+    add(String(liveSteps(s)));  // as many links, with the lit one first or not at all, which s.state says
+  } else if (!c.loaded) {
+    add("asking");
+  } else {
+    add(c.problem), add(c.branch), add(String(c.files) + "," + c.added + "," + c.removed);
+    if (tab == FILE_LIST)
+      for (int i = 0; i < c.count; i++)
+        add(c.list[i].name + "," + c.list[i].kind + "," + c.list[i].added + "," + c.list[i].removed);
+    else
+      for (int i = 0; i < c.commits; i++)
+        add(c.log[i].hash + "," + c.log[i].subject + "," + c.log[i].ref + "," + c.log[i].ago);
+  }
+  return k;
+}
+
 }  // namespace
+
+bool detailUpdate() {
+  Session* s = current();
+  if (!s) return false;
+  static Mark before[MAX_NODES];
+  for (int i = 0; i < nodes; i++) before[i] = chain[i].mark;
+  if (layoutOf(*s) != layout) return false;
+  if (view != SESSION) return true;
+  headline.say(standing(*s));
+  todoCount.say(todoText(*s));
+  if (todoBar) lv_obj_set_width(todoBar, todoWidth(*s, 296));
+  if (tab == LIVE)
+    for (int i = 0; i < nodes; i++) relink(i, chain[i], before[i]);
+  return true;
+}
 
 void detailOpen(uint16_t conn, const String& sid) {
   openConn = conn;
@@ -374,17 +482,20 @@ void detailOpen(uint16_t conn, const String& sid) {
 }
 
 bool detailShowing() { return current() != nullptr; }
-void detailForget() { elapsed = nullptr; }
+void detailForget() {
+  elapsed = todoBar = nullptr;
+  headline = todoCount = Words();
+  layout = "";
+}
 
 void detailBuild(lv_obj_t* scr) {
   Session* s = current();
   if (!s) return;
+  nodes = 0;
+  layout = layoutOf(*s);
   if (view == COMPOSE) composer(scr);
   else if (view == READ) reader(scr);
-  else {
-    nodes = 0;
-    sessionScreen(scr, *s);
-  }
+  else sessionScreen(scr, *s);
 }
 
 void detailTick() {

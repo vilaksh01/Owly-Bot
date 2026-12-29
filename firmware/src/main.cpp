@@ -196,6 +196,12 @@ static void serviceSerial() {
         uiBusTest(Serial, line.length() > 8 ? line.substring(8).toInt() : 80);
       } else if (line == "tasks") {
         reportTasks(Serial);
+      } else if (line == "trace on" || line == "trace off") {
+        uiTrace(line == "trace on");
+      } else if (line == "rebuild") {  // the page from nothing, to compare with one that was kept up to date
+        rebuildPage();
+      } else if (line == "hush") {
+        uiHush();
       } else if (line == "bench") {
         disableLoopWDT();  // it opens every screen in one go, which takes longer than the watchdog allows
         uiBench(Serial);

@@ -63,8 +63,9 @@ You need to build the firmware once ([README](../README.md#install)).
    `PAGES`.
 5. Open it over USB with `page N` and send `audit`.
 
-Events from phones and computers arrive in `st` (`core/state.h`); set `live` (the last field) to
-have the screen redrawn when they change.
+Events from phones and computers arrive in `st` (`core/state.h`); set `live` (the seventh
+field) to have the screen redrawn when they change. If that is often, add `update` as well: it changes only the words that differ, as
+in `apps/agents.cpp`, and `test/updates_sim.py` shows how to test it.
 
 ## Accessories and peripherals
 

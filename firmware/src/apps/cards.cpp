@@ -750,4 +750,4 @@ void tick(uint32_t now) {  // the Tokens and Owl cards show what is true now
 
 }  // namespace
 
-const App cardsApp = {"Cards", build, tick, nullptr, back, enter, true, swipe, false};
+const App cardsApp = {"Cards", build, tick, nullptr, back, enter, true, swipe, nullptr};

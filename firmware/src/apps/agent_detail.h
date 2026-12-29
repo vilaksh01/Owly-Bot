@@ -17,6 +17,7 @@ bool sessionCalls(const Session& s);          // wants your attention
 void detailOpen(uint16_t conn, const String& sid);
 bool detailShowing();              // false once the session has ended
 void detailBuild(lv_obj_t* screen);
+bool detailUpdate();               // changes only what differs; false if it has to be built again
 void detailTick();                 // keeps the elapsed time moving
 void detailForget();               // the screen is being rebuilt: drop widget pointers
 bool detailBack();                 // handles Back; false if there is nothing to close

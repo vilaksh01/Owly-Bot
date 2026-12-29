@@ -668,4 +668,5 @@ static void enterApps() {
   appIconsForget();
 }
 
-const App appsApp = {"Apps", buildApps, nullptr, openMiddle, backApps, enterApps, true, turn, true};
+static bool turnsPages() { return !appsBubbles(); }
+const App appsApp = {"Apps", buildApps, nullptr, openMiddle, backApps, enterApps, true, turn, turnsPages};

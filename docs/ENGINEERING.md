@@ -54,6 +54,7 @@ The computer side is one file, `bridge/owly.py`, because the device hands it out
 | Size | What | Where | When |
 |---|---|---|---|
 | Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations) with the address and undefined-behaviour sanitizers; the bridge's pure functions | `firmware/test/host_tests.cpp`, `test/test_bridge.py` | every change |
+| Medium | The Agents page kept up to date against the same page built from nothing, in the emulator | `test/updates_sim.py` | when you change that page, by hand |
 | Medium | The installer, note sync, the daemon with a stand-in link, the Lua examples in the simulator | `test/test_installer.py`, `test/test_notes.py`, `tools/simulate.py --check` | every change |
 | Static | A `-Werror` build, cppcheck, layer rules, size, fonts, design files, credit, the web page's script, doc links, secrets | `tools/check.py` | every change, in CI |
 | Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `test/*_e2e.py` | before a release, by hand |

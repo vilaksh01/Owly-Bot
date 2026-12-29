@@ -77,6 +77,7 @@ static bool drawingAside = false;
 static SentRows sentRows;
 static uint16_t *bandOne = nullptr, *bandTwo = nullptr;  // what the library draws into
 static uint32_t rowsDrawn = 0, rowsSent = 0;  // for the bench
+static bool tracing = false;                   // print what each update of a page costs
 static lv_indev_t* touchInput = nullptr;
 
 static lv_obj_t *callLayer, *updateLayer;
@@ -359,6 +360,15 @@ static lv_obj_t* scroller(lv_obj_t* scr) {
 int pageScroll() {
   lv_obj_t* list = scroller(lv_screen_active());
   return list ? lv_obj_get_scroll_y(list) : 0;
+}
+
+static void traceUpdate(const char* how, uint32_t began) {
+  uint32_t ready = micros();
+  lv_refr_now(nullptr);
+  M5.Display.waitDMA();
+  uint32_t shown = micros();
+  Serial.printf("update: page %d %s, %.1f ms to build, %.1f ms to draw, %u rows drawn, %u sent\n", (int)page, how,
+                (ready - began) / 1000.0f, (shown - ready) / 1000.0f, (unsigned)rowsDrawn, (unsigned)rowsSent);
 }
 
 static void refresh() {
@@ -1084,6 +1094,12 @@ bool uiCovered() {
   return false;
 }
 
+void uiHush() {
+  toastSeen = st.toast.atMs;
+  if (toastBox) lv_obj_delete(toastBox);
+  toastBox = nullptr;
+}
+
 static void pollToast() {
   static bool leaving = false;
   // Nothing drops over a screen that wants an answer or your typing. The message is still in Inbox.
@@ -1674,7 +1690,7 @@ static void pagerDraw(uint16_t* into) {
 
 static const PagerHooks PAGER = {pagerTouch, pagerTurn, pagerDraw};
 static bool pagerAllowed() {
-  return APPS_BY_PAGE[page]->paged && !(page == APPS && appsBubbles()) && slideBuf && screenOn && !saving() && !paperTheme() &&
+  return APPS_BY_PAGE[page]->paged && APPS_BY_PAGE[page]->paged() && slideBuf && screenOn && !saving() && !paperTheme() &&
          !lv_obj_get_child_count(lv_layer_top());
 }
 
@@ -1843,8 +1859,14 @@ void uiPoll() {
   }
   if (!busy) {
     if (rebuild || (st.dirty && APPS_BY_PAGE[page]->live)) {
-      refresh();
+      if (tracing) lv_refr_now(nullptr), M5.Display.waitDMA();  // what was already waiting is not this update's
+      uint32_t t = micros();
+      rowsDrawn = rowsSent = 0;
+      bool patched = !rebuild && APPS_BY_PAGE[page]->update && APPS_BY_PAGE[page]->update();
+      if (patched) pagerForget(), refreshHeader();
+      else refresh();
       rebuild = false;
+      if (tracing) traceUpdate(patched ? "patched" : "rebuilt", t);
     } else if (st.dirty) {
       refreshHeader();
     }
@@ -1921,6 +1943,8 @@ void uiShowSplash() {
 void uiPanelDrawn() { sentRows.forget(); }
 
 // Time to draw and send a whole screen, which is what limits animation speed.
+void uiTrace(bool on) { tracing = on; }
+
 void uiBench(Stream& out) {
   uiWake();
   setCpuFrequencyMhz(240);
