@@ -591,6 +591,7 @@ void alert(Alert level, uint32_t color) {
     buzz({70});
     lights(Anim::Fill, color ? color : lamp(), 1100);
   }
+  if (level != Alert::Strong) fxShowEdge(edge::Look::News, color ? color : lamp());
   if (level == Alert::Strong || saving() < 2) uiWake();  // max saver: only urgent lights the screen
 }
 
@@ -606,10 +607,11 @@ void fxPage(int direction) {
 }
 
 void fxDecision(bool allowed) {
+  fxShowEdge(allowed ? edge::Look::Yes : edge::Look::No, 0);
   if (allowed) {
     play(S_APPROVE);
     buzz({60, 60, 160});
-    lights(Anim::Fill, SIGNAL, 1000);
+    lights(Anim::Fill, LED_GREEN, 1000);  // the ring on the screen rises in green with it
   } else {
     play(S_DENY);
     buzz({120, 80, 120});
@@ -645,7 +647,29 @@ void fxCharge(int percent) {
   lights(Anim::Charge, LED_GREEN, 2500, percent);
 }
 
-void fxAmbient(Ambient m) { mood = m; }
+static uint32_t moodSince = 0;
+void fxAmbient(Ambient m) {
+  if (m != mood) moodSince = millis();
+  mood = m;
+}
+
+static edge::Look edgeLook = edge::Look::None;  // a moment that plays over whatever goes on
+static uint32_t edgeColour = 0, edgeSince = 0, edgeLasts = 0;
+void fxShowEdge(edge::Look look, uint32_t colour, uint32_t ms) {
+  edgeLook = look, edgeColour = colour, edgeSince = millis(), edgeLasts = ms ? ms : 1600;
+}
+edge::Look fxEdge(uint32_t& colour, uint32_t& since) {
+  if (edgeLook != edge::Look::None && millis() - edgeSince < edgeLasts) {
+    colour = edgeColour, since = edgeSince;
+    return edgeLook;
+  }
+  edgeLook = edge::Look::None;
+  colour = SIGNAL, since = moodSince;
+  return mood == Ambient::Waiting     ? edge::Look::Ask
+         : mood == Ambient::Working   ? edge::Look::Work
+         : mood == Ambient::Recording ? edge::Look::Voice
+                                      : edge::Look::None;
+}
 void fxProgress(float done) { progress = done; }
 
 void fxTone(uint32_t hz, uint32_t ms) {

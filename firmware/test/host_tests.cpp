@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "core/edge_light.h"
 #include "core/sent_rows.h"
 #include "core/small_blocks.h"
 #include "core/controller.h"
@@ -1016,7 +1017,51 @@ static void smallBlocks() {
   CHECK(refused > 0);
 }
 
+static void edgeLight() {
+  using namespace edge;
+  bool seen[AROUND] = {};
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      Spot s = spot(x, y);
+      bool band = x < BAND || y < BAND || x >= W - BAND || y >= H - BAND;
+      if (!band && s.strength) CHECK(!"light outside the band that is drawn");
+      if (s.strength != spot(W - 1 - x, y).strength || s.strength != spot(x, H - 1 - y).strength) CHECK(!"lopsided");
+      if (band) seen[s.around] = true;
+    }
+  CHECK(std::all_of(seen, seen + AROUND, [](bool v) { return v; }));
+  CHECK(spot(160, 0).strength == FULL && spot(160, DEPTH).strength == 0 && spot(0, 0).strength == FULL);
+  CHECK(spot(160, 0).around == 0 && spot(319, 120).around == 64 && spot(160, 239).around == 127);
+
+  CHECK(mix(0x1234, 0xFFFF, 0) == 0x1234 && mix(0x1234, 0xABCD, FULL) == 0xABCD);
+
+  Ring r, next;
+  CHECK(!ring(Look::None, 0, 0, 0, r));
+  for (Look look : {Look::Yes, Look::No, Look::News}) {  // these end, and are dark by then, so nothing jumps
+    float last = 0;
+    for (float t = 0; ring(look, t, 0xF0342B, 0, r); t += 0.01f) {
+      last = t;
+      for (int i = 0; i < AROUND; i++)
+        if (abs(r.strength[i] - r.strength[(i + 1) % AROUND]) > 5) CHECK(!"a hard edge");
+    }
+    CHECK(last > 0.5f && last < 2);
+    ring(look, last, 0xF0342B, 0, r);
+    CHECK(*std::max_element(r.strength, r.strength + AROUND) <= 3);
+  }
+  for (Look look : {Look::Work, Look::Ask, Look::Voice}) {  // these go on, begin dark, and move smoothly
+    CHECK(ring(look, 600, 0xF0342B, 1, r));
+    CHECK(ring(look, 0, 0xF0342B, 0, r) && *std::max_element(r.strength, r.strength + AROUND) == 0);
+    for (float t = 1; t < 6; t += 1 / 30.0f) {
+      ring(look, t, 0xF0342B, 0.5f, r), ring(look, t + 1 / 30.0f, 0xF0342B, 0.5f, next);
+      for (int i = 0; i < AROUND; i++) {
+        if (abs(r.strength[i] - next.strength[i]) > 4) CHECK(!"it jumps in time");
+        if (abs(r.strength[i] - r.strength[(i + 1) % AROUND]) > 3) CHECK(!"it has a seam");
+      }
+    }
+  }
+}
+
 int main() {
+  edgeLight();
   smallBlocks();
   rowsSentOnce();
   controllerTests();

@@ -9,8 +9,8 @@ They are the six lines at the top of [`ui_kit.h`](../firmware/src/ui/ui_kit.h):
 
 1. One screen answers one question within a second.
 2. Touch targets are at least 44 px.
-3. One brand colour. The accent means "look here" and everything else is neutral. Green is kept for the two things every
-   phone uses it for: charging and answering a call.
+3. One brand colour. The accent means "look here" and everything else is neutral. Green is kept for the things every
+   phone uses it for: charging, answering a call, and a yes.
 4. Destructive things need a hold. Saying no is one tap.
 5. Every touch answers at once.
 6. Back is always in the same place: the arrow at the top left.
@@ -40,7 +40,7 @@ palette is checked in the tests. A new palette changes the hue only.
 
 The screen is drawn by a small processor, so what is cheap to draw is part of the design:
 
-- Use flat colours. No blending, no clipping masks, no shadows. A rounded card is one filled shape with its marks
+- Use flat colours. No blending (but for the ring of light), no clipping masks, no shadows. A rounded card is one filled shape with its marks
   placed inside it.
 - Use few objects. Most screens build in under 80 ms, and the firmware prints any page that takes longer
   (`ui: page N took M ms to build`). A long list is grouped, or filtered by a search, not drawn whole.
@@ -62,6 +62,24 @@ The screen is drawn by a small processor, so what is cheap to draw is part of th
 A touch is answered on the same frame (colour change, then the action). Pages slide with the finger on
 the apps that drag; the battery saver turns the slide off. The side lights and the hoots belong to the
 owl, and are not used to decorate other screens.
+
+### The ring of light
+
+Light round the edge of the screen says how things stand, in step with the side lights ([`core/edge_light.h`](../firmware/src/core/edge_light.h)).
+It is the one place where colours blend, and it is never decoration:
+
+| Light | Means |
+|---|---|
+| Colours flowing round | An agent is working (on the Agents page only) |
+| The accent, breathing | Something needs you |
+| Green, rising | You said yes |
+| Red, draining | You said no |
+| One comet, in the app's colour | Something arrived |
+| Colours that swell with your voice | The microphone is on |
+
+A frame takes 12.6 ms on a Core2 and only the edge is sent, so it runs at about 35 frames a second. Either battery saver turns it off, and so does
+**Lights with screen on**. On battery, a light that would go on fades after eight seconds. E-paper has none. To see one, send
+`edge work` over USB (or `ask`, `yes`, `no`, `news`, `voice`).
 
 ## Codes people scan
 
