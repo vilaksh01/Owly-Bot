@@ -6,7 +6,6 @@
 #include <M5Unified.h>
 #include <SD.h>
 
-#include "script/script.h"
 #include "core/store.h"
 #include "ui/app_art.h"
 #include "ui/ui_kit.h"

@@ -7,7 +7,8 @@
 #include "hal/owl_voice.h"
 
 // Sound, vibration and side lights. Call fxPoll() from loop(). Only a tap's tick blocks, briefly.
-void fxBegin();
+void fxBegin(void (*wake)());  // wake: lights the screen, for an alert
+void fxScreen(bool lit);      // the screen went on or off: some lights show only while it is dark
 void fxPoll();
 void fxBuzzPoll();  // for long drawing, so that a buzz still stops on time
 

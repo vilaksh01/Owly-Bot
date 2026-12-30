@@ -4,8 +4,8 @@
 
 #include <ArduinoJson.h>
 
-#include "apps/apps.h"
 #include "net/ble.h"
+#include "ui/app.h"
 #include "ui/fonts.h"
 #include "core/settings.h"
 #include "ui/ui_kit.h"

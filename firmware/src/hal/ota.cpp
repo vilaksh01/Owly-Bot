@@ -13,7 +13,6 @@
 #include "core/store.h"
 #include "core/update_seal.h"
 #include "core/version.h"
-#include "hal/power.h"
 
 // Every Owly build contains this, so another project's firmware is refused.
 static const char MARKER[] = "OWLY-FIRMWARE:core2";
@@ -189,13 +188,13 @@ void updateFromCard() {
 
 bool updateWaiting() { return waiting; }
 
-void updateInstall() {
-  if (!waiting || esp_ota_set_boot_partition(staged) != ESP_OK) return;
+bool updateInstall() {
+  if (!waiting || esp_ota_set_boot_partition(staged) != ESP_OK) return false;
   if (fromCard) {  // once is enough
     SD.remove("/owly/update.installed");
     SD.rename(CARD_FILE, "/owly/update.installed");
   }
-  powerOffNow(true);
+  return true;
 }
 
 void updateDiscard() { waiting = false; }

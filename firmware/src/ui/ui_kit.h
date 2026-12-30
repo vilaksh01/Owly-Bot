@@ -14,25 +14,10 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
-struct Palette {
-  uint32_t bg, card, raised, text, dim, accent, ok, info, warn;
-};
-extern const Palette* pal;
-const uint32_t GO_GREEN = 0x32D74B;  // charging, "answer" and yes
-
-const uint32_t PAPER = 0xFFFFFF, INK = 0x111114, GREY = 0x6B6B74;
-const uint32_t APP_DISC = 0xF4F4F6;  // app icons on dark e-paper; INK on light. The others have their own (ui/app_art.h)
-// The chosen theme's colours. SIGNAL is the accent: headlines, icons, the dots on the owl.
-extern uint32_t SIGNAL, HERO, HERO_INK;
-
-int themeCount();
-const char* themeName(int i);
-uint32_t themeAccent(int i);
+#include "core/theme.h"
 
 lv_color_t hex(uint32_t c);
-bool darkTheme();
-void applyTheme();
-bool themeStale();  // evening has come, or another theme was chosen, since the colours were last set
+void applyTheme();  // the chosen theme's colours, for our own drawing and the library's
 
 // ---- time of day, as chosen in Settings ----
 String timeOfDay(int hour, int minute);   // "9:41 PM" or "21:41"
@@ -42,9 +27,6 @@ const char* amPm(int hour);               // "AM", "PM", or "" on the 24-hour cl
 // ---- the e-paper theme ----
 // Everything drawn is mapped to sixteen shades between ink and paper just before it reaches
 // the panel, so pictures, icons and card apps follow without knowing about it.
-bool paperTheme();
-bool themeIsPaper(int i);
-bool themeFixed();  // always dark or always light, whatever Appearance says
 // Pixels in the display's byte order; (x, y, width) place them on screen for the paper's grain.
 // `negative` is for things drawn light on black, which become ink on paper.
 void paperPixels(uint16_t* pixels, int x, int y, int w, int h, bool negative = false);

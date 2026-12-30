@@ -6,7 +6,6 @@
 #include "apps/apps.h"
 #include "core/pointer.h"
 #include "core/state.h"
-#include "hal/board.h"
 #include "hal/fx.h"
 #include "services/play.h"
 #include "ui/ui.h"

@@ -8,6 +8,7 @@
 
 #include "core/owl_mind.h"
 #include "core/state.h"
+#include "core/theme.h"
 #include "hal/beat.h"
 #include "hal/board.h"
 #include "hal/fx.h"
@@ -15,7 +16,6 @@
 #include "core/media.h"
 #include "core/settings.h"
 #include "hal/power.h"
-#include "ui/ui_kit.h"
 
 
 static Motion body;

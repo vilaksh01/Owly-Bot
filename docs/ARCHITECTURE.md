@@ -7,9 +7,9 @@ start at `src`, for example `#include "core/state.h"`.
 | --- | --- | --- |
 | `core/` | State, settings, storage (`storeRead`, `storeWrite`), lists, notes, text rules, calculator, translations, the owl's mind, the weather and place, cards, tilt-to-pointer maths, beat detection, PNG writing: no screen, no radio. Whatever needs no hardware lives here so `firmware/test/run.sh` can test it on a computer | `core` |
 | `hal/` | The board: power, speaker, lights, vibration, microphone (and the beat listener), storage volumes, updates. **A port changes this folder and a pin table** ([PORTING.md](PORTING.md)) | `core` |
-| `net/` | Bluetooth, Wi-Fi, the web page | `core`, `hal` |
-| `services/` | Message handling, alarms and reminders, folder sync, apps sent from a computer, screenshots, Play mode: turns events into changes | `core`, `hal`, `net`, `ui`, `script` |
-| `ui/` | Screens' shared parts: widgets, fonts, header, popups, finger paging, screensaver, wallpaper | `core`, `hal`, `net`, `services` |
+| `net/` | Bluetooth, Wi-Fi and the time | `core`, `hal` |
+| `services/` | Message handling, the web page, alarms and reminders, the owl's life, folder sync, apps sent from a computer, screenshots, Play mode: turns events into changes | `core`, `hal`, `net`, `ui`, `script` |
+| `ui/` | The shell (`ui.cpp`: navigation, the circles, sleep) and a file for each thing that lies over a page; widgets, fonts, header, finger paging, screensaver, wallpaper | `core`, `hal`, `net`, `services` |
 | `apps/` | One file per app, named after it | everything above |
 | `script/` | Lua and what scripts may reach | `core`, `hal`, `net` |
 
@@ -28,25 +28,36 @@ start at `src`, for example `#include "core/state.h"`.
 ## Adding an app
 
 1. Write `apps/name.cpp` and define an `App` (title, build, tick, action, back, enter).
-2. Declare it in `apps/apps.h`, add it to `Page`, and to `APPS_BY_PAGE` in `ui/ui.cpp`.
+2. Add it to `Page` in `ui/app.h`, declare it in `apps/apps.h`, and add it to the list in `apps/apps.cpp`.
 3. Add its launcher in `apps/home.cpp`.
 
 Colours come from the theme (`pal`, `SIGNAL`): no literal colours in apps, so every theme works.
 Check a new screen with the `audit` serial command; it names text that is cut off or overlaps.
 
-`tools/check.py` enforces the table above. It keeps a list of the places that do not follow it yet,
-and that list may only get shorter.
+`tools/check.py` enforces the table above, with no exceptions.
 
-## Where the code does not follow this yet
+## How a lower layer reaches a higher one
 
-- `hal/fx.cpp`, `net/ble.cpp` and `net/net.cpp` include `ui/` and `apps/` headers. They should
-  report events and let `services/` decide what to show.
-- `core/settings.cpp` includes `hal/power.h`.
-- `ui/ui.cpp` is far too large: header, popups, sleep, the circles, screenshot and layout check
-  should each be their own file.
-- `script/script.cpp` mixes the Lua bindings with the bundled example scripts.
-- The computer bridge is one file, `bridge/owly.py`, because the device hands it out as a single
-  download. Splitting it needs a build step that joins it back up.
+It does not. `main.cpp` hands it what it needs when it starts:
+
+| Starts | Is given |
+| --- | --- |
+| `uiBegin(APPS_LIST)` | The apps, and the few things the shell asks of them (`Apps` in `ui/app.h`) |
+| `bleBegin({...})` | What to do with a line from a computer, a lost link and a message |
+| `netBegin(WEB_PAGE)` | The web page, so that Wi-Fi knows nothing about it |
+| `scriptBegin(stayAwake)`, `fxBegin(uiWake)` | How to keep the screen on |
+
+## Who may change the state
+
+`st`, `cfg` and `np` belong to `loop()`: only code called from it reads or changes them. The other tasks (Bluetooth, the lights,
+sound, a Lua program, the panel) get what they need through a queue, an atomic or a short lock
+([decision 9](DECISIONS.md#9-one-shared-state-touched-by-one-task)).
+
+## Weak spots
+
+- `ui/`, `apps/`, `services/` and `core/` still call M5Unified for the screen, touch and clock ([PORTING.md](PORTING.md)).
+- The computer bridge is one file, `bridge/owly.py`, because the device hands it out as a single download
+  ([decision 3](DECISIONS.md)).
 
 ## Tests
 

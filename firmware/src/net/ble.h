@@ -3,7 +3,12 @@
 #pragma once
 #include <Arduino.h>
 
-void bleBegin();
+struct BleEvents {  // what Bluetooth tells the rest, all from blePoll()
+  void (*line)(uint16_t conn, const String& line);  // a message from a computer
+  void (*gone)(uint16_t conn);
+  void (*message)();  // a phone's notification reached the inbox
+};
+void bleBegin(const BleEvents& events);
 void blePoll();                                  // call from loop()
 void bleSend(uint16_t conn, const String& line); // one JSON line to a computer
 void bleDismiss(uint32_t uid);                   // clear a notification on the iPhone

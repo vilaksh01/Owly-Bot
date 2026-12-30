@@ -31,7 +31,7 @@ Anything on the same network can call the same endpoints with the PIN, so a scri
 a shortcut on your phone can talk to Owly without the bridge. For example
 `curl -H "X-Pin: 123456" -d "title=Build&body=passed" http://owly-60a0.local/api/message` puts a message in the inbox,
 `/api/place` (`name`, `lat`, `lon`, or `off=1`) and `/api/weather` (`t`, `code`, `day`, `hi`, `lo`, `rain`, `wind`) set the
-place and its reading, and `/api/shot` takes a screenshot. The full list is in `net/net.cpp`.
+place and its reading, and `/api/shot` takes a screenshot. The full list is in `services/web.cpp`.
 
 The page Owly serves uses these, with the PIN in an `X-Pin` header: `/api/scripts`, `/api/script`
 (read with GET, save with POST; the reply is `ok` or the mistake found), `/api/run`, `/api/stop`,

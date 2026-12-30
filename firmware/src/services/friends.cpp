@@ -5,6 +5,7 @@
 #include <Preferences.h>
 
 #include "core/settings.h"
+#include "hal/saving.h"
 #include "core/state.h"
 #include "hal/fx.h"
 #include "net/ble.h"

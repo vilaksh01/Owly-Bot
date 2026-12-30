@@ -244,7 +244,6 @@ const char* cardKindName(CardKind kind) {
   static const char* const NAMES[] = {"Business card", "Website", "Email", "Note", "Tokens", "My owl", "Top tracks"};
   return NAMES[(int)kind < (int)CardKind::COUNT ? (int)kind : 0];
 }
-const char* cardStarterTitle(CardKind kind) { return cardKindName(kind); }
 const char* cardLookName(int look) { return cardPalette(look).name; }
 const char* cardToneName(int look) { return look % 2 ? "Dark" : "Light"; }
 const char* cardDecoName(int deco) {

@@ -7,8 +7,6 @@
 #include <SPI.h>
 
 #include "apps/apps.h"
-#include "apps/focus.h"
-#include "apps/pet.h"
 #include "apps/welcome.h"
 #include "core/cards.h"
 #include "core/command.h"
@@ -33,6 +31,7 @@
 #include "services/owl.h"
 #include "services/protocol.h"
 #include "services/screenshot.h"
+#include "services/switch_off.h"
 #include "ui/fonts.h"
 #include "ui/ui.h"
 #include "ui/ui_kit.h"
@@ -256,7 +255,9 @@ static void micSwap(const char*) {
 
 static void busTest(const char* words) { uiBusTest(Serial, *words ? atoi(words) : 80); }
 static void sealCheck(const char*) { updateSelfCheck(); }
-static void install(const char*) { updateInstall(); }
+static void install(const char*) {
+  if (updateInstall()) powerOffNow(true);
+}
 
 static void wifi(const char* words) {
   if (is(words, "")) netHotspot();

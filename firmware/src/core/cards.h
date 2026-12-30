@@ -72,7 +72,6 @@ Card cardFromTemplate(int i);
 bool cardTemplateMatches(int i, const char* query);
 
 const char* cardKindName(CardKind kind);  // English; the screen translates it
-const char* cardStarterTitle(CardKind kind);
 const char* cardLookName(int look);  // the hue: Neutral, Red, ...
 const char* cardToneName(int look);  // Light or Dark
 const char* cardDecoName(int deco);

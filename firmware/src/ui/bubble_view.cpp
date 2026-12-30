@@ -5,7 +5,7 @@
 #include <M5Unified.h>
 
 #include "core/bubbles.h"
-#include "core/settings.h"
+#include "hal/saving.h"
 #include "hal/fx.h"
 #include "ui/fonts.h"
 #include "ui/ui.h"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 # Copies the computer bridge and its installers into the firmware, so Owly's web page can
-# hand them to any computer. Runs before each build; writes src/net/bridge_files.h.
+# hand them to any computer. Runs before each build; writes src/services/bridge_files.h.
 from pathlib import Path
 
 Import("env")  # noqa: F821 (provided by PlatformIO)
@@ -14,7 +14,7 @@ for name, symbol in (("owly.py", "BRIDGE_PY"), ("install-windows.cmd", "INSTALL_
     body = (bridge / name).read_text(encoding="utf-8").replace("\r\n", "\n")
     assert ')OWLYFILE"' not in body
     text += f'static const char {symbol}[] = R"OWLYFILE({body})OWLYFILE";\n'
-header = firmware / "src" / "net" / "bridge_files.h"
+header = firmware / "src" / "services" / "bridge_files.h"
 if not header.exists() or header.read_text(encoding="utf-8") != text:
     header.write_text(text, encoding="utf-8")
 

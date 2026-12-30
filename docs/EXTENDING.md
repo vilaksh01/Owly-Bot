@@ -34,7 +34,7 @@ You need to build the firmware once ([README](../README.md#install)).
 
 | To add | Where |
 |---|---|
-| A theme | A line in the table in `firmware/src/ui/ui_kit.cpp`: one accent and neutrals. Run `python3 tools/design.py` afterwards |
+| A theme | A line in the table in `firmware/src/core/theme.cpp`: one accent and neutrals. Run `python3 tools/design.py` afterwards |
 | An owl mood | Name it in `firmware/src/core/owl_mind.h`, draw it in `firmware/src/ui/owl_face.cpp`. The rules are tested in `firmware/test/host_tests.cpp`. [OWL.md](OWL.md) lists the existing ones |
 | A voice | The hoots are in `firmware/src/hal/owl_voice.cpp` |
 | A wallpaper | A picture in `firmware/assets/walls` |
@@ -57,8 +57,8 @@ You need to build the firmware once ([README](../README.md#install)).
 
        const App nameApp = {"Name", build, nullptr, nullptr, nullptr, nullptr, false};
 
-2. `apps/apps.h`: add `NAME` to `Page` before `PAGE_COUNT`, and declare `nameApp`.
-3. `ui/ui.cpp`: add `&nameApp` to `APPS_BY_PAGE`, in the same position.
+2. `ui/app.h`: add `NAME` to `Page` before `PAGE_COUNT`.
+3. `apps/apps.h`: declare `nameApp`. `apps/apps.cpp`: add `&nameApp` to the list, in the same position.
 4. `apps/home.cpp`: add it at the end of `LAUNCHERS`, raise `CHOICES`, and give it a place in
    `PAGES`.
 5. Open it over USB with `page N` and send `audit`.

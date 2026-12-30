@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "apps/apps.h"
-#include "hal/fx.h"
 #include "hal/recorder.h"
 #include "core/state.h"
 #include "core/store.h"

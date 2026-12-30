@@ -12,10 +12,10 @@
 #include "core/media.h"
 #include "core/owl_mind.h"
 #include "core/settings.h"
-#include "apps/apps.h"
+#include "hal/saving.h"
+#include "core/theme.h"
+#include "hal/power.h"
 #include "core/store.h"
-#include "ui/ui.h"
-#include "ui/ui_kit.h"
 
 struct Rgb {
   uint8_t r = 0, g = 0, b = 0;
@@ -477,10 +477,13 @@ void fxTorch(bool on) {
   change([&](Scene& to) { to.torch = on, to.torchLight = light; });
 }
 
+static bool screenLit = false;
+void fxScreen(bool lit) { screenLit = lit; }
+
 static bool ambientAllowed() {
   if (!cfg.lights) return false;
   if (scene.mood == Ambient::LowBattery || scene.mood == Ambient::Recording) return true;
-  return lamp::shows(scene.mood == Ambient::None, cfg.glow, saving(), uiScreenOn());
+  return lamp::shows(scene.mood == Ambient::None, cfg.glow, saving(), screenLit);
 }
 
 static bool boosted = false;
@@ -528,7 +531,9 @@ static void lightsPoll() {
 // processor: left on, it would buzz until something switched it off.
 static void motorOff() { M5.Power.setVibration(0); }
 
-void fxBegin() {
+static void (*wakeScreen)() = nullptr;
+void fxBegin(void (*wake)()) {
+  wakeScreen = wake;
   motorOff();
   esp_register_shutdown_handler(motorOff);  // runs before any restart we ask for
   M5.Power.setExtOutput(boosted = true);  // 5 V for the side lights
@@ -612,7 +617,7 @@ void alert(Alert level, uint32_t color) {
     lights(Anim::Fill, color ? color : lampColour(), 1100);
   }
   if (level != Alert::Strong) fxShowEdge(edge::Look::News, color ? color : lampColour());
-  if (level == Alert::Strong || saving() < 2) uiWake();  // max saver: only urgent lights the screen
+  if (level == Alert::Strong || saving() < 2) wakeScreen();  // max saver: only urgent lights the screen
 }
 
 void fxTap() {

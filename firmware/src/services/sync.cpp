@@ -4,7 +4,7 @@
 
 #include <SD.h>
 
-#include "apps/apps.h"
+#include "ui/app.h"
 #include "core/lists.h"
 #include "core/notes.h"
 #include "core/state.h"

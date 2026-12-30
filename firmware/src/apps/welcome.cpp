@@ -4,12 +4,12 @@
 
 #include <math.h>
 
-#include "apps/apps.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "hal/fx.h"
 #include "net/ble.h"
 #include "net/net.h"
+#include "ui/app.h"
 #include "ui/fonts.h"
 #include "ui/ui_kit.h"
 

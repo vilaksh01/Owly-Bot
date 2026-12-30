@@ -3,11 +3,12 @@
 #pragma once
 #include <Arduino.h>
 
+#include "ui/app.h"
+
 void uiBootSplash();  // the start-up animation, before anything slow is begun
-void uiBegin();
+void uiBegin(const Apps& apps);
 void uiPoll();                 // input, animation, drawing, screen sleep
 void uiWake();
-void stayAwake();  // call while something is worth watching
 void uiShowPowerMenu();
 void uiShowCall();             // bring the call screen back
 void uiShowKeyboard();

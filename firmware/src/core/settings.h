@@ -54,8 +54,3 @@ void settingsSave();
 const char* petName();
 void petNameShow(const char* name);  // tests and pictures: show another name until restart
 uint8_t unitId();  // a number fixed to this unit
-
-// Battery saver: 0 = off, 1 = saver, 2 = maximum. "Auto" follows the battery.
-int saving();
-uint8_t screenBrightness();
-uint32_t screenTimeoutMs();

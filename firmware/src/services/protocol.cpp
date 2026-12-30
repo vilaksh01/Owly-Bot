@@ -12,7 +12,7 @@
 
 #include "net/ble.h"
 #include "hal/fx.h"
-#include "apps/pet.h"
+#include "services/pet_life.h"
 #include "services/owl.h"
 #include "core/state.h"
 #include "ui/ui_kit.h"

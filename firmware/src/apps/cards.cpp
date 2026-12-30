@@ -7,12 +7,13 @@
 #include <math.h>
 
 #include "apps/apps.h"
-#include "apps/pet.h"
+#include "services/pet_life.h"
 #include "core/cards.h"
 #include "core/built_from.h"
 #include "core/music_log.h"
 #include "core/text_fit.h"
 #include "core/settings.h"
+#include "hal/saving.h"
 #include "core/state.h"
 #include "services/friends.h"
 #include "services/owl.h"

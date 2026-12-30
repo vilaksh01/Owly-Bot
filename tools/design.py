@@ -6,7 +6,7 @@
     python3 tools/design.py            rewrite design/
     python3 tools/design.py --check    fail if design/ is out of date (part of tools/check.py)
 
-The colours, the grid and the type sizes are read from firmware/src/ui/ui_kit.cpp and ui_kit.h.
+The colours, the grid and the type sizes are read from firmware/src/core/theme.cpp, theme.h and ui/ui_kit.h.
 Change them there, with a reason (see design/README.md), and run this.
 """
 import json
@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KIT_CPP = (ROOT / "firmware/src/ui/ui_kit.cpp").read_text(encoding="utf-8")
-KIT_H = (ROOT / "firmware/src/ui/ui_kit.h").read_text(encoding="utf-8")
+KIT_CPP = (ROOT / "firmware/src/core/theme.cpp").read_text(encoding="utf-8")
+KIT_H = "".join((ROOT / "firmware/src" / f).read_text(encoding="utf-8") for f in ("ui/ui_kit.h", "core/theme.h"))
 OUT = ROOT / "design"
 SURFACE_KEYS = ["bg", "card", "raised", "text", "dim", "hero", "heroInk"]
 LOOKS = {0: "follows the appearance setting", 1: "always dark", 2: "always light"}

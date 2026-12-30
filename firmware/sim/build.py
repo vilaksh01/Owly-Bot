@@ -21,7 +21,7 @@ LIBS = FIRMWARE / ".pio/libdeps/core2"
 BUILD = SIM / "build"
 # What talks to a radio or a chip; hardware.cpp stands in for all of it.
 REPLACED = {"hal/power.cpp", "hal/board.cpp", "hal/beat.cpp", "hal/recorder.cpp", "hal/volumes.cpp", "hal/ota.cpp",
-            "hal/lv_memory.cpp", "hal/lamps.cpp", "services/play.cpp"}
+            "hal/lv_memory.cpp", "hal/lamps.cpp", "services/play.cpp", "services/web.cpp", "services/switch_off.cpp"}
 
 
 def sources():
@@ -62,7 +62,7 @@ def main():
         results = list(pool.map(compile_one, sources()))
     errors = [e for _, e in results if "error" in e]
     if errors:
-        sys.exit(errors[0][:3000])
+        sys.exit("\n".join(errors)[:9000])
     emoji = BUILD / "emoji.s"
     start, end = "_binary_assets_emoji_bin_start", "_binary_assets_emoji_bin_end"  # the names the firmware asks for
     emoji.write_text("".join([".data\n", f".global {start}\n", f".global {end}\n", f"{start}:\n",

@@ -5,6 +5,8 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- The firmware's layers have no exceptions left. The screen's one file of 2,260 lines is now a dozen, the web page is apart from
+  Wi-Fi, and the bridge's longest functions are split. Fixed: the bridge could lose a request from Owly before it was done
 - The test commands typed over USB are a table in `console.cpp`, where they were one long `if`. `help` lists them. Messages from a
   computer each have a function of their own too. Fixed: `call on` now shows an answered call
 - Every page that shows news changes only what differs. A new song on Playing takes 19 ms, where it took 132, and news that is not on

@@ -4,7 +4,7 @@
 *.bin binary
 firmware/src/ui/fonts/*.c linguist-generated
 firmware/src/ui/walls_data.h linguist-generated
-firmware/src/net/bridge_files.h linguist-generated
+firmware/src/services/bridge_files.h linguist-generated
 firmware/lib/** linguist-vendored
 design/*.json linguist-generated
 design/*.svg linguist-generated

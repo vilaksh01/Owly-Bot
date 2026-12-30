@@ -6,7 +6,8 @@
 #pragma once
 #include <Arduino.h>
 
-void scriptBegin();  // writes the examples if there is no scripts folder yet
+// Writes the examples if there is no scripts folder yet. `awake` keeps the screen on while a script asks for it.
+void scriptBegin(void (*awake)());
 void scriptPoll();   // call from loop()
 
 bool scriptRun(const String& name);  // a file in /owly/scripts; false if one is already running

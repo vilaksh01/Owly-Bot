@@ -32,7 +32,8 @@ files or voice notes without it), motion sensor, clock chip.
 | --- | --- |
 | `src/hal/board.h`, `src/hal/board.cpp` | LED pin and count, cutting the power. **Start here.** |
 | `src/hal/fx.cpp` | Speaker, vibration, LEDs |
-| `src/ui/ui.cpp` | Display transfer, touch, sleep, the three circles |
+| `src/ui/display.cpp`, `src/ui/touch.cpp` | Display transfer, touch |
+| `src/ui/ui.cpp` | Sleep, the three circles |
 | `src/hal/power.cpp`, `src/hal/gauge.h` | Battery and cable |
 | `src/hal/recorder.cpp` | Microphone (on Core2 it shares a pin with the speaker) |
 | `src/core/store.cpp` | SD card |
@@ -42,7 +43,7 @@ files or voice notes without it), motion sensor, clock chip.
 
 Our goal is that only `src/hal/` touches the hardware, so that porting means rewriting one folder.
 We are not there yet. Today `ui/`, `apps/`, `services/` and `core/` still call
-M5Unified directly, most of it in `ui/ui.cpp` and `ui/saver.cpp` (screen, touch, the three
+M5Unified directly, most of it in `ui/` (screen, touch, the three
 circles). Please do not add more of this in new code.
 
 ## Bring-up order

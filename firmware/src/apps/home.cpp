@@ -20,8 +20,8 @@
 #include "script/script.h"
 #include "services/owl.h"
 #include "ui/owl_face.h"
-#include "apps/pet.h"
 #include "core/settings.h"
+#include "hal/saving.h"
 #include "core/state.h"
 #include "ui/ui.h"
 #include "ui/ui_kit.h"
@@ -432,6 +432,7 @@ static void onGroup(lv_event_t* e) {
   rebuildPage();
 }
 
+static bool appsBubbles() { return cfg.appsLook == 1; }
 static bool turn(int direction) {
   if (appsBubbles()) return false;
   int next = shelf + direction;
@@ -478,7 +479,7 @@ static int targetCount = 0, hovered = -1;
 static bool lifting = false;
 static Spot lifted;
 static lv_obj_t *ghost = nullptr, *strip = nullptr;
-bool appsLifting() { return lifting; }
+static bool holding() { return lifting; }
 
 static void endLift() {
   lifting = false;
@@ -631,7 +632,6 @@ static void pageDots(lv_obj_t* scr) {
 }
 
 // ---- the apps as bubbles: all of them, without folders
-bool appsBubbles() { return cfg.appsLook == 1; }
 static bool justOpened = false;
 static int bubbleCard(int i) { return i - (CHOICES - 1); }               // its place in cardApps, or below 0
 static int bubbleLauncher(int i) { return i < ALL_APPS ? i : i + 1; }  // every one but Apps itself
@@ -713,4 +713,4 @@ static void enterApps() {
 }
 
 static bool turnsPages() { return !appsBubbles(); }
-const App appsApp = {"Apps", buildApps, nullptr, openMiddle, backApps, enterApps, true, turn, turnsPages, 0, 0, updateApps};
+const App appsApp = {"Apps", buildApps, nullptr, openMiddle, backApps, enterApps, true, turn, turnsPages, 0, 0, updateApps, holding};

@@ -16,7 +16,7 @@ bool updateOnCard();                // is there a /owly/update.bin?
 void updateFromCard();              // stage it (takes a while)
 
 bool updateWaiting();               // staged, waiting for your tap
-void updateInstall();               // restarts into the new version
+bool updateInstall();               // true: the next start is the new version, so restart now
 void updateDiscard();
 bool updateRepaint();               // true once after the progress screen drew over everything
 

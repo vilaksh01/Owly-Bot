@@ -7,7 +7,7 @@
 #include "apps/apps.h"
 #include "apps/focus.h"
 #include "hal/fx.h"
-#include "apps/pet.h"
+#include "services/pet_life.h"
 #include "core/state.h"
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"

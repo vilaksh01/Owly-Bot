@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-// Wi-Fi: join a network or make a hotspot, and serve a small control page on it.
+// Wi-Fi: join a network or make a hotspot, and have a small control page served on it (services/web.h).
 // The page needs the PIN shown on the device. Wi-Fi is off until you turn it on.
 #pragma once
 #include <Arduino.h>
 
 enum class NetMode : uint8_t { Off, Station, Hotspot };
 
+struct NetPage {  // whoever serves the page: started and stopped with the network, polled while it is up
+  void (*start)();
+  void (*poll)();
+  void (*stop)();
+};
+void netBegin(const NetPage& page);
+void netUsed();  // somebody is using the page: Wi-Fi goes off after 15 quiet minutes
 void netPoll();  // call from loop()
 void netTimezone(long offsetSeconds);  // learned from a computer or the web page
 void netSetZone(long offsetSeconds);   // chosen on Owly: the clock moves with it

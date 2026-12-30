@@ -8,7 +8,6 @@
 #include "script/library.h"
 #include "script/script.h"
 #include "ui/fonts.h"
-#include "ui/ui.h"
 #include "ui/ui_kit.h"
 
 namespace {

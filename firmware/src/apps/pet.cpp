@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include <M5Unified.h>
-#include <Preferences.h>
 #include <time.h>
 
 #include "apps/apps.h"
 #include "hal/fx.h"
-#include "apps/pet.h"
+#include "hal/power.h"
 #include "services/friends.h"
 #include "services/owl.h"
+#include "services/pet_life.h"
 #include "core/pet_rules.h"
 #include "core/settings.h"
 #include "hal/recorder.h"
@@ -16,53 +16,7 @@
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
 
-struct Life {
-  uint32_t tasks = 0, approvals = 0, pats = 0, messages = 0;
-};
-static Life life;
-static bool loaded = false;
-
-static Food food;
-static void load() {
-  if (loaded) return;
-  loaded = true;
-  Preferences p;
-  p.begin("owlypet", true);
-  if (p.getBytesLength("life") == sizeof(life)) p.getBytes("life", &life, sizeof(life));
-  if (p.getBytesLength("food") == sizeof(food)) p.getBytes("food", &food, sizeof(food));
-  p.end();
-}
-static uint32_t clockNow() { return st.clockSet ? (uint32_t)time(nullptr) : 0; }
-static void keep() {
-  Preferences p;
-  p.begin("owlypet", false);
-  p.putBytes("life", &life, sizeof(life));
-  p.end();
-}
-
-static uint32_t happyUntil = 0, dizzyUntil = 0, excitedUntil = 0, heartsAt = 0;
-
-void petEvent(PetEvent e) {
-  load();
-  uint32_t now = millis();
-  if (e == PetEvent::TaskDone) life.tasks++, happyUntil = now + 4000;
-  if (e == PetEvent::Approved) life.approvals++, happyUntil = now + 2500;
-  if (e == PetEvent::Message) life.messages++, excitedUntil = now + 2500;
-  static uint32_t saved = 0;
-  if (e != PetEvent::Message || now - saved > 60000) saved = now, keep();  // spare the flash
-}
-
-static uint32_t points() { return life.tasks * 5 + life.approvals * 3 + life.pats; }
-static int level() { return 1 + (int)sqrtf(points() / 12.0f); }
-int petLevel() {
-  load();
-  return level();
-}
-static float toNext() {
-  int l = level();
-  float from = 12.0f * (l - 1) * (l - 1), to = 12.0f * l * l;
-  return (points() - from) / (to - from);
-}
+static uint32_t dizzyUntil = 0, heartsAt = 0;
 
 static lv_obj_t *stage, *moodLabel;
 static String said;  // shown in place of the mood for a moment
@@ -78,13 +32,13 @@ static const char* mood() {
   }
   if (now < dizzyUntil) return "Dizzy";
   if (waiting) return "Needs you";
-  if (now < happyUntil) return "Happy";
+  if (petHappy()) return "Happy";
   if (recActive()) return "Listening";
-  if (now < excitedUntil) return "Curious";
+  if (petCurious()) return "Curious";
   if (running) return "Working";
   if (cableIn()) return "Charging";
   if (batteryPercent() <= 15) return "Tired";
-  if (fullness(food, clockNow()) < 30) return "Hungry";
+  if (petFullness() < 30) return "Hungry";
   if (st.clockSet) {
     time_t t = time(nullptr);
     struct tm m;
@@ -139,16 +93,9 @@ static void drawStage(lv_event_t* e) {
 }
 
 static void pat() {
-  load();
   uint32_t now = millis();
   heartsAt = now;
-  happyUntil = now + 1600;
-  static uint32_t counted = 0;
-  if (now - counted > 3000) {  // affection counts, mashing does not
-    counted = now;
-    life.pats++;
-    keep();
-  }
+  petEvent(PetEvent::Pat);
   fxCall(OwlCall::Love);
 }
 static void onPat(lv_event_t*) { pat(); }
@@ -159,23 +106,18 @@ static void say(const String& words) {
 }
 
 static void onSnack(lv_event_t*) {
-  if (fullness(food, clockNow()) >= 95) return say("Full up");
-  feed(food, clockNow());
-  Preferences p;
-  p.begin("owlypet", false);
-  p.putBytes("food", &food, sizeof(food));
-  p.end();
-  happyUntil = millis() + 2000;
+  if (petFullness() >= 95) return say("Full up");
+  petEvent(PetEvent::Snack);
   say("Yum");
   fxCall(OwlCall::Playful);
 }
 
 // Each tap puts on the next thing you have; after the last, what it takes to get another.
 static void onDress(lv_event_t*) {
-  cfg.wear = wearNext(cfg.wear, level(), friendsMet());
+  cfg.wear = wearNext(cfg.wear, petLevel(), friendsMet());
   settingsSave();
   fxTap();
-  int locked = wearLocked(level(), friendsMet());
+  int locked = wearLocked(petLevel(), friendsMet());
   if (cfg.wear != WEAR_NONE || locked == WEARS) return say(wearName(cfg.wear));
   Earned needs = wearNeeds(locked);
   say(String(wearName(locked)) + ": " +
@@ -183,7 +125,6 @@ static void onDress(lv_event_t*) {
 }
 
 static void build(lv_obj_t* scr) {
-  load();
   stage = box(scr, 8, 30, 304, 168, 0x0C0C0E, 22);
   lv_obj_add_event_cb(stage, drawStage, LV_EVENT_DRAW_MAIN_END, nullptr);
   pressable(stage, onPat);
@@ -203,10 +144,10 @@ static void build(lv_obj_t* scr) {
   lv_obj_t* name = label(scr, petName(), &owlyFont16, pal->accent, 16, 202);
   lv_obj_update_layout(name);
   moodLabel = label(scr, mood(), &owlyFont16, pal->text, 24 + lv_obj_get_width(name), 202);
-  lv_obj_align(label(scr, T("Level") + " " + String(level()) + (owlDays() > 1 ? "  " + T("Day") + " " + String(owlDays()) : String()), &owlyFont14, pal->dim, 0, 0),
+  lv_obj_align(label(scr, T("Level") + " " + String(petLevel()) + (owlDays() > 1 ? "  " + T("Day") + " " + String(owlDays()) : String()), &owlyFont14, pal->dim, 0, 0),
                LV_ALIGN_TOP_RIGHT, -16, 203);
   box(scr, 16, 226, 288, 6, pal->raised, 3);
-  box(scr, 16, 226, max(6, (int)(288 * toNext())), 6, SIGNAL, 3);
+  box(scr, 16, 226, max(6, (int)(288 * petToNext())), 6, SIGNAL, 3);
 }
 
 static void tick(uint32_t now) {

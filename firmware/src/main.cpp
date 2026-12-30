@@ -11,6 +11,8 @@
 
 #include "console.h"
 #include "apps/apps.h"
+#include "services/pet_life.h"
+#include "services/web.h"
 #include "services/alarms.h"
 #include "services/sync.h"
 #include "services/friends.h"
@@ -60,7 +62,6 @@ String timeNow() {
   struct tm t;
   localtime_r(&now, &t);
   return timeOfDay(t.tm_hour, t.tm_min);
-
 }
 
 void setClockEpoch(uint32_t localEpoch) {
@@ -194,7 +195,7 @@ void setup() {
   musicLogLoad();
   fontsChoose(cfg.lang);
   uiBootSplash();  // something to look at while the rest starts, and the card is slow
-  fxBegin();
+  fxBegin(uiWake);
   playModeBoot();  // tidies up pairings after older versions, before any Bluetooth
   clockFromRtc();
   alarmsBegin();
@@ -204,11 +205,12 @@ void setup() {
   listsBegin();
   noteRestart();
   powerBegin();
-  uiBegin();
+  uiBegin(APPS_LIST);
   emojiBegin();
-  bleBegin();
+  bleBegin({protocolLine, protocolDisconnected, [] { petEvent(PetEvent::Message); }});
+  netBegin(WEB_PAGE);
   if (!cfg.welcomed && !bleBondCount()) welcomeShow();  // a new Owly
-  scriptBegin();
+  scriptBegin(stayAwake);
   fxBoot();
   enableLoopWDT();  // a stuck loop restarts the device rather than leaving it frozen
   Serial.printf("%s ready\n", bleName());

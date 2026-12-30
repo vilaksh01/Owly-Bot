@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Takes the web page's pictures (docs/images/web-*.png) without a device.
 
-It serves the page from firmware/src/net/web_page.h with made-up answers, and photographs it with Chrome.
+It serves the page from firmware/src/services/web_page.h with made-up answers, and photographs it with Chrome.
 
     python3 tools/web_shots.py        (CHROME=/path/to/chrome to choose the browser)
 """
@@ -35,7 +35,7 @@ SIGN_IN = "<script>localStorage.owlyHideSetup='';$('pin').value='000000';$('open
 
 
 def page():
-    text = (ROOT / "firmware/src/net/web_page.h").read_text(encoding="utf-8")
+    text = (ROOT / "firmware/src/services/web_page.h").read_text(encoding="utf-8")
     return text.split('R"HTML(', 1)[1].split(')HTML"', 1)[0] + SIGN_IN
 
 

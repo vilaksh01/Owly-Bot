@@ -19,6 +19,8 @@
 #include "net/ble.h"
 #include "net/net.h"
 #include "services/play.h"
+#include "services/switch_off.h"
+#include "services/web.h"
 
 uint32_t simLights[lamp::COUNT];
 static bool lampsLit = false;
@@ -56,6 +58,7 @@ int batteryPercent() { return 100; }
 bool cableIn() { return true; }
 int powerWarning() { return -1; }
 void powerOffNow(bool) {}
+void powerRemember() {}
 void powerReport(Stream&) {}
 namespace board {
 const char* unitTag() { return "EMU"; }
@@ -138,7 +141,7 @@ const String& updateProblem() { return none; }
 bool updateOnCard() { return false; }
 void updateFromCard() {}
 bool updateWaiting() { return false; }
-void updateInstall() {}
+bool updateInstall() { return false; }
 void updateDiscard() {}
 bool updateRepaint() { return false; }
 void updateConfirm() {}
@@ -146,7 +149,7 @@ void updateSelfCheck() {}
 
 // ---- Bluetooth: a pretend laptop (whose messages are what the browser types) and a pretend phone
 static bool radio = true;
-void bleBegin() {
+void bleBegin(const BleEvents&) {
   Device& laptop = st.devices[0];
   laptop.used = laptop.bridge = laptop.media = true, laptop.conn = 0xFFFE, laptop.name = "Laptop";
   Device& phone = st.devices[1];
@@ -190,6 +193,8 @@ void bleCard(const uint8_t*, bool) {}
 bool bleHeard(uint8_t*, int&) { return false; }
 
 // ---- Wi-Fi: off
+void netBegin(const NetPage&) {}
+void netUsed() {}
 void netPoll() {}
 void netTimezone(long) {}
 void netSetZone(long) {}
@@ -221,6 +226,8 @@ void netScan(bool) {}
 int netScanCount() { return 0; }
 String netScanName(int) { return String(); }
 bool netScanLocked(int) { return false; }
+
+const NetPage WEB_PAGE = {};
 
 // ---- Play mode: the screens work, with nothing on the other end to steer
 static PlayState state;

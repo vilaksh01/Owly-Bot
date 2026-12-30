@@ -29,39 +29,21 @@ MAY_USE = {
     "apps": {"core", "hal", "net", "services", "ui", "apps", "script"},
     "script": {"core", "hal", "net", "script"},
 }
-# Where the code does not follow that yet. This list may only get shorter.
-KNOWN = """
-core/settings.cpp hal/power.h
-hal/fx.cpp apps/apps.h ui/ui.h ui/ui_kit.h
-hal/power.cpp net/ble.h net/net.h services/alarms.h
-net/ble.cpp apps/pet.h services/protocol.h ui/ui_kit.h
-net/net.cpp apps/apps.h script/script.h ui/ui_kit.h
-script/script.cpp apps/apps.h
-services/protocol.cpp apps/pet.h
-services/sync.cpp apps/apps.h
-ui/app_icons.cpp script/script.h
-ui/quick.cpp apps/apps.h
-ui/ui.cpp apps/apps.h apps/focus.h apps/welcome.h
-"""
 SECRETS = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY|sk-ant-[\w-]{20}|AIza[\w-]{30}|gh[pousr]_[A-Za-z0-9]{30}|AKIA[0-9A-Z]{16}")
 
 
 def layers():
-    known = {(line.split()[0], include) for line in KNOWN.split("\n") if line for include in line.split()[1:]}
-    found = set()
-    for path in SRC.rglob("*"):
+    good = True
+    for path in sorted(SRC.rglob("*")):
         where = path.relative_to(SRC).as_posix()
         layer = where.split("/")[0]
         if path.suffix in (".cpp", ".h") and layer in MAY_USE:
             for include in re.findall(r'#include "([a-z_]+/[^"]+)"', path.read_text(encoding="utf-8")):
                 other = include.split("/")[0]
                 if other in MAY_USE and other not in MAY_USE[layer]:
-                    found.add((where, include))
-    for where, include in sorted(found - known):
-        print(f"  {where} may not include {include}")
-    for where, include in sorted(known - found):
-        print(f"  {where} no longer includes {include}: take it off the list in tools/check.py")
-    return found == known
+                    print(f"  {where} may not include {include}")
+                    good = False
+    return good
 
 
 # PlatformIO's tool-cppcheck (cppcheck 2.22). Pinned, because a newer cppcheck finds new things: an unpinned one meant a
@@ -160,7 +142,7 @@ def headers():
 
 def web_page():
     """The page Owly serves: its script parses, and every element the script asks for is in the markup."""
-    text = (ROOT / "firmware/src/net/web_page.h").read_text(encoding="utf-8")
+    text = (ROOT / "firmware/src/services/web_page.h").read_text(encoding="utf-8")
     html = re.search(r'R"HTML\((.*)\)HTML"', text, re.S).group(1)
     script = re.search(r"<script>(.*)</script>", html, re.S).group(1)
     ids = set(re.findall(r'id="([^"]+)"', html))

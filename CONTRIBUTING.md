@@ -20,7 +20,7 @@ Lua programs, a few lines each, which run on a device or with `python3 tools/sim
 habit counter, a metronome with the side lights, a torch with a choice of colours, a pomodoro timer with the owl's moods.
 Put it in `examples/`, keep it short, and `tools/check.py` will run it.
 
-Small firmware changes: a screensaver (`firmware/src/ui/saver.cpp`), a theme (`firmware/src/ui/ui_kit.cpp`), an owl mood
+Small firmware changes: a screensaver (`firmware/src/ui/saver.cpp`), a theme (`firmware/src/core/theme.cpp`), an owl mood
 (`core/owl_mind.*`, `ui/owl_face.cpp`), more emoji (`tools/make_emoji.py`), something for the owl to wear
 (`core/pet_rules.h`).
 

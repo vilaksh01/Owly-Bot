@@ -26,12 +26,13 @@ When someone outside finds a better way, thank them, check it, and add a line he
 | Sped the touchpad up by the distance moved since the last look | Does it depend on how often we look? | It did, so looking more often made the pointer slower. Speed is distance over time |
 | Changed a page in place and tested it with random news | What did building it again also do? | It set the evening colours and the music icon. The test missed both: when only the picture differed it looked again, at a page already built again. Plant a bug of each kind and see the test fail |
 | Added each test command as one more `else if`, until there were over 70 | What does the next one cost whoever reads it? | `call on` never ran, because an earlier test for `call NAME` took it, and nobody could see that in 310 lines. A table with one line for each, and a test for how names are matched. Pointed out by a reader |
+| Kept a list of places allowed to break the layer rule, to be fixed later | What stops us fixing it today? | The list got no shorter, and one file on it grew to 2,260 lines. Handing each layer what it needs at the start emptied it |
 
 ## Structure
 
 The firmware is layers, and each layer may use only those below it ([ARCHITECTURE.md](ARCHITECTURE.md)). Logic that needs
 no hardware lives in `core/`, where it is tested on a computer in seconds. Hardware lives in `hal/`, and screens in `ui/`
-and `apps/`. `tools/check.py` fails on a layer break, and the list of known exceptions may only get shorter. A new layer or
+and `apps/`. `tools/check.py` fails on a layer break, and there are no exceptions. A new layer or
 file needs a second use or a test.
 
 The computer side is one file, `bridge/owly.py`, because the device hands it out and one version avoids mismatches

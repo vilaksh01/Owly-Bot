@@ -24,10 +24,8 @@
 
 #include "hal/fx.h"
 #include "hal/power.h"
-#include "apps/pet.h"
-#include "services/protocol.h"
 #include "core/state.h"
-#include "ui/ui_kit.h"
+#include "core/theme.h"
 #include "core/store.h"
 
 #define NUS_SERVICE "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -47,6 +45,7 @@ static const uint16_t NO_CONN = 0xFFFF;
 
 // ---------------------------------------------------------------- events for loop()
 static volatile bool radioOn = true;
+static BleEvents tell;
 
 enum class Ev : uint8_t { Rx, Secured, Gone, AncsSource, AncsData, MediaOn, Probed, NowPlayingInfo, PhoneTime, Commands };
 struct Event {
@@ -218,7 +217,7 @@ static uint32_t phoneSince = 0;  // when this link to the iPhone was made
 
 static NimBLEHIDDevice* hid;
 static NimBLECharacteristic *mediaKeys, *mouseReport, *padInput;
-static bool playing = false;
+static volatile bool playing = false;  // read by NimBLE's task too
 
 // A remote (play, skip, volume), a mouse and a game pad. No keyboard, so phones keep their on-screen
 // keyboard and computers do not ask to set one up.
@@ -532,7 +531,7 @@ static void addNote(const String& appId, const String& title, const String& body
   if (preexisting) return;  // already on the phone before we connected: no buzz
   if (st.unread < st.noteCount) st.unread++;
   storeMessage(st.notes[0].app, title, body);
-  petEvent(PetEvent::Message);
+  tell.message();
   if (storeQuietApp(appId)) return;
   bool vip = storeImportant(title + " " + body);
   toast(st.notes[0].app + ": " + st.notes[0].title, st.notes[0].body, color);
@@ -851,7 +850,8 @@ static void pollCards() {
   }
 }
 
-void bleBegin() {
+void bleBegin(const BleEvents& to) {
+  tell = to;
   events = xQueueCreate(48, sizeof(Event));
   jobs = xQueueCreate(48, sizeof(Job));
   NimBLEDevice::init(bleName());
@@ -939,7 +939,7 @@ void blePoll() {
         }
         if (l) *l = Link();
         if (known) fxConnect(false);
-        protocolDisconnected(e.conn);
+        tell.gone(e.conn);
         listDevices();
         break;
       }
@@ -948,7 +948,7 @@ void blePoll() {
           for (int i = 0; i < e.len; i++) {
             char c = (char)e.data[i];
             if (c == '\n') {
-              protocolLine(e.conn, l->rx);
+              tell.line(e.conn, l->rx);
               l->rx = "";
             } else if (l->rx.length() < 6000) {
               l->rx += c;

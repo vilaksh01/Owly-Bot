@@ -18,6 +18,8 @@
 #include "hal/fx.h"
 #include "core/lang.h"
 #include "core/settings.h"
+#include "hal/power.h"
+#include "hal/saving.h"
 #include "core/state.h"
 #include "core/store.h"
 #include "ui/ui_kit.h"

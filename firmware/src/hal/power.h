@@ -9,5 +9,5 @@ bool powerPoll(bool screenLit);  // call from loop(); true when the cable has ju
 int batteryPercent();
 bool cableIn();
 int powerWarning();  // once each: 20 or 10 when the battery falls to it, 0 when it is time to stop
-void powerOffNow(bool restart);  // saves what needs saving, then off (or start again)
+void powerRemember();  // keeps the battery's percentage for the next start
 void powerReport(Stream& out);

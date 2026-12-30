@@ -5,15 +5,7 @@
 #include <M5Unified.h>
 #include <Preferences.h>
 
-#include "services/alarms.h"
-#include "net/ble.h"
-#include "hal/board.h"
 #include "hal/gauge.h"
-#include "net/net.h"
-#include "hal/recorder.h"
-#include "core/settings.h"
-#include "core/store.h"
-#include "hal/ota.h"
 
 static Gauge gauge;
 static bool plugged = false;
@@ -39,7 +31,7 @@ static void keepDrain() {
 int batteryPercent() { return gauge.shown < 0 ? 0 : gauge.shown; }
 bool cableIn() { return plugged; }
 
-static void remember() {
+void powerRemember() {
   if (gauge.shown < 0 || gauge.shown == saved) return;
   Preferences p;
   p.begin("owlypow", false);
@@ -89,7 +81,7 @@ bool powerPoll(bool screenLit) {
     disagree = 0;
   }
   sample();
-  if (abs(gauge.shown - saved) >= 2) remember();
+  if (abs(gauge.shown - saved) >= 2) powerRemember();
   return arrived;
 }
 
@@ -102,29 +94,6 @@ int powerWarning() {
   int now = level <= 1 && gauge.rest < 3350 ? 0 : level <= 10 ? 10 : level <= 20 ? 20 : -1;
   if (now < 0 || (warning >= 0 && now >= warning)) return -1;
   return warning = now;
-}
-
-void powerOffNow(bool restart) {
-  if (recActive()) recStop();  // closes the file properly
-  updateConfirm();  // turned off on purpose: it works
-  settingsSave();
-  storeFlush();
-  remember();
-  netOff();
-  bleSetOn(false);  // tell the phones, rather than leave them waiting for us
-  delay(300);
-  if (restart) ESP.restart();
-  M5.Display.setBrightness(0);
-  M5.Display.sleep();
-  alarmsArmWake();  // the clock chip switches Owly back on for the next alarm
-  board::powerOff();
-  disableLoopWDT();
-  delay(1500);
-  do {  // still powered by the cable: act off until the button is pressed
-    delay(100);
-    M5.update();
-  } while (!M5.BtnPWR.wasClicked() && !M5.BtnPWR.wasHold() && !alarmsDue());
-  ESP.restart();
 }
 
 void powerReport(Stream& out) {

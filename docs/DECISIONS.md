@@ -10,11 +10,11 @@ A device with a screen, three radios and a card is easy to tangle. A button hand
 screen, and then nothing can be tested without the device, which restarts every time it is used for a test.
 
 So `core/` holds state, rules and text with no screen and no radio. `hal/` holds the board. `net/`, `services/`, `ui/`, `apps/` and
-`script/` build on them, and each may use only the layers below it. `tools/check.py` enforces this, with a list of known exceptions
-that may only get shorter. Anything that can be decided without hardware is decided in `core/` and tested on a computer.
+`script/` build on them, and each may use only the layers below it. `tools/check.py` enforces this. What a
+lower layer needs from a higher one is given to it at the start, by `main.cpp`. Anything that can be decided without hardware is decided in `core/` and tested on a computer.
 
 Most of the logic (cards, colour, text fitting, the owl, translations, the PNG writer) now has a test that runs in seconds with
-sanitizers, and a port changes `hal/` and a pin table. The cost is some indirection and a handful of old exceptions still to remove.
+sanitizers, and a port changes `hal/` and a pin table. The cost is some indirection.
 
 ## 2. People's apps are Lua, with hot reload
 
@@ -91,6 +91,19 @@ fitted to the space, not translated.
 
 Ten languages work everywhere and a missing word is caught. The cost is that a new string means nine translations, and a name typed
 in a script the fonts do not have shows as a box on the screen, though the QR code still carries it.
+
+## 9. One shared state, touched by one task
+
+`st` (what Owly knows), `cfg` (your settings) and `np` (what is playing) are plain global structs. Globals get a bad name when any
+code can change them at any moment. The usual cure, passing the state to every function, puts one more argument on almost every call
+here and stops nothing: there is one device, and one state.
+
+What causes real faults is two tasks at once. So only `loop()`, and what it calls, touches these three. Bluetooth, the lights,
+sound, Lua and the panel run in tasks of their own and talk to `loop()` through queues, atomics and short locks. The emulator runs
+the same tasks as threads, so ThreadSanitizer can look for a break of this rule.
+
+The screen and the radio never see half a change, and there are no locks to forget in an app. The cost is that a task needs a queue
+for what a direct read would do, and that a function does not show in its arguments what it reads.
 
 <!-- owly:footer -->
 <p align="center"><img src="../docs/images/brand/divider.svg" width="100%" alt=""></p>

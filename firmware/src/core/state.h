@@ -143,6 +143,7 @@ struct State {
   uint8_t mood = 0;    // the owl's, a Mood from core/owl_mind.h
   uint32_t shotAt = 0;  // when to take a screenshot (millis, never 0), 0 for none: the panel button and the web page ask
   bool dirty = true;   // redraw needed
+  bool rebuild = false;  // the page on screen has to be built again: files or a setting it shows have changed
 };
 
 extern State st;

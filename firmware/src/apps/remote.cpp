@@ -7,6 +7,7 @@
 #include "net/ble.h"
 #include "core/media.h"
 #include "core/settings.h"
+#include "hal/saving.h"
 #include "core/state.h"
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
