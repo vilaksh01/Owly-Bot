@@ -7,6 +7,8 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 ### Latest
 - The services and the screen no longer depend on each other: the screen uses the services, never the other way. `check.py` reads the
   compiled files as well as the `#include` lines, so a call from a low layer to a high one is found however it is made
+- Bluetooth is a file for each of its jobs (links, the iPhone, keys and pads, what is sent to everyone nearby), and so is the design
+  system (shapes, icons, lists, dot type, the owl). Each was one file of more than a thousand lines
 - Everything that touches the board is in one folder, `hal/`: the screen, touch, the circles, motion, the clock and the card too.
   `check.py` refuses it anywhere else, so moving Owly to another board means changing that folder
 - `SECURITY.md` says what happens to a security report, and private reports are switched on

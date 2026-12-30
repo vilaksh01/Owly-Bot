@@ -17,7 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 KIT_CPP = (ROOT / "firmware/src/core/theme.cpp").read_text(encoding="utf-8")
-KIT_H = "".join((ROOT / "firmware/src" / f).read_text(encoding="utf-8") for f in ("ui/ui_kit.h", "core/theme.h"))
+KIT_H = "".join(
+    (ROOT / "firmware/src" / f).read_text(encoding="utf-8") for f in ("ui/ui_kit.h", "ui/icons.h", "core/theme.h")
+)
 OUT = ROOT / "design"
 SURFACE_KEYS = ["bg", "card", "raised", "text", "dim", "hero", "heroInk"]
 LOOKS = {0: "follows the appearance setting", 1: "always dark", 2: "always light"}

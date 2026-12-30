@@ -15,17 +15,20 @@
 #include <lvgl.h>
 
 #include "core/theme.h"
+#include "ui/dots.h"
+#include "ui/draw.h"
+#include "ui/icons.h"
+#include "ui/owl_drawing.h"
+#include "ui/paper.h"
+#include "ui/rows.h"
 
-lv_color_t hex(uint32_t c);
+// ---- the grid ----
+// The screen's grid, on a 320x240 panel. Everything keeps clear of the edges by the same amounts.
+const int MARGIN = 8;              // between the edge of the screen and anything you can press
+const int BOTTOM = 240 - MARGIN;   // no key reaches below this
+const int KEY_H = 44;              // a screen's main button, a comfortable target
+
 void applyTheme();  // the chosen theme's colours, for our own drawing and the library's
-
-// ---- the e-paper theme ----
-// Everything drawn is mapped to sixteen shades between ink and paper just before it reaches
-// the panel, so pictures, icons and card apps follow without knowing about it.
-// Pixels in the display's byte order; (x, y, width) place them on screen for the paper's grain.
-// `negative` is for things drawn light on black, which become ink on paper.
-void paperPixels(uint16_t* pixels, int x, int y, int w, int h, bool negative = false);
-uint32_t paperColour(uint32_t rgb, bool negative = false);
 
 // A word in the chosen language, for text put together from parts (the screens translate whole words themselves).
 String T(const char* english);
@@ -63,78 +66,5 @@ struct Words {
 };
 lv_obj_t* marquee(lv_obj_t* label);  // scroll it if it does not fit
 
-// ---- lists and rows ----
-lv_obj_t* makeList(lv_obj_t* screen, int top = 30, int height = 210);
-lv_obj_t* card(lv_obj_t* list, int height);
-void section(lv_obj_t* list, const char* title);
-void toggleRow(lv_obj_t* list, const char* title, bool* value, void (*changed)());
-void sliderRow(lv_obj_t* list, const char* title, uint8_t* value, int max, void (*changed)(bool done));
-void segmentRow(lv_obj_t* list, const char* title, uint8_t* value, const char* const* map, void (*changed)());
-void infoRow(lv_obj_t* list, const char* key, const String& value);
-
-// ---- dot-matrix type, for the things you read from across a desk ----
-void dotText(lv_layer_t* layer, const String& text, float x, float y, float pitch, uint32_t colour,
-             bool solid = false);
-float dotWidth(const String& text, float pitch);
-uint8_t dotColumn(char c, int column);  // of the 5 x 7 glyph, bit 0 at the top
-lv_obj_t* dotLabel(lv_obj_t* parent, const String& text, int x, int y, float pitch, uint32_t colour);
-void dotSet(lv_obj_t* dotLabel, const String& text);  // same length or shorter
-
-// ---- drawing ----
-void shape(lv_layer_t* layer, float x, float y, float w, float h, uint32_t colour,
-           int radius = LV_RADIUS_CIRCLE);  // centred on (x, y)
-void stroke(lv_layer_t* layer, float x1, float y1, float x2, float y2, int width, uint32_t colour);
-void triangle(lv_layer_t* layer, float x1, float y1, float x2, float y2, float x3, float y3, uint32_t colour);
-void drawBattery(lv_layer_t* layer, float x, float y, float w, float h, int level, bool plugged,
-                 uint32_t behind);
-
-enum class Icon : uint8_t {
-  Inbox, Agents, Remote, Mic, Folder, Play, Owl, Settings, Apps, Sun, Speaker, Bell, Battery, Card, Info,
-  Bluetooth, Text, Wave, Calc, Timer, Code, Wifi, Torch, Moon,
-  Dice, Ball, Pencil, Heart, Star, Clock, Check, Wallet, Camera,
-  Cloud, Partly, Fog, Rain, Snow, Storm,  // the weather, from the sky of core/weather.h
-  Globe, Chat, Qr, Palette,
-  // The owl on a postage stamp, with something of its own on its chest: nothing, a bow tie, a globe, a letter, a
-  // note, a coin, a song. The stamps stand for the kinds of card.
-  StampTie, StampGlobe, StampMail, StampNote, StampCoin, StampMusic
-};
-// The icon a card app asks for by name ("dice", "ball", "game"...). False, and no change, if unknown.
-bool iconByName(const char* name, Icon& icon);
-void drawIcon(lv_layer_t* layer, Icon icon, float cx, float cy, float k, uint32_t ink, uint32_t cut);
-// A round icon: monochrome by default, red only where it matters.
-lv_obj_t* iconTile(lv_obj_t* parent, int x, int y, int size, uint32_t colour, Icon icon);
-// An icon on its own, in this ink, on a card.
-lv_obj_t* glyph(lv_obj_t* parent, int x, int y, int size, uint32_t ink, Icon icon);
-// The same in a colour of the app's own choosing: white or black ink, whichever reads.
-lv_obj_t* colourTile(lv_obj_t* parent, int x, int y, int size, uint32_t colour, Icon icon);
-// Who a message is from, as a round badge: a drawing for Owly's own, else the app's initial.
-// One colour with the theme; the accent only when it is calling for you.
-lv_obj_t* appBadge(lv_obj_t* parent, int x, int y, int size, const String& app, bool urgent);
-lv_obj_t* navRow(lv_obj_t* list, Icon icon, uint32_t colour, const String& title, const String& value,
-                 lv_event_cb_t clicked, intptr_t data = 0);
-
-// ---- the mascot ----
-// The screen's grid, on a 320x240 panel. Everything keeps clear of the edges by the same amounts.
-const int MARGIN = 8;              // between the edge of the screen and anything you can press
-const int BOTTOM = 240 - MARGIN;   // no key reaches below this
-const int KEY_H = 44;              // a screen's main button, a comfortable target
-
-struct OwlPose {
-  float lookX = 0, lookY = 0;  // -1..1
-  float open = 1;              // eyelids
-  float bob = 0, flap = 0;     // pixels at k = 1
-  float lean = 0;              // sideways, pixels at k = 1
-  bool happy = false;          // eyes curve into a smile
-  bool dizzy = false;
-  bool alert = false;          // red badge
-  int brow = 0;                // 1 cross, -1 sad
-  int wink = 0;                // -1 the left eye, 1 the right
-  bool love = false, sweat = false;
-  int orbit = 0;               // 0 = none; otherwise a clock for the working dots
-  int32_t carve = -1;          // the colour behind: given it, the right half breaks into pixels
-  uint8_t wear = 0;            // what it has on; idlePose() gives your own owl's
-};
-void drawOwl(lv_layer_t* layer, float cx, float cy, float k, const OwlPose& pose);
 // Four bars for a Bluetooth signal in dBm: 17 x 11.
 void signalBars(lv_obj_t* parent, int x, int y, int rssi);
-OwlPose idlePose();  // gentle breathing, blinking and looking around
