@@ -17,6 +17,23 @@ This is what Owly protects today, and where it falls short:
   that computer.
 - Messages and notes are stored on the memory card without encryption.
 
+## What happens to a report
+
+1. The maintainer reads it and answers on the private page GitHub makes for it. Owly is a project of volunteers, so there is no
+   promised time. If you hear nothing for two weeks, write there again.
+2. We try to make it happen ourselves, and tell you whether we can. What a stranger can do from a distance comes first, then what
+   needs a paired computer or phone, then what needs Owly in the hand.
+3. The fix is prepared in private, with a test that fails without it.
+4. The fix is released, for the newest version only. The [changelog](CHANGELOG.md) and a security advisory on GitHub say what was
+   wrong, who is affected and what to do.
+5. You are credited in the advisory, unless you would rather not be. Please keep the details to yourself until then.
+
+Owly does not look for updates by itself. To hear about them, choose **Watch > Custom > Releases** and **Security alerts** on the
+project's GitHub page. What we do if the key that signs updates leaks is in [RELEASE.md](docs/RELEASE.md#signed-updates).
+
+A weakness in the list above is known, and an idea for closing one is welcome as a normal issue. A way around one of the protections
+is what to report in private, and so is anything that lets one device, app or message do more than this page says.
+
 <!-- owly:footer -->
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 <p align="center"><a href="README.md">Owly</a> &nbsp;·&nbsp; <a href="docs/README.md">All pages</a> &nbsp;·&nbsp; <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="docs/COMMUNITY.md">Community</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contribute</a></p>
