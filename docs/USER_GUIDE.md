@@ -128,6 +128,10 @@ Chinese, Japanese and Korean ([more](LANGUAGES.md)). **Settings > Keyboard** has
 **Large** keys in ABC order, which small fingers and tired eyes like better. The smiley key opens emoji.
 **Settings > Storage** shows how full Owly and its card are.
 
+**Settings > Storage > Back up to the card** keeps a copy of your settings, lists, alarms, cards, song counts and your owl's life in
+`/owly/settings.owly`. **Restore and restart** puts it back: after a factory reset, or on another Owly with the same card. Wi-Fi
+passwords and pairings are not in it. Anyone who has the card can read the file. A factory reset with **Also erase my files** erases it too.
+
 ## The owl
 
 This is the part people love. The owl lives on the home screen and in the Night owl screensaver, and it notices things.

@@ -52,7 +52,7 @@ Alarms and timers, a to-do list with reminders, notes in Markdown (kept in step 
 Obsidian), voice notes, expenses (also a CSV for your spreadsheet), a calculator, a focus timer, a
 clock, **Weather** and a map (set your place once), **Cards** (below), Files for the card and the
 inside, screenshots, Storage like a phone's. All **Works**; the weather needs a place and the
-internet through the bridge or the web page.
+internet through the bridge or the web page. Backing up your settings to the card: **Try it**.
 
 ## Cards
 

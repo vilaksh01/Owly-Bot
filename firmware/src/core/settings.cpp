@@ -4,6 +4,10 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
+
+#include <algorithm>
+#include <string>
+
 #include "core/owl/friend_card.h"
 
 Settings cfg;
@@ -11,8 +15,10 @@ Settings cfg;
 void settingsLoad() {
   Preferences p;
   p.begin("owly", true);
-  size_t saved = p.getBytesLength("cfg");  // shorter from an older version: the rest keeps its default
-  if (saved && saved <= sizeof(cfg)) p.getBytes("cfg", &cfg, saved);
+  // Shorter from an older version: the rest keeps its default. Longer from a newer one, as in a backup: what is new comes last.
+  std::string saved(p.getBytesLength("cfg"), 0);
+  if (!saved.empty() && p.getBytes("cfg", &saved[0], saved.size()) == saved.size())
+    memcpy(&cfg, saved.data(), std::min(saved.size(), sizeof(cfg)));
   p.end();
   cfg.owner[sizeof(cfg.owner) - 1] = cfg.pet[sizeof(cfg.pet) - 1] = cfg.startup[sizeof(cfg.startup) - 1] = 0;
 }

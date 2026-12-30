@@ -25,6 +25,7 @@
 #include "ui/ui_kit.h"
 #include "core/version.h"
 #include "hal/ota.h"
+#include "services/backup.h"
 #include "hal/volumes.h"
 #include "ui/fonts.h"
 #include "ui/views/saver.h"
@@ -458,9 +459,32 @@ static void battery(lv_obj_t* list) {
   infoRow(list, "Time remaining", String(minutes / 60) + " h " + String(minutes % 60) + " min");
 }
 
+static void onBackup(lv_event_t*) {
+  bool done = backupSave();
+  toast(done ? "Backed up" : "Not backed up", done ? "Settings, lists and cards" : "Check the card", SIGNAL);
+  alert(done ? Alert::Soft : Alert::Normal);
+  rebuildPage();
+}
+
+static void onRestore(lv_event_t*) {
+  if (backupRestore()) esp_restart();
+  toast("Not restored", "Check the card", SIGNAL);
+}
+
 static void storage(lv_obj_t* list) {
   storageCards(list, nullptr, [](lv_event_t*) { openPage(FILES); });
   navRow(list, Icon::Folder, pal->raised, "Files", "Browse files", [](lv_event_t*) { openPage(FILES); });
+  if (!storeReady()) return;
+  section(list, "SETTINGS");
+  char day[16] = "";
+  if (time_t made = backupMade()) {
+    struct tm t;
+    localtime_r(&made, &t);
+    strftime(day, sizeof(day), "%Y-%m-%d", &t);
+  }
+  navRow(list, Icon::Card, pal->raised, "Back up to the card", backupThere() ? T("Last backup") + " " + day : T("No backup yet"),
+         onBackup);
+  if (backupThere()) confirmButton(list, "Restore and restart", "Tap again to restore", 0, 0, 304, 46, onRestore);
 }
 
 // Who made it. Everyone who helps is in CONTRIBUTORS.md, and the code leads to the project.

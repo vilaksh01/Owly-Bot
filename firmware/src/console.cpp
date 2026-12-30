@@ -25,6 +25,7 @@
 #include "net/ble.h"
 #include "net/net.h"
 #include "script/script.h"
+#include "services/backup.h"
 #include "services/alarms.h"
 #include "services/friends.h"
 #include "services/owl.h"
@@ -264,6 +265,11 @@ static void wifi(const char* words) {
 
 static void media(const char* words) { bleMedia(atoi(words)); }
 static void nameComputer(const char* words) { bleRename(st.target, words); }
+
+static void backUp(const char*) { Serial.println(backupSave() ? "backup: saved" : "backup: failed"); }
+static void restoreBackup(const char*) {
+  Serial.println(backupRestore() ? "restore: done, restart now" : "restore: failed");
+}
 
 static void showCard(const char*) { Serial.println(storeSummary()); }
 
@@ -521,6 +527,8 @@ static const Command COMMANDS[] = {
     {"wifi", Takes::Maybe, wifi, "[join, off or info]: alone, its own network"},
     {"media", Takes::Words, media, "N: a media key, 205 is play and pause"},
     {"name", Takes::Maybe, nameComputer, "[TEXT]: name the computer in use, or forget its name"},
+    {"backup", Takes::Nothing, backUp, "your settings to the card"},
+    {"restore", Takes::Nothing, restoreBackup, "and back. Restart after it"},
     {"sd", Takes::Nothing, showCard, "the card"},
     {"sdtest", Takes::Maybe, cardSpeed, "[MHZ]: write 1 MB to the card"},
     {"nocard", Takes::Nothing, noCard, "as if there were no card, until a restart"},

@@ -5,6 +5,10 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- **Settings > Storage > Back up to the card**: your settings, lists, alarms, cards and your owl's life, to put back after a reset or on
+  another Owly. Wi-Fi passwords and pairings stay out of it
+- `make record` tests a release on a real Owly (every agent and script test, 20 starts, four hours of use) and writes down what it found
+- The Meet Owlys screens are translated
 - A mark on each limit shows how much of its time has passed, so you see whether you will run out before it resets
 - The project's own tools have tests: each check is shown something wrong and has to find it. Fixed: the list of untranslated words
   left out most of `ui/`

@@ -97,7 +97,7 @@ void spotted(const OwlCard& card, const char* headline, int rssi, bool both) {
   lv_obj_set_style_bg_opa(stage, LV_OPA_TRANSP, 0);
   lv_obj_add_event_cb(stage, drawSpotted, LV_EVENT_DRAW_MAIN_END, nullptr);
   lv_obj_align(label(layer, headline, &owlyFont20, pal->text, 0, 0), LV_ALIGN_TOP_MID, 0, 134);
-  lv_obj_align(label(layer, String(card.name) + " - " + distance(rssi), &owlyFont14, pal->dim, 0, 0), LV_ALIGN_TOP_MID,
+  lv_obj_align(label(layer, String(card.name) + " - " + T(distance(rssi)), &owlyFont14, pal->dim, 0, 0), LV_ALIGN_TOP_MID,
                0, 162);
   keys("Close", "Wave", [](lv_event_t*) { wave(); });
   frames = lv_timer_create(
@@ -134,7 +134,7 @@ void list() {
   for (int i = 0; i < shown; i++) {
     lv_label_set_text(names[i], near[i].card.name);
     lv_obj_set_style_text_color(names[i], hex(themeAccent(near[i].card.skin % themeCount())), 0);
-    lv_label_set_text(wheres[i], distance(near[i].rssi));
+    lv_label_set_text(wheres[i], T(distance(near[i].rssi)).c_str());
     lv_obj_clean(bars[i]);
     signalBars(bars[i], 0, 0, near[i].rssi);
   }
