@@ -21,15 +21,14 @@ doing it is invited to become one; ask in an issue if you would like to. The peo
 
 ## Branches
 
-- `main` is always releasable. Nobody pushes to it directly; changes arrive as pull requests that are
-  reviewed, up to date with `main`, and pass the `check`, `bridge` and `bridge-oldest-python` jobs in CI.
-- Work happens on short branches named for the change (`fix/`, `feature/`, `docs/`), taken from `main` and
+- `main` is always releasable. Sumit is the only maintainer today and commits to it directly, after `tools/check.py` passes.
+  CI then runs on every commit. Everyone else's changes arrive as pull requests, which are reviewed and have to pass CI.
+- When there is a second maintainer, everyone uses pull requests, so that somebody else reads every change.
+- Pull requests come from short branches named for the change (`fix/`, `feature/`, `docs/`), taken from `main` and
   deleted after the merge. Pull requests are squash-merged unless each of their commits is worth keeping.
 - A fix to an older release goes in a `release/X.Y` branch, started from that release's tag, and is
   also made on `main`.
-- The settings that hold this in place are on the repository's Settings page: branch protection on
-  `main` (pull request, passing checks, no force-pushes), squash merging, and deleting branches after
-  they are merged.
+- GitHub refuses a force-push to `main` and refuses to delete it, for maintainers too, so its history cannot be rewritten.
 
 ## Releases
 

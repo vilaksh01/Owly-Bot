@@ -48,8 +48,8 @@ letter, and looks for keys that should not be committed. GitHub runs the same co
 
 ## How a change gets in
 
-`main` is always something that could be released, and nobody pushes to it directly, maintainers included. Every change is
-a pull request:
+`main` is always something that could be released. The creator commits to it directly for now
+([why, and until when](GOVERNANCE.md#branches)). Every other change is a pull request:
 
 1. Fork the repository (a maintainer branches in it) and start from the latest `main`.
 2. Name the branch for the change: `fix/bridge-windows-path`, `feature/weather-hours`, `docs/install-android`.

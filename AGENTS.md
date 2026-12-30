@@ -85,8 +85,8 @@ The checked ones fail `tools/check.py`. A reviewer looks for the rest.
 
 ## Git
 
-- Branch from `main` and name the branch for the change (`fix/`, `feature/`, `docs/`). Open a pull request. Nobody pushes to
-  `main`. One idea per change, squash-merged.
+- Branch from `main` and name the branch for the change (`fix/`, `feature/`, `docs/`). Open a pull request. Only the
+  creator commits to `main` directly, after `tools/check.py`. One idea per change, squash-merged.
 - Commit messages say what changed and why, in the imperative. Do not add co-author trailers or "generated with" footers to
   commits or pull requests: the person who sends the change is its author.
 - Commit only what is yours to share. No books or other people's files, personal paths, keys or build output.
