@@ -169,7 +169,10 @@ class Windows(ReleaseCase):
 
     def stop_what_it_started(self, running):
         subprocess.run(["taskkill", "/f", "/t", "/pid", str(running.pid)], capture_output=True)
-        ours = f"Get-Process python | Where-Object Path -like '{self.folder.resolve()}*' | Stop-Process -Force"
+        # The bridge has a window of its own, and runs as the computer's Python: only its command line has our folder.
+        ours = f"$_.CommandLine -like '*{self.folder.name}*' -and $_.ProcessId -ne $PID"
+        ours = f"Get-CimInstance Win32_Process | Where-Object {{ {ours} }} | "
+        ours += "ForEach-Object { Stop-Process -Force -Id $_.ProcessId }"
         subprocess.run(["powershell", "-NoProfile", "-Command", ours], capture_output=True)
         time.sleep(2)  # Windows lets go of the files a moment later
 
