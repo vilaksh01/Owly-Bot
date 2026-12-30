@@ -12,14 +12,28 @@ static bool swallow = false, onSaver = false;
 
 static lv_point_t fakeAt, fakeFrom, fakeTo;
 static uint32_t fakeUntil = 0, dragFrom = 0, dragHold = 0;
-static const uint32_t DRAG_MS = 350;
+static const uint32_t DRAG_MS = 350, UNSEEN_MS = 15000;
+
+// A pretend finger comes down when it is first looked at. Timed from the command, one that arrives at a busy moment would
+// be gone before anybody saw it. If nobody looks at all, because the screen went off, it is forgotten.
+static uint32_t fakeLasts = 0, fakeSentAt = 0;  // fakeLasts: still to come down, for this long
+
+static void comeDown(int ms) {
+  fakeLasts = ms;
+  fakeSentAt = millis();
+  fakeUntil = 0;
+}
+static bool fakeDown() {
+  if (fakeLasts && millis() - fakeSentAt < UNSEEN_MS) return true;
+  return fakeUntil && (int32_t)(fakeUntil - millis()) > 0;
+}
 
 void uiDrag(int x1, int y1, int x2, int y2, int holdMs) {  // holdMs: stay put first, as a long press
   uiWake();
   fakeFrom = {x1, y1}, fakeTo = {x2, y2};
   dragHold = holdMs;
-  dragFrom = millis() + holdMs;
-  fakeUntil = dragFrom + DRAG_MS;
+  dragFrom = 1;
+  comeDown(holdMs + DRAG_MS);
 }
 
 void uiTouch(int x, int y, int ms) {
@@ -27,11 +41,16 @@ void uiTouch(int x, int y, int ms) {
   else uiWake();
   dragFrom = dragHold = 0;
   fakeAt = {x, y};
-  fakeUntil = millis() + ms;
+  comeDown(ms);
 }
 
 void touchRead(lv_indev_data_t* data) {
-  if (fakeUntil && (int32_t)(fakeUntil - millis()) > 0) {
+  if (fakeDown()) {
+    if (fakeLasts) {
+      fakeUntil = millis() + fakeLasts;
+      if (dragFrom) dragFrom = millis() + dragHold;
+      fakeLasts = 0;
+    }
     if (dragFrom) {
       int done = constrain((int)(millis() - dragFrom), 0, (int)DRAG_MS);
       fakeAt.x = fakeFrom.x + (fakeTo.x - fakeFrom.x) * done / (int)DRAG_MS;
@@ -67,7 +86,7 @@ void touchBegin() {
 }
 
 bool touchHeld() { return held; }
-bool touchDown() { return input::fingers() || (fakeUntil && (int32_t)(fakeUntil - millis()) > 0); }
+bool touchDown() { return input::fingers() || fakeDown(); }
 void touchSwallow(bool on) { swallow = on; }
 bool touchSwallowed() { return swallow; }
 void touchDrop() { lv_indev_wait_release(pointer); }

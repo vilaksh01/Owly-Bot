@@ -30,6 +30,8 @@ When someone outside finds a better way, thank them, check it, and add a line he
 | Kept the computer side in one file, because people download one file | Does the source have to look like the download? | It does not: a build step packs a package. The rule had grown to 3,400 lines that few would read. The first review of it only split its long functions, and defended the file. Asked twice by the maintainer |
 | Started announcing Owly again after each connection, once, from the callback | What if that one try fails? | It did, about one time in three when Owly restarted while a computer was connecting, and the bridge then searched for ever. A state that has to hold is checked and restored, not set once. The test on a device found it |
 | Tried 149 broken messages by hand and called bad input handled | Who thinks of the 150th? | A program does. Told to keep each message well formed and put one absurd value in it, it found in under a minute that a song of 1e19 seconds reached the arithmetic of the seek bar. Changing bytes at random had found nothing in 48,000 tries: most of them are refused as broken JSON |
+| Saw one of 19 device tests fail, and pass on the next 36 tries | Why did it fail that once? | Most likely the test's own tap: it was timed from the moment its command arrived, so one sent while Owly was busy could end before the glass was looked at, as a new test shows. It now comes down when it is first looked at. Trying again until it passes would have hidden that |
+| Measured Home 4 ms slower after moving code between files | Did the code get slower, or only move? | The compiled code of the drawing library and the owl was the same to the byte. Where it lands in flash changes how it fits the cache, so a difference this small needs the machine code compared before anybody is blamed |
 
 ## Structure
 
@@ -61,6 +63,7 @@ handed out as one file ([decision 3](DECISIONS.md#3-the-computer-side-is-a-packa
 |---|---|---|---|
 | Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations, what an iPhone sends) with the address and undefined-behaviour sanitizers; the bridge's functions | `firmware/test/host_tests.cpp`, `test/` | every change |
 | Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/emulator` | every change, in CI |
+| Medium | A tap that arrives while Owly is busy | `test/emulator` | every change, in CI |
 | Medium | Messages no computer would send, made up by libFuzzer and given to the whole firmware in the emulator, with the memory and arithmetic checks on. An input that broke it is kept in `test/fuzz/found` and tried again each time | `make fuzz` | every change for a minute, in CI. Longer after a change to `protocol.cpp` |
 | Medium | The installers, note sync, the real hook command against a daemon with a stand-in link, the Lua examples in the simulator | `test/`, `tools/simulate.py --check` | every change |
 | Static | A `-Werror` build, cppcheck, layer rules, no hardware named outside `hal/`, no function with more than 25 ways through it, size, fonts, design files, credit, the web page's script, doc links, secrets, ruff and shellcheck | `tools/check.py` | every change, in CI |
