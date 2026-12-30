@@ -192,7 +192,7 @@ audit("Actions")
 
 # ---- the link drops and comes back
 def elapsed():
-    for x, y, t in texts():
+    for _, y, t in texts():
         if re.fullmatch(r"\d+:\d\d", t) and 25 < y < 60: return int(t.split(":")[0]) * 60 + int(t.split(":")[1])
 before = elapsed()
 shot("link")

@@ -290,18 +290,23 @@ def serve(path, port):
         pass
 
 
+def problem_with(path, frames):
+    """Runs one app for that many frames. Returns what went wrong, or ""."""
+    owly, result = Owly(check_frames=frames), []
+    worker = threading.Thread(target=lambda: result.append(owly.run(path)), daemon=True)
+    worker.start()
+    worker.join(10)
+    if worker.is_alive():
+        owly.stop = True
+        worker.join(2)
+        return "did not finish a frame within 10 seconds"
+    return result[0] if result else "stopped unexpectedly"
+
+
 def check(paths, frames=90):
     failed = 0
     for path in paths:
-        owly, result = Owly(check_frames=frames), []
-        worker = threading.Thread(target=lambda: result.append(owly.run(path)), daemon=True)
-        worker.start()
-        worker.join(10)
-        if worker.is_alive():
-            owly.stop = True
-            worker.join(2)
-            result = ["did not finish a frame within 10 seconds"]
-        problem = result[0] if result else "stopped unexpectedly"
+        problem = problem_with(path, frames)
         print(("ok    " if not problem else "FAIL  ") + str(path) + (f"  {problem}" if problem else ""))
         failed += bool(problem)
     return failed

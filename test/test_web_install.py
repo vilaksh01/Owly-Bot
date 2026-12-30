@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-from web_install import manifest, split  # noqa: E402
+from web_install import manifest, split
 
 
 def image(settings=(0x9000, 0x5000)):

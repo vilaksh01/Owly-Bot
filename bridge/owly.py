@@ -65,6 +65,27 @@ def to_clipboard(text):
 # ---------------------------------------------------------------- a session's project
 # The folder always comes from the agent's own hooks, never from the device: it only says
 # which session it means.
+def changed_files(status):
+    """{path: [kind, added, removed]} from `git status --porcelain -z`; the counts come later."""
+    files, entries = {}, status.split("\0")
+    while entries:
+        entry = entries.pop(0)
+        if len(entry) < 4:
+            continue
+        code, path = entry[:2], entry[3:]
+        if "R" in code or "C" in code:
+            entries.pop(0)  # the old name follows the new one
+        kind = "new" if "?" in code or "A" in code else "gone" if "D" in code else "edit"
+        files[path] = [kind, 0, 0]
+    return files
+
+
+def short_path(path):
+    """The last folder and the name, in 30 characters."""
+    name = "/".join(path.rstrip("/").split("/")[-2:]) + ("/" if path.endswith("/") else "")
+    return name if len(name) <= 30 else "..." + name[-27:]
+
+
 def git_changes(folder):
     """What is different from the last commit: counts, and the files that changed most."""
     # Nothing a repository configures may run just because its changes are being looked at.
@@ -80,16 +101,7 @@ def git_changes(folder):
     status = ask("status", "--porcelain", "-z", "--untracked-files=all")  # file by file
     if status is None:
         return {"error": "Not a git project"}
-    files, entries = {}, status.split("\0")
-    while entries:
-        entry = entries.pop(0)
-        if len(entry) < 4:
-            continue
-        code, path = entry[:2], entry[3:]
-        if "R" in code or "C" in code:
-            entries.pop(0)  # the old name follows the new one
-        kind = "new" if "?" in code or "A" in code else "gone" if "D" in code else "edit"
-        files[path] = [kind, 0, 0]
+    files = changed_files(status)
     added = removed = 0
     # Without a first commit there is nothing to compare with, and the counts stay unknown.
     for row in (ask("diff", "--no-ext-diff", "--no-textconv", "--numstat", "-z", "HEAD") or "").split("\0"):
@@ -99,17 +111,11 @@ def git_changes(folder):
             added, removed = added + plus, removed + minus
             if parts[2] in files:
                 files[parts[2]][1:] = [plus, minus]
-
-    def short(path):
-        parts = path.rstrip("/").split("/")
-        name = "/".join(parts[-2:]) + ("/" if path.endswith("/") else "")
-        return name if len(name) <= 30 else "..." + name[-27:]
-
     most = sorted(files.items(), key=lambda item: -(item[1][1] + item[1][2]))[:8]
     return {"all": {path: (about[1], about[2]) for path, about in files.items()},
             "files": len(files), "add": added, "del": removed,
             "branch": (ask("branch", "--show-current") or "").strip()[:24],
-            "list": [[short(path), *about] for path, about in most]}
+            "list": [[short_path(path), *about] for path, about in most]}
 
 
 # ---------------------------------------------------------------- which computer is in use
@@ -184,36 +190,33 @@ def ago(seconds):
 WORDS = ("ask", "say", "done", "wait")  # steps that are sentences: tap one to read it all
 
 
+def step_words(step, lines):
+    """The title and the detail of one step. lines: {file name: (added, removed)}."""
+    kind, names = step["kind"], step["names"]
+    first = names[0] if names else ""
+    times = f"{step['times']} times" if step["times"] > 1 else ""
+    if kind == "read":
+        return (f"Read {first}", "") if len(names) == 1 else (f"Read {len(names)} files", ", ".join(names))
+    if kind == "edit":
+        plus, minus = lines.get(first, (0, 0))
+        return f"Edited {first}", " \u00b7 ".join(filter(None, [times, f"+{plus} -{minus}" if plus or minus else ""]))
+    if kind == "run":
+        return first or "Ran a command", times
+    if kind == "search":
+        return "Searched", ", ".join(names)
+    titles = {"web": "Looked on the web", "helper": "Sent a helper", "ask": "Prompt", "say": "Reply",
+              "done": "Finished", "wait": "Needed input"}
+    return titles.get(kind, kind), first
+
+
 def flow_list(steps, lines=None, now=None, most=14):
     """Newest first: [kind, title, detail, how long ago]. lines: {path: (added, removed)} from git."""
     now = now or time.time()
     lines = {path.rpartition("/")[2]: counts for path, counts in (lines or {}).items()}
     out, full = [], set()
     for step in reversed(steps[-most:]):
-        kind, names = step["kind"], step["names"]
-        first = names[0] if names else ""
-        detail = ""
-        if kind == "read":
-            title = f"Read {first}" if len(names) == 1 else f"Read {len(names)} files"
-            detail = ", ".join(names) if len(names) > 1 else ""
-        elif kind == "edit":
-            title = f"Edited {first}"
-            plus, minus = lines.get(first, (0, 0))
-            parts = [f"{step['times']} times"] if step["times"] > 1 else []
-            if plus or minus:
-                parts.append(f"+{plus} -{minus}")
-            detail = " \u00b7 ".join(parts)
-        elif kind == "run":
-            title, detail = first or "Ran a command", f"{step['times']} times" if step["times"] > 1 else ""
-        elif kind == "search":
-            title, detail = "Searched", ", ".join(names)
-        elif kind == "web":
-            title, detail = "Looked on the web", first
-        elif kind == "helper":
-            title, detail = "Sent a helper", first
-        else:  # ask, say, done, wait
-            title = {"ask": "Prompt", "say": "Reply", "done": "Finished", "wait": "Needed input"}.get(kind, kind)
-            detail = first
+        kind = step["kind"]
+        title, detail = step_words(step, lines)
         room = 200 if kind in WORDS and kind not in full else 60
         full.add(kind)
         out.append([kind, one_line(title, 70), one_line(detail, room), ago(now - step["at"])])
@@ -1228,105 +1231,164 @@ def readable_hint(tool, tool_input):
     return text
 
 
-def run_hook(args):
-    try:
-        data = json.loads(read_stdin())
-    except ValueError:
-        return
-    event = data.get("hook_event_name", "")
-    agent = args.agent
-    account = account_label(agent, args.account)
-    sid = str(data.get("session_id", "default"))[:12]
-    # The folder the session was opened in: the agent may since have moved into a subfolder.
-    folder = str(os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or "") if agent == "claude" \
-        else str(data.get("cwd") or "")
-    project = os.path.basename(folder.rstrip("/\\")) or agent
+class Hook:
+    """One event from an agent, and how to tell the daemon about it."""
 
-    def report(state, msg=project, **extra):
-        message = {**agent_message(agent, account, sid, state, msg), **extra}
-        if folder:
-            message["cwd"] = folder  # stays on this computer: the daemon keeps it
-            message["proj"] = project[:24]
-        if agent == "claude" and data.get("transcript_path"):
-            message["tp"] = str(data["transcript_path"])  # stays on this computer too
-        if os.environ.get("CLAUDE_CONFIG_DIR") and agent == "claude":
-            message["folder"] = os.environ["CLAUDE_CONFIG_DIR"]  # so the daemon finds the account
-        if agent == "claude" and event in ("PostToolUse", "Stop", "SessionStart"):
-            message.update(context_of(data.get("transcript_path")))
+    def __init__(self, data, args):
+        self.data = data
+        self.event = data.get("hook_event_name", "")
+        self.agent = args.agent
+        self.claude = args.agent == "claude"
+        self.wait = args.wait
+        self.account = account_label(args.agent, args.account)
+        self.sid = str(data.get("session_id", "default"))[:12]
+        # The folder the session was opened in: the agent may since have moved into a subfolder.
+        self.folder = str((self.claude and os.environ.get("CLAUDE_PROJECT_DIR")) or data.get("cwd") or "")
+        self.project = os.path.basename(self.folder.rstrip("/\\")) or args.agent
+        self.tool = str(data.get("tool_name", "?"))
+        self.tool_input = data.get("tool_input") or {}
+
+    def report(self, state, msg=None, **extra):
+        """How the session is now. What is None is left out."""
+        message = agent_message(self.agent, self.account, self.sid, state, self.project if msg is None else msg)
+        message.update({k: v for k, v in extra.items() if v is not None})
+        if self.folder:
+            message["cwd"] = self.folder  # stays on this computer: the daemon keeps it
+            message["proj"] = self.project[:24]
+        if self.claude:
+            self.add_claude(message)
         # These three are where Claude Code can be told to stop or be handed a message.
-        if agent == "claude" and event in ("PreToolUse", "PostToolUse", "Stop"):
-            output = hook_output(event, to_daemon({**message, "want": True}, wait=1) or {})
+        if self.claude and self.event in ("PreToolUse", "PostToolUse", "Stop"):
+            output = hook_output(self.event, to_daemon({**message, "want": True}, wait=1) or {})
             if output:
                 print(json.dumps(output))
         else:
             to_daemon(message)
 
-    if event == "PermissionRequest":
-        tool = str(data.get("tool_name", "?"))
-        hint = readable_hint(tool, data.get("tool_input") or {})
-        report("waiting", f"{tool} in {project}", made=["wait", one_line(hint or tool, 60)])
-        if hint is None or agent != "claude" or args.wait <= 0:
-            return  # you decide at the computer
-        reply = to_daemon({"cmd": "ask", "id": uuid.uuid4().hex[:12], "agent": agent,
-                           "acct": account, "host": HOST, "sid": sid, "key": request_key(data),
-                           "tool": tool, "hint": hint, "wait": args.wait}, wait=args.wait)
-        decision = (reply or {}).get("decision")
-        if decision in ("once", "deny"):
-            result = {"behavior": "allow" if decision == "once" else "deny"}
-            if decision == "deny":
-                result["message"] = "Denied on Owly"
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest",
-                                                     "decision": result}}))
-    elif event == "SessionStart":
-        report("idle", **({"model": model_name(data["model"])} if data.get("model") else {}))
-    elif event == "StopFailure":
-        limit = data.get("error") == "rate_limit"
-        report("limit" if limit else "failed", event=event,
-               reply="You have hit a usage limit." if limit else one_line(f"Stopped: {data.get('error')}", 80))
-    elif event in ("TaskCreated", "TaskCompleted"):
-        report("running", event=event, step={"id": str(data.get("task_id", "")),
-                                             "name": one_line(data.get("task_subject"), 48)})
-    elif event == "UserPromptSubmit":
-        asked = one_line(data.get("prompt"), 140)
-        report("running", event=event, doing="Thinking", task=asked, made=["ask", asked])
-    elif event == "PreToolUse":  # says what is happening; prints nothing, so decides nothing
-        tool, tool_input = str(data.get("tool_name", "?")), data.get("tool_input") or {}
-        todo = todo_progress(tool_input.get("todos")) if tool == "TodoWrite" else None
-        made = flow_step(tool, tool_input)
-        said = one_line(last_said(data.get("transcript_path")), 200) if agent == "claude" else ""
-        report("running", event=event, doing=activity(tool, tool_input), **({"todo": todo} if todo else {}),
-               **({"made": made} if made else {}), **({"said": said} if said else {}))
-        asked = question_for_device(tool_input) if tool == "AskUserQuestion" and agent == "claude" else None
-        if asked and args.wait > 0:
-            question, labels = asked
-            report("waiting", f"a question in {project}")
-            reply = to_daemon({"cmd": "ask", "id": uuid.uuid4().hex[:12], "agent": agent, "acct": account,
-                               "host": HOST, "sid": sid, "key": request_key(data), "tool": "Question",
-                               "hint": question, "options": labels, "wait": args.wait}, wait=args.wait) or {}
-            choice = reply.get("choice")
-            if reply.get("decision") == "option" and isinstance(choice, int) and 0 <= choice < len(labels):
-                print(json.dumps(answered(tool_input, question, labels[choice])))
-    elif event == "PostToolUse":
-        report("running", event=event, key=request_key(data))
-    elif event == "Notification":
-        if data.get("notification_type") in ("permission_prompt", "elicitation_dialog"):
-            report("waiting", f"needs you: {project}")
-    elif event == "Stop":
-        full = str(data.get("last_assistant_message") or "")[:20000]
-        reply = one_line(full, 220)
-        report("done", event=event, made=["done", reply[:200]], **({"reply": reply, "full": full} if reply else {}))
-    elif event == "SessionEnd":
-        report("gone", event=event)
-    elif event in ("Interrupt", "PostToolUseFailure") and (event == "Interrupt" or data.get("is_interrupt")):
-        report("idle", msg="Interrupted", event=event)
-    elif event == "PostToolUseFailure":
-        report("running", event=event, doing=one_line(f"{data.get('tool_name', 'A step')} failed", 48))
-    elif event == "SubagentStart":
-        report("running", event=event, doing=one_line("Helper: " + str(data.get("agent_type") or "agent"), 48))
-    elif event == "SubagentStop":
-        report("running", event=event, doing="Helper finished")
-    elif event == "PreCompact":
-        report("running", event=event, doing="Making room")
+    def add_claude(self, message):
+        transcript = self.data.get("transcript_path")
+        if transcript:
+            message["tp"] = str(transcript)  # stays on this computer too
+        if os.environ.get("CLAUDE_CONFIG_DIR"):
+            message["folder"] = os.environ["CLAUDE_CONFIG_DIR"]  # so the daemon finds the account
+        if self.event in ("PostToolUse", "Stop", "SessionStart"):
+            message.update(context_of(transcript))
+
+    def ask(self, tool, hint, **more):
+        """Put a question on the device and wait for the tap. {} if nobody answered."""
+        return to_daemon({"cmd": "ask", "id": uuid.uuid4().hex[:12], "agent": self.agent, "acct": self.account,
+                          "host": HOST, "sid": self.sid, "key": request_key(self.data), "tool": tool, "hint": hint,
+                          **more, "wait": self.wait}, wait=self.wait) or {}
+
+
+def on_permission_request(hook):
+    hint = readable_hint(hook.tool, hook.tool_input)
+    hook.report("waiting", f"{hook.tool} in {hook.project}", made=["wait", one_line(hint or hook.tool, 60)])
+    if hint is None or not hook.claude or hook.wait <= 0:
+        return  # you decide at the computer
+    decision = hook.ask(hook.tool, hint).get("decision")
+    if decision in ("once", "deny"):
+        result = {"behavior": "allow"} if decision == "once" else {"behavior": "deny", "message": "Denied on Owly"}
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": result}}))
+
+
+def on_session_start(hook):
+    model = hook.data.get("model")
+    hook.report("idle", model=model_name(model) if model else None)
+
+
+def on_stop_failure(hook):
+    error = hook.data.get("error")
+    if error == "rate_limit":
+        hook.report("limit", event=hook.event, reply="You have hit a usage limit.")
+    else:
+        hook.report("failed", event=hook.event, reply=one_line(f"Stopped: {error}", 80))
+
+
+def on_task(hook):
+    hook.report("running", event=hook.event, step={"id": str(hook.data.get("task_id", "")),
+                                                   "name": one_line(hook.data.get("task_subject"), 48)})
+
+
+def on_prompt(hook):
+    asked = one_line(hook.data.get("prompt"), 140)
+    hook.report("running", event=hook.event, doing="Thinking", task=asked, made=["ask", asked])
+
+
+def on_tool(hook):
+    """Says what is happening. Prints nothing unless you answered a question on Owly, so it decides nothing."""
+    todo = todo_progress(hook.tool_input.get("todos")) if hook.tool == "TodoWrite" else None
+    said = one_line(last_said(hook.data.get("transcript_path")), 200) if hook.claude else ""
+    hook.report("running", event=hook.event, doing=activity(hook.tool, hook.tool_input), todo=todo or None,
+                made=flow_step(hook.tool, hook.tool_input) or None, said=said or None)
+    asked = question_for_device(hook.tool_input) if hook.tool == "AskUserQuestion" and hook.claude else None
+    if not asked or hook.wait <= 0:
+        return
+    question, labels = asked
+    hook.report("waiting", f"a question in {hook.project}")
+    reply = hook.ask("Question", question, options=labels)
+    choice = reply.get("choice")
+    if reply.get("decision") == "option" and isinstance(choice, int) and 0 <= choice < len(labels):
+        print(json.dumps(answered(hook.tool_input, question, labels[choice])))
+
+
+def on_tool_done(hook):
+    hook.report("running", event=hook.event, key=request_key(hook.data))
+
+
+def on_tool_failed(hook):
+    if hook.data.get("is_interrupt"):
+        return on_interrupt(hook)
+    hook.report("running", event=hook.event, doing=one_line(f"{hook.data.get('tool_name', 'A step')} failed", 48))
+
+
+def on_interrupt(hook):
+    hook.report("idle", "Interrupted", event=hook.event)
+
+
+def on_notification(hook):
+    if hook.data.get("notification_type") in ("permission_prompt", "elicitation_dialog"):
+        hook.report("waiting", f"needs you: {hook.project}")
+
+
+def on_stop(hook):
+    full = str(hook.data.get("last_assistant_message") or "")[:20000]
+    reply = one_line(full, 220)
+    hook.report("done", event=hook.event, made=["done", reply[:200]], reply=reply or None, full=full if reply else None)
+
+
+def on_helper(hook):
+    hook.report("running", event=hook.event, doing=one_line("Helper: " + str(hook.data.get("agent_type") or "agent"), 48))
+
+
+HOOKS = {
+    "SessionStart": on_session_start,
+    "UserPromptSubmit": on_prompt,
+    "PreToolUse": on_tool,
+    "PermissionRequest": on_permission_request,
+    "PostToolUse": on_tool_done,
+    "PostToolUseFailure": on_tool_failed,
+    "TaskCreated": on_task,
+    "TaskCompleted": on_task,
+    "SubagentStart": on_helper,
+    "SubagentStop": lambda hook: hook.report("running", event=hook.event, doing="Helper finished"),
+    "PreCompact": lambda hook: hook.report("running", event=hook.event, doing="Making room"),
+    "Notification": on_notification,
+    "Interrupt": on_interrupt,
+    "Stop": on_stop,
+    "StopFailure": on_stop_failure,
+    "SessionEnd": lambda hook: hook.report("gone", event=hook.event),
+}
+
+
+def run_hook(args):
+    try:
+        data = json.loads(read_stdin())
+    except ValueError:
+        return
+    handle = HOOKS.get(data.get("hook_event_name", ""))
+    if handle:
+        handle(Hook(data, args))
 
 
 def usage_message(data, account):
@@ -1953,21 +2015,10 @@ def folder_stamp(folder):
         return ()
 
 
-async def sync_folder(ask, folder, state):
-    """One round between the device (`ask(message)` -> its answer) and `folder`. `state` is what
-    they agreed on last time, and is updated. Returns a line for each thing that was done, or None
-    if the device did not answer."""
-    seen = await ask({"cmd": "sync"})
-    if not seen or seen.get("cmd") != "sync":
-        return None
-    did = []
-    folder.mkdir(parents=True, exist_ok=True)
-
-    # tasks. A wiped device has a new id: then nothing counts as deleted, both sides are added up.
+async def sync_tasks(ask, folder, state, seen, did):
+    """The to-do list. A wiped device has a new id: then nothing counts as deleted, both sides are added up."""
     base = state.get("tasks", {}) if state.get("id") == seen.get("id") else {}
     path = folder / TASKS_NAME
-    # To-do.md is always written, so a folder without it is new, moved or emptied: then nothing
-    # counts as deleted, and it is filled again.
     fresh = not path.exists()
     if fresh:
         base = {}
@@ -1992,66 +2043,81 @@ async def sync_folder(ask, folder, state):
         state["tasks"] = {k: merged[k][1:] for k in carried}
         state["id"] = seen.get("id")
 
-    # notes. No card: leave them be.
-    card = seen.get("card")
-    if not card:
-        return did
-    agreed = state.get("notes", {}) if state.get("card") == card and not fresh else {}
-    theirs = {name: value for name, value in seen.get("notes", [])}
-    mine = folder_notes(folder)
-    now = {}
 
-    async def put(name, data):
+async def sync_note(ask, path, theirs, mine, was, did):
+    """One note, by the hashes of the device's copy (`theirs`) and of the folder's, and the one agreed on last time (`was`).
+    `mine` is (hash, bytes). A hash is None where there is no such note. Returns the hash agreed on now, or None."""
+    name, (here, data) = path.name, mine
+
+    async def put():
         answer = await ask({"cmd": "md_put", "name": name, "text": data.decode("utf-8")})
         if answer and answer.get("ok"):
             did.append(f"{name} to Owly")
             return True
         return False
 
-    async def get(name):
-        answer = await ask({"cmd": "md_get", "name": name})
-        return answer["text"].encode("utf-8") if answer and "text" in answer else None
+    if theirs == here:
+        return here
+    if here is None and was is not None and theirs == was:  # deleted in the folder
+        answer = await ask({"cmd": "md_del", "name": name})
+        if not (answer and answer.get("ok")):
+            return was
+        did.append(f"{name} deleted on Owly")
+        return None
+    if theirs is None and was is not None and here == was:  # deleted on Owly
+        to_trash(path)
+        did.append(f"{name} moved to .trash")
+        return None
+    if theirs is None or (here is not None and theirs == was):  # new or changed in the folder
+        return here if await put() else was
+    # new or changed on Owly, or on both
+    answer = await ask({"cmd": "md_get", "name": name})
+    if not answer or "text" not in answer:
+        return was
+    text = answer["text"]
+    if here is None or here == was:
+        save_text(path, text)
+        did.append(f"{name} to the folder")
+        return text_hash(text.encode("utf-8"))
+    copy = path.with_name(f"{path.stem[:40]} (Owly).md")  # changed on both: keep both, the folder's under the old name
+    if not copy.exists():
+        save_text(copy, text)
+        did.append(f"{name} changed on both: kept {copy.name}")
+    return here if await put() else None
 
+
+async def sync_notes(ask, folder, agreed, seen, did):
+    """Every note on either side. Returns what both now agree on: {name: hash}."""
+    theirs, mine, now = dict(seen.get("notes", [])), folder_notes(folder), {}
     for name in sorted({*theirs, *mine, *agreed}):
-        d, (f, data), was = theirs.get(name), mine.get(name, (None, None)), agreed.get(name)
-        if (name in theirs and d is None) or (name in mine and f is None):
-            if was is not None:
-                now[name] = was
-        elif d == f:
-            if d is not None:
-                now[name] = d
-        elif f is None and was is not None and d == was:  # deleted in the folder
-            answer = await ask({"cmd": "md_del", "name": name})
-            if answer and answer.get("ok"):
-                did.append(f"{name} deleted on Owly")
-            else:
-                now[name] = was
-        elif d is None and was is not None and f == was:  # deleted on Owly
-            to_trash(folder / name)
-            did.append(f"{name} moved to .trash")
-        elif d is None or (f is not None and d == was):  # new or changed in the folder
-            if await put(name, data):
-                now[name] = f
-            elif was is not None:
-                now[name] = was
-        else:  # new or changed on Owly, or on both
-            text = await get(name)
-            if text is None:
-                if was is not None:
-                    now[name] = was
-                continue
-            if f is None or f == was:
-                save_text(folder / name, text.decode("utf-8"))
-                did.append(f"{name} to the folder")
-                now[name] = text_hash(text)
-            else:  # changed on both: keep both, the folder's under the old name
-                copy = folder / f"{Path(name).stem[:40]} (Owly).md"
-                if not copy.exists():
-                    save_text(copy, text.decode("utf-8"))
-                    did.append(f"{name} changed on both: kept {copy.name}")
-                if await put(name, data):
-                    now[name] = f
-    state["card"], state["notes"] = card, now
+        was = agreed.get(name)
+        if theirs.get(name, "") is None or mine.get(name, ("",))[0] is None:
+            settled = was  # there, but one side cannot read it: leave it be
+        else:
+            settled = await sync_note(ask, folder / name, theirs.get(name), mine.get(name, (None, None)), was, did)
+        if settled is not None:
+            now[name] = settled
+    return now
+
+
+async def sync_folder(ask, folder, state):
+    """One round between the device (`ask(message)` -> its answer) and `folder`. `state` is what
+    they agreed on last time, and is updated. Returns a line for each thing that was done, or None
+    if the device did not answer."""
+    seen = await ask({"cmd": "sync"})
+    if not seen or seen.get("cmd") != "sync":
+        return None
+    did = []
+    folder.mkdir(parents=True, exist_ok=True)
+    # To-do.md is always written, so a folder without it is new, moved or emptied: then nothing
+    # counts as deleted, and it is filled again.
+    fresh = not (folder / TASKS_NAME).exists()
+    await sync_tasks(ask, folder, state, seen, did)
+    card = seen.get("card")
+    if card:  # without a card there are no notes on the device: leave the folder's be
+        agreed = state.get("notes", {}) if state.get("card") == card and not fresh else {}
+        state["notes"] = await sync_notes(ask, folder, agreed, seen, did)
+        state["card"] = card
     return did
 
 
@@ -2390,6 +2456,7 @@ class Daemon:
         self.replies = {}        # session -> the last thing it said, in full
         self.flow = {}           # session -> the steps it took, oldest first
         self.said = {}           # session -> the last thing it wrote
+        self.named = ""          # the Owlys in range last printed
         self.meter = TokenMeter()
         self.usage_due = None    # set when an agent finishes: the limits have just moved
         self.usage_known = False  # Claude Code is giving its own figures
@@ -2398,6 +2465,21 @@ class Daemon:
         self.answer = None       # (what is awaited, future) while a sync asks the device something
         self.pushed = None       # (name, future) while an app is on its way to the device
         self.dirty = True        # notes or tasks may differ from the folder
+        self.started = set()     # what start() has begun: Python drops a task that nobody holds
+
+    def start(self, work):
+        """Do this meanwhile."""
+        task = asyncio.create_task(work)
+        self.started.add(task)
+        task.add_done_callback(self.started.discard)
+        return task
+
+    def forget(self, sid):
+        """The session has ended."""
+        self.memory.pop(("agent", sid), None)
+        for kept in (self.times, self.flow, self.said, self.control, self.meta, self.projects, self.transcripts,
+                     self.replies, self.tasks):
+            kept.pop(sid, None)
 
     def time_work(self, before, now_is):
         """Note when a piece of work began and ended, so its clock survives a reconnect."""
@@ -2434,48 +2516,59 @@ class Daemon:
                 message = json.loads(line)
             except ValueError:
                 continue
-            if message.get("cmd") == "action":
-                name = str(message.get("name", ""))
-                if name.startswith("x") and name[1:].isdigit():
-                    asyncio.create_task(self.custom(int(name[1:])))
-                else:
-                    do_action(name)
-                continue
-            if message.get("cmd") == "seek":
-                asyncio.create_task(seek(message.get("to")))
-                continue
-            if message.get("cmd") == "mode":
-                asyncio.create_task(self.change_mode(message.get("what")))
-                continue
-            if message.get("cmd") in ("halt", "steer"):
-                self.take_control(message)
-                continue
-            if message.get("cmd") in ("changes", "copy", "open"):
-                asyncio.create_task(self.about_project(message))
-                continue
-            if message.get("cmd") == "find":  # a town typed on Owly: look it up here and send the place and its weather
-                asyncio.create_task(self.find_for_device(str(message.get("name", ""))[:40]))
-                continue
-            if message.get("cmd") == "play":
-                self.play_mode(bool(message.get("on")))
-                continue
-            if message.get("cmd") == "dirty":
-                self.dirty = True
-                continue
-            if message.get("cmd") in ("sync", "md", "md_ok"):
-                if self.answer and not self.answer[1].done() and self.answer[0] == (message["cmd"], message.get("name")):
-                    self.answer[1].set_result(message)
-                continue
-            if message.get("cmd") == "app_ok":
-                if self.pushed and not self.pushed[1].done() and self.pushed[0] == message.get("name"):
-                    self.pushed[1].set_result(message)
-                continue
-            if message.get("cmd") == "text":
-                to_clipboard(str(message.get("text", ""))[:200])
-                continue
-            entry = self.pending.get(message.get("id"))
-            if entry and message.get("cmd") in ("permission", "busy") and not entry[0].done():
-                entry[0].set_result(message)
+            handle = self.HEARD.get(message.get("cmd")) if isinstance(message, dict) else None
+            if handle:
+                handle(self, message)
+
+    def on_action(self, message):
+        name = str(message.get("name", ""))
+        if name.startswith("x") and name[1:].isdigit():
+            self.start(self.custom(int(name[1:])))
+        else:
+            do_action(name)
+
+    def on_dirty(self, message):
+        self.dirty = True
+
+    def on_synced(self, message):
+        self.settle(self.answer, (message["cmd"], message.get("name")), message)
+
+    def on_app_ok(self, message):
+        self.settle(self.pushed, message.get("name"), message)
+
+    def on_decision(self, message):
+        waiting = self.pending.get(message.get("id"))
+        if waiting and not waiting[0].done():
+            waiting[0].set_result(message)
+
+    @staticmethod
+    def settle(awaited, what, message):
+        """Hand the device's answer to whoever waits for just that. awaited: (what, future) or None."""
+        if awaited and awaited[0] == what and not awaited[1].done():
+            awaited[1].set_result(message)
+
+    # What the device says, by its "cmd".
+    HEARD = {
+        "action": on_action,
+        "seek": lambda self, message: self.start(seek(message.get("to"))),
+        "mode": lambda self, message: self.start(self.change_mode(message.get("what"))),
+        "halt": lambda self, message: self.take_control(message),
+        "steer": lambda self, message: self.take_control(message),
+        "changes": lambda self, message: self.start(self.about_project(message)),
+        "copy": lambda self, message: self.start(self.about_project(message)),
+        "open": lambda self, message: self.start(self.about_project(message)),
+        # a town typed on Owly: look it up here and send the place and its weather
+        "find": lambda self, message: self.start(self.find_for_device(str(message.get("name", ""))[:40])),
+        "play": lambda self, message: self.play_mode(bool(message.get("on"))),
+        "dirty": on_dirty,
+        "sync": on_synced,
+        "md": on_synced,
+        "md_ok": on_synced,
+        "app_ok": on_app_ok,
+        "text": lambda self, message: to_clipboard(str(message.get("text", ""))[:200]),
+        "permission": on_decision,
+        "busy": on_decision,
+    }
 
     async def connected(self):
         now = time.time()
@@ -2833,87 +2926,93 @@ class Daemon:
                 retry = now + 120
 
     async def local_client(self, reader, writer):
+        """One line from a hook, the status line or a command on this computer."""
+        async def answer(reply):
+            writer.write((json.dumps(reply) + "\n").encode())
+            await writer.drain()
+
         try:
             message = json.loads(await asyncio.wait_for(reader.readline(), 5))
-            if message.get("cmd") == "ask":
-                future = asyncio.get_running_loop().create_future()
-                self.pending[message["id"]] = (future, message)
-                wait = float(message.get("wait", 30))
-                wire = {k: v for k, v in message.items() if k not in ("sid", "key", "wait")}
-                reply = {}
-                if await self.send(wire):
-                    try:
-                        reply = await asyncio.wait_for(future, wait)
-                    except asyncio.TimeoutError:
-                        await self.send({"cmd": "cancel", "id": message["id"]})
-                self.pending.pop(message["id"], None)
-                writer.write((json.dumps(reply) + "\n").encode())
-                await writer.drain()
-            elif message.get("cmd") == "meta":
+            what = message.get("cmd")
+            if what == "ask":
+                await answer(await self.ask_owner(message))
+            elif what == "meta":
                 await self.take_meta(message)
-            elif message.get("cmd") == "app":
-                problem = await self.push_app(str(message.get("name", "")), str(message.get("text", "")))
-                writer.write((json.dumps({"error": problem}) + "\n").encode())
-                await writer.drain()
+            elif what == "app":
+                await answer({"error": await self.push_app(str(message.get("name", "")), str(message.get("text", "")))})
             else:
-                await self.cancel_asks(message)
-                if message.get("event") == "Stop" and self.usage_due:
-                    self.usage_due.set()
-                self.task_progress(message)
-                if message.get("folder"):
-                    self.folders.add(str(message["folder"]))
-                if message.get("cwd"):
-                    self.projects[message.get("sid")] = str(message["cwd"])
-                if message.get("tp"):
-                    self.transcripts[message.get("sid")] = str(message["tp"])
-                if message.get("full"):
-                    self.replies[message.get("sid")] = str(message["full"])
-                said = message.get("said")
-                if said and self.said.get(message.get("sid")) != said:
-                    self.said[message.get("sid")] = said
-                    add_step(self.flow.setdefault(message.get("sid"), []), "say", said)
-                if message.get("made"):
-                    add_step(self.flow.setdefault(message.get("sid"), []), *message["made"])
-                wire = {k: v for k, v in message.items()
-                        if k not in ("event", "key", "want", "folder", "cwd", "tp", "full", "made", "said")}
-                if message.get("cmd") == "agent":
-                    reply = self.deliver(message.get("sid"), message.get("event"))
-                    if message.get("want"):  # answer the hook first: the radio can take a moment
-                        writer.write((json.dumps(reply) + "\n").encode())
-                        await writer.drain()
-                    if reply:
-                        wire["heard"] = True
-                        if reply.get("say") and message.get("event") == "Stop":
-                            wire["state"] = "running"  # it carries on instead of finishing
-                if wire.get("cmd") == "usage":
-                    self.memory["usage", wire.get("acct")] = (time.time(), wire)
-                elif wire.get("cmd") == "agent":
-                    if wire.get("state") == "gone":
-                        self.memory.pop(("agent", wire.get("sid")), None)
-                        self.times.pop(wire.get("sid"), None)
-                        self.flow.pop(wire.get("sid"), None)
-                        self.said.pop(wire.get("sid"), None)
-                        self.control.pop(wire.get("sid"), None)
-                        self.meta.pop(wire.get("sid"), None)
-                        self.projects.pop(wire.get("sid"), None)
-                        self.transcripts.pop(wire.get("sid"), None)
-                        self.replies.pop(wire.get("sid"), None)
-                    else:
-                        before = self.memory.get(("agent", wire.get("sid")), (0, {}))[1]
-                        kept = {k: v for k, v in {**before, **wire}.items() if k != "heard"}
-                        self.memory["agent", wire.get("sid")] = (time.time(), kept)  # for reconnects
-                        self.time_work(before, kept)
-                        wire = {**wire, **self.meta.get(wire.get("sid"), {})}
-                await self.send(wire)
+                await self.pass_on(message, answer)
         except (ValueError, KeyError, OSError, asyncio.TimeoutError):
             pass
         finally:
             writer.close()
 
+    async def ask_owner(self, message):
+        """Put a question on the device. Returns the answer, or {} if none came in time."""
+        future = asyncio.get_running_loop().create_future()
+        self.pending[message["id"]] = (future, message)
+        reply = {}
+        if await self.send({k: v for k, v in message.items() if k not in ("sid", "key", "wait")}):
+            try:
+                reply = await asyncio.wait_for(future, float(message.get("wait", 30)))
+            except asyncio.TimeoutError:
+                await self.send({"cmd": "cancel", "id": message["id"]})
+        self.pending.pop(message["id"], None)
+        return reply
+
+    # Said by the hooks for this computer only, and never sent to the device.
+    PRIVATE = ("event", "key", "want", "folder", "cwd", "tp", "full", "made", "said")
+
+    async def pass_on(self, message, answer):
+        """News for the device. What only this computer needs is kept here."""
+        await self.cancel_asks(message)
+        if message.get("event") == "Stop" and self.usage_due:
+            self.usage_due.set()
+        self.task_progress(message)
+        self.keep_private(message)
+        wire = {k: v for k, v in message.items() if k not in self.PRIVATE}
+        if message.get("cmd") == "agent":
+            reply = self.deliver(message.get("sid"), message.get("event"))
+            if message.get("want"):  # answer the hook first: the radio can take a moment
+                await answer(reply)
+            if reply:
+                wire["heard"] = True
+                if reply.get("say") and message.get("event") == "Stop":
+                    wire["state"] = "running"  # it carries on instead of finishing
+            wire = self.remember_agent(wire)
+        elif message.get("cmd") == "usage":
+            self.memory["usage", wire.get("acct")] = (time.time(), wire)
+        await self.send(wire)
+
+    def keep_private(self, message):
+        sid, said = message.get("sid"), message.get("said")
+        if message.get("folder"):
+            self.folders.add(str(message["folder"]))
+        for name, kept in (("cwd", self.projects), ("tp", self.transcripts), ("full", self.replies)):
+            if message.get(name):
+                kept[sid] = str(message[name])
+        if said and self.said.get(sid) != said:
+            self.said[sid] = said
+            add_step(self.flow.setdefault(sid, []), "say", said)
+        if message.get("made"):
+            add_step(self.flow.setdefault(sid, []), *message["made"])
+
+    def remember_agent(self, wire):
+        """Keep how the session is, for the next connection. Returns what to send now."""
+        sid = wire.get("sid")
+        if wire.get("state") == "gone":
+            self.forget(sid)
+            return wire
+        before = self.memory.get(("agent", sid), (0, {}))[1]
+        kept = {k: v for k, v in {**before, **wire}.items() if k != "heard"}
+        self.memory["agent", sid] = (time.time(), kept)
+        self.time_work(before, kept)
+        return {**wire, **self.meta.get(sid, {})}
+
     def play_mode(self, on):
         """Owly says when it starts and stops being a controller."""
         if on and not self.game_watch:
-            self.game_watch = asyncio.create_task(self.watch_games())
+            self.game_watch = self.start(self.watch_games())
         elif not on and self.game_watch:
             self.game_watch.cancel()
             self.game_watch = None
@@ -2929,53 +3028,58 @@ class Daemon:
                 await self.send({"cmd": "game", "name": name[:28]})
             await asyncio.sleep(3)
 
-    async def bluetooth(self):
-        from bleak import BleakClient, BleakScanner
+    async def find_owly(self, code):
+        """(device, name) of the Owly to talk to, or (None, ""). Without a code there must be only one in range."""
+        from bleak import BleakScanner
 
-        told = ""
+        if code:  # answers as soon as yours is heard
+            device = await BleakScanner.find_device_by_filter(
+                lambda d, adv: owly_code(owly_name(d, adv)) == code, timeout=10)
+            return device, (device.name or "Owly") if device else ""
+        owlys = await owlys_in_range()
+        name = pick_owly(sorted(owlys), "")
+        names = ", ".join(sorted(owlys))
+        if name not in owlys and len(owlys) > 1 and names != self.named:
+            self.named = names
+            print(f"Several Owlys in range: {names}. Choose yours: owly.py device CODE")
+        return owlys.get(name), name
+
+    async def stay_connected(self, device, name, code):
+        """Connect, and stay until the link drops."""
+        from bleak import BleakClient
+
+        gone = asyncio.Event()
+        async with BleakClient(device, disconnected_callback=lambda _: gone.set()) as link:
+            # Encrypted characteristic: the first time, the OS asks for the passkey.
+            await link.start_notify(NUS_TX, lambda _, data: self.received(bytes(data)))
+            rx = link.services.get_characteristic(NUS_RX)
+
+            async def write(data):
+                size = max(20, rx.max_write_without_response_size)
+                for i in range(0, len(data), size):
+                    await link.write_gatt_char(rx, data[i:i + size], response=True)
+
+            self.send_raw = write
+            print("connected to", name or device.name)
+            if not code:
+                keep_code(owly_code(name))  # it paired, so it is yours
+            await self.connected()
+            watching = [self.start(watch()) for watch in (self.watch_media, self.watch_accounts, self.watch_notes)]
+            try:
+                await gone.wait()
+            finally:
+                for task in watching:
+                    task.cancel()
+            print("disconnected")
+
+    async def bluetooth(self):
         while True:
             try:
                 code = chosen_code()
-                if code:  # answers as soon as yours is heard
-                    device = await BleakScanner.find_device_by_filter(
-                        lambda d, adv: owly_code(owly_name(d, adv)) == code, timeout=10)
-                    name = (device.name or "Owly") if device else ""
-                else:
-                    owlys = await owlys_in_range()
-                    name = pick_owly(sorted(owlys), "")
-                    device = owlys.get(name)
-                    if not device and len(owlys) > 1:
-                        names = ", ".join(sorted(owlys))
-                        if names != told:
-                            told = names
-                            print(f"Several Owlys in range: {names}. Choose yours: owly.py device CODE")
-                if not device:
-                    continue
-                gone = asyncio.Event()
-                async with BleakClient(device, disconnected_callback=lambda _: gone.set()) as c:
-                    # Encrypted characteristic: the first time, the OS asks for the passkey.
-                    await c.start_notify(NUS_TX, lambda _, data: self.received(bytes(data)))
-                    rx = c.services.get_characteristic(NUS_RX)
-
-                    async def write(data, c=c, rx=rx):
-                        size = max(20, rx.max_write_without_response_size)
-                        for i in range(0, len(data), size):
-                            await c.write_gatt_char(rx, data[i:i + size], response=True)
-
-                    self.send_raw = write
-                    print("connected to", name or device.name)
-                    if not code:
-                        keep_code(owly_code(name))  # it paired, so it is yours
-                    await self.connected()
-                    media = asyncio.create_task(self.watch_media())
-                    accounts = asyncio.create_task(self.watch_accounts())
-                    notes = asyncio.create_task(self.watch_notes())
-                    await gone.wait()
-                    notes.cancel()
-                    media.cancel()
-                    accounts.cancel()
-                    print("disconnected")
-            except Exception as error:
+                device, name = await self.find_owly(code)
+                if device:
+                    await self.stay_connected(device, name, code)
+            except Exception as error:  # each system's Bluetooth fails in its own ways: say so, and try again
                 print("bluetooth:", error)
                 print("If this is a pairing or authentication error, pair the device in your "
                       "system's Bluetooth settings first (see README).")
@@ -2999,7 +3103,7 @@ class Daemon:
         self.send_raw = write
         print("connected over USB", port)
         await self.connected()
-        self.notes_task = asyncio.create_task(self.watch_notes())  # held, or it may be collected
+        self.start(self.watch_notes())
         while True:
             chunk = await asyncio.to_thread(link.read, 256)
             if chunk:
@@ -3010,11 +3114,9 @@ class Daemon:
         self.nudge = asyncio.Event()
         server = await asyncio.start_server(self.local_client, "127.0.0.1", PORT, limit=1 << 20)  # a whole reply fits
         async with server:
-            self.limits = asyncio.create_task(self.watch_codexbar())  # ends at once without it
-            self.own_limits = asyncio.create_task(self.watch_claude_usage())
-            self.presence = asyncio.create_task(self.watch_presence())
-            self.interrupts = asyncio.create_task(self.watch_interrupts())
-            self.weather = asyncio.create_task(self.watch_weather())
+            for watch in (self.watch_codexbar,  # ends at once without it
+                          self.watch_claude_usage, self.watch_presence, self.watch_interrupts, self.watch_weather):
+                self.start(watch())
             if not keys_allowed():
                 print("Deck key shortcuts are off.", keys_help())
             await (self.usb(serial_port) if serial_port else self.bluetooth())
@@ -3095,7 +3197,7 @@ def mcp_reply(request):
     return answer
 
 
-def run_mcp():
+def run_mcp(_args=None):
     """Serves MCP on standard input and output: one JSON message a line."""
     for line in sys.stdin.buffer:
         try:
@@ -3178,53 +3280,74 @@ def run_muse(args):
     service.run_service(identity.load_or_create(), MuseCommands(), key, owly_service)
 
 
-def main():
+def run_daemon(args):
+    try:
+        asyncio.run(Daemon().main(args.serial))
+    except KeyboardInterrupt:
+        pass
+
+
+def run_notify(args):
+    to_daemon({"cmd": "note", "app": args.app[:12], "title": args.title[:40], "body": args.body[:160]})
+
+
+def run_send(args):
+    to_daemon(agent_message(args.agent, account_label(args.agent, args.account), args.sid or args.agent,
+                            args.state, args.msg))
+
+
+def parser():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--version", action="version", version="Owly bridge, made by Sumit (vilaksh01): https://github.com/vilaksh01/Owly-Bot")
     sub = p.add_subparsers(dest="do", required=True)
 
-    s = sub.add_parser("run")
+    def command(name, run, **about):
+        s = sub.add_parser(name, **about)
+        s.set_defaults(run=run)
+        return s
+
+    s = command("run", run_daemon)
     s.add_argument("--serial", metavar="PORT", help="use the USB cable instead of Bluetooth")
 
-    s = sub.add_parser("autostart")
+    s = command("autostart", run_autostart)
     s.add_argument("--remove", action="store_true")
 
-    s = sub.add_parser("device", help="which Owly this computer talks to")
+    s = command("device", run_device, help="which Owly this computer talks to")
     s.add_argument("code", nargs="?", help="the four characters after \"Owly\" in its name")
     s.add_argument("--forget", action="store_true")
 
-    s = sub.add_parser("notes", help="keep Owly's notes and to-do list in a folder")
+    s = command("notes", run_notes, help="keep Owly's notes and to-do list in a folder")
     s.add_argument("folder", nargs="?", help="for example a folder inside your Obsidian vault")
     s.add_argument("--off", action="store_true")
 
-    s = sub.add_parser("place", help="where you are, for the weather and the map on Owly")
+    s = command("place", run_place, help="where you are, for the weather and the map on Owly")
     s.add_argument("name", nargs="*", help="a town or city; with --here, what to call this place")
     s.add_argument("--here", action="store_true", help="ask this computer's own location service")
     s.add_argument("--follow", action="store_true", help="with --here: keep following this computer as it moves")
     s.add_argument("--off", action="store_true")
 
-    s = sub.add_parser("notify")
+    s = command("notify", run_notify)
     s.add_argument("--app", default=HOST)
     s.add_argument("--title", required=True)
     s.add_argument("--body", default="")
 
-    s = sub.add_parser("hook")
+    s = command("hook", run_hook)
     s.add_argument("agent", choices=["claude", "codex"])
     s.add_argument("--account")
     s.add_argument("--wait", type=int, default=30)
 
-    s = sub.add_parser("statusline")
+    s = command("statusline", run_statusline)
     s.add_argument("--account")
     s.add_argument("--wrap", metavar="COMMAND")
 
-    sub.add_parser("mcp", help="let an AI app play with Owly: an MCP server on standard input and output")
-    s = sub.add_parser("muse", help="make Owly a gadget of your own Muse (Linux, with Meta's client)")
+    command("mcp", run_mcp, help="let an AI app play with Owly: an MCP server on standard input and output")
+    s = command("muse", run_muse, help="make Owly a gadget of your own Muse (Linux, with Meta's client)")
     s.add_argument("--token", action="store_true", help="type in your own SDK token, and keep it on this computer")
     s.add_argument("--pair", action="store_true", help="pair again")
-    sub.add_parser("doctor", help="check the bridge, the device and the hooks, and say how to fix each")
+    command("doctor", run_doctor, help="check the bridge, the device and the hooks, and say how to fix each")
 
-    s = sub.add_parser("install")
+    s = command("install", run_install)
     s.add_argument("agent", choices=["claude", "codex"])
     s.add_argument("--account", help="fixed label; by default Claude's signed-in name is used")
     s.add_argument("--config-dir", help="for extra accounts kept in separate config folders")
@@ -3232,7 +3355,7 @@ def main():
                    help="seconds to wait for Approve/Deny on the device; 0 turns it off")
     s.add_argument("--uninstall", action="store_true")
 
-    s = sub.add_parser("send")
+    s = command("send", run_send)
     s.add_argument("--agent", required=True)
     s.add_argument("--account")
     s.add_argument("--state", choices=["running", "waiting", "done", "idle", "gone"],
@@ -3240,66 +3363,30 @@ def main():
     s.add_argument("--msg", default="")
     s.add_argument("--sid", help="tell apart two tasks of one agent")
 
-    s = sub.add_parser("watch", help="run a Lua app on Owly each time you save it")
+    s = command("watch", run_watch, help="run a Lua app on Owly each time you save it")
     s.add_argument("file")
     s.add_argument("--once", action="store_true", help="send it once and stop")
     s.add_argument("--host", default="", help="send over Wi-Fi to this address, such as owly-3a7f.local")
     s.add_argument("--pin", default="", help="the PIN on Owly's Wi-Fi screen (or set OWLY_PIN)")
-    s = sub.add_parser("add", help="add an app from a file or an https address, after showing it")
+    s = command("add", run_add, help="add an app from a file or an https address, after showing it")
     s.add_argument("source")
     s.add_argument("--host", default="", help="send over Wi-Fi instead of through the bridge")
     s.add_argument("--pin", default="")
 
-    s = sub.add_parser("game", help="name the game you are about to play in Play mode")
+    s = command("game", run_game, help="name the game you are about to play in Play mode")
     s.add_argument("name")
     s.add_argument("--ai", action="store_true", help="ask Claude which control suits it")
 
-    s = sub.add_parser("wrap")
+    s = command("wrap", run_wrap)
     s.add_argument("--agent", required=True)
     s.add_argument("--account")
     s.add_argument("command", nargs=argparse.REMAINDER)
+    return p
 
-    args = p.parse_args()
-    if args.do == "run":
-        try:
-            asyncio.run(Daemon().main(args.serial))
-        except KeyboardInterrupt:
-            pass
-    elif args.do == "autostart":
-        run_autostart(args)
-    elif args.do == "device":
-        run_device(args)
-    elif args.do == "notes":
-        run_notes(args)
-    elif args.do == "place":
-        run_place(args)
-    elif args.do == "watch":
-        run_watch(args)
-    elif args.do == "add":
-        run_add(args)
-    elif args.do == "notify":
-        to_daemon({"cmd": "note", "app": args.app[:12], "title": args.title[:40],
-                   "body": args.body[:160]})
-    elif args.do == "hook":
-        run_hook(args)
-    elif args.do == "statusline":
-        run_statusline(args)
-    elif args.do == "install":
-        run_install(args)
-    elif args.do == "mcp":
-        run_mcp()
-    elif args.do == "muse":
-        run_muse(args)
-    elif args.do == "doctor":
-        run_doctor(args)
-    elif args.do == "send":
-        to_daemon(agent_message(args.agent, account_label(args.agent, args.account),
-                                args.sid or args.agent,
-                                args.state, args.msg))
-    elif args.do == "wrap":
-        run_wrap(args)
-    elif args.do == "game":
-        run_game(args)
+
+def main():
+    args = parser().parse_args()
+    args.run(args)
 
 
 if __name__ == "__main__":

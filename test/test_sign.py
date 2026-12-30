@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
-import sign_firmware as sign  # noqa: E402
+import sign_firmware as sign
 
 if os.name == "nt" or not shutil.which("openssl"):
     print("skipped: seal checks (needs openssl on a Mac or Linux)")

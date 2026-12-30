@@ -320,8 +320,6 @@ async def interrupted_session():
     path = transcript(ask, work)
     d.transcripts["abc"] = path
     d.memory["agent", "abc"] = (time.time() - 10, {"cmd": "agent", "sid": "abc", "agent": "claude", "state": "running", "msg": "core2"})
-    for task in (d.watch_interrupts(),):
-        pass
     d.memory["usage", "work"] = (time.time() - 10, {"cmd": "usage", "acct": "work"})  # not a session: left alone
     async def one_round():
         task = asyncio.create_task(d.watch_interrupts())
@@ -400,7 +398,7 @@ try:
     owly.press("ctrl+`")
     assert ran == [["ydotool", "key", "29:1", "41:1", "41:0", "29:0"]], ran
     for spec in {k for a in owly.starter_actions() for k in (a.get("keys") if isinstance(a.get("keys"), list) else [a.get("keys")]) if k}:
-        for system, table in (("mac", None), ("linux", owly.EVDEV)):
+        for system in ("mac", "linux"):
             for key in owly.keys_of(spec)[-1:]:
                 assert len(key) > 1 or key.isalnum() or key in (owly.MAC_CODES if system == "mac" else owly.EVDEV), (spec, key)
 finally:
@@ -506,3 +504,84 @@ async def play_mode_watch():
 
 asyncio.run(play_mode_watch())
 print("play mode checks passed")
+
+# ---- the Bluetooth link, with a stand-in for bleak: connect, say hello, listen, drop, and stop what was watching
+async def bluetooth_link():
+    written, links = [], []
+
+    class Link:
+        def __init__(self, device, disconnected_callback):
+            self.drop, self.services = disconnected_callback, self
+            links.append(self)
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        def get_characteristic(self, uuid):
+            return type("Rx", (), {"max_write_without_response_size": 40})
+
+        async def start_notify(self, uuid, heard):
+            self.heard = heard
+
+        async def write_gatt_char(self, rx, data, response):
+            assert len(data) <= 40 and response, len(data)
+            written.append(bytes(data))
+
+    one, two = (type("Device", (), {"name": name}) for name in ("Owly 3A7F", "Owly 11B2"))
+    in_range = {"Owly 3A7F": one, "Owly 11B2": two}
+
+    async def owlys_in_range():
+        return in_range
+
+    kept = {name: getattr(owly, name) for name in ("owlys_in_range", "chosen_code", "keep_code", "sync_config", "load_actions")}
+    before = {name: sys.modules.get(name) for name in ("bleak",)}
+    codes = []
+    sys.modules["bleak"] = type("bleak", (), {"BleakClient": Link, "BleakScanner": None})
+    owly.owlys_in_range, owly.keep_code, owly.chosen_code = owlys_in_range, codes.append, lambda: ""
+    owly.sync_config, owly.load_actions = dict, list
+    try:
+        d = owly.Daemon()
+
+        async def quiet():
+            await asyncio.sleep(60)
+
+        d.watch_media = d.watch_accounts = d.watch_notes = quiet
+        assert await d.find_owly("") == (None, None), "two in range: it must not guess"
+        del in_range["Owly 11B2"]
+        assert await d.find_owly("") == (one, "Owly 3A7F")
+        staying = asyncio.create_task(d.stay_connected(one, "Owly 3A7F", ""))
+        await asyncio.sleep(0.05)
+        assert codes == ["3A7F"], codes
+        said = [json.loads(line) for line in b"".join(written).splitlines()]
+        assert [m.get("cmd") for m in said] == [None, "hello", "actions"] and "time" in said[0], said
+        links[0].heard(None, bytearray(b'{"cmd":"di'))
+        d.dirty = False
+        links[0].heard(None, bytearray(b'rty"}\n'))
+        assert d.dirty, "a message in two pieces"
+        assert len(d.started) == 3, d.started
+        links[0].drop(None)
+        await asyncio.wait_for(staying, 1)
+        await asyncio.sleep(0)
+        assert not d.started, "still watching after the link dropped"
+    finally:
+        for name, was in kept.items():
+            setattr(owly, name, was)
+        for name, was in before.items():
+            if was is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = was
+asyncio.run(bluetooth_link())
+print("bluetooth link checks passed")
+
+# ---- an ended session leaves nothing behind
+d = owly.Daemon()
+d.tasks["s"] = {"1": True}
+d.projects["s"] = "/p"
+d.remember_agent({"cmd": "agent", "sid": "s", "state": "running"})
+d.remember_agent({"cmd": "agent", "sid": "s", "state": "gone"})
+assert not d.tasks and not d.projects and not d.memory and not d.times
+print("ended session checks passed")
