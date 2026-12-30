@@ -141,13 +141,23 @@ def now_playing_linux():
     return track
 
 
-async def now_playing_windows():
-    try:  # optional: pip install winsdk
-        from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
-    except ImportError:
-        return None
+async def windows_session():
+    """The player in use, or None. An ImportError when the package for it is missing."""
     try:
-        session = (await Manager.request_async()).get_current_session()
+        from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+    except ImportError:  # its older name, which computers set up before still have
+        from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+    return (await Manager.request_async()).get_current_session()
+
+
+def plain(value):
+    """What the player said: the older package wraps some answers in an object."""
+    return getattr(value, "value", value)
+
+
+async def now_playing_windows():
+    try:
+        session = await windows_session()
         if not session:
             return None
         props = await session.try_get_media_properties_async()
@@ -162,11 +172,11 @@ async def now_playing_windows():
             "pos": timeline.position.total_seconds(),
         }
         if info.auto_repeat_mode is not None:  # 0 none, 1 track, 2 list
-            track["rep"] = int(info.auto_repeat_mode.value)
+            track["rep"] = int(plain(info.auto_repeat_mode))
         if info.is_shuffle_active is not None:
-            track["shuf"] = int(bool(info.is_shuffle_active.value))
+            track["shuf"] = int(bool(plain(info.is_shuffle_active)))
         return track
-    except OSError:
+    except (ImportError, OSError):
         return None
 
 
@@ -220,21 +230,21 @@ async def advance(what):
     if not track:
         return "Nothing is playing"
     if OS_NAME == "windows":
-        try:  # optional: pip install winsdk
-            from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
-
-            session = (await Manager.request_async()).get_current_session()
+        try:
+            session = await windows_session()
             if not session:
                 return "No player"
             if what == "repeat":
-                await session.try_change_auto_repeat_mode_async(
-                    REPEAT_ORDER.get(track.get("rep") or 0, 0)
-                )  # same numbers
+                mode = plain(session.get_playback_info().auto_repeat_mode)
+                if mode is None:
+                    return "This player cannot"
+                after = REPEAT_ORDER.get(int(mode), 0)  # Windows has the same numbers
+                await session.try_change_auto_repeat_mode_async(type(mode)(after))
             else:
                 await session.try_change_shuffle_active_async(not track.get("shuf"))
             return ""
         except ImportError:
-            return "Needs: pip install winsdk"
+            return "Run the Owly installer again"
         except OSError as error:
             return str(error)[:60]
     command = await asyncio.to_thread(mode_command, what, track)
@@ -263,10 +273,8 @@ async def seek(seconds):
         return
     seconds = round(float(seconds), 1)
     if OS_NAME == "windows":
-        try:  # optional: pip install winsdk
-            from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
-
-            session = (await Manager.request_async()).get_current_session()
+        try:
+            session = await windows_session()
             if session:
                 await session.try_change_playback_position_async(int(seconds * 10_000_000))  # 100 ns steps
         except (ImportError, OSError):

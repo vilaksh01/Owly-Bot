@@ -135,6 +135,7 @@ class Windows(ReleaseCase):
             "LOCALAPPDATA": str(self.folder / "local"),
             "APPDATA": str(self.folder / "roaming"),
             "USERPROFILE": str(self.folder),
+            "PYTHONUNBUFFERED": "1",
         }
         answers = self.folder / "answers.txt"
         answers.write_bytes(b"NN\r\n")  # no hooks, no start at sign-in
@@ -151,6 +152,20 @@ class Windows(ReleaseCase):
         said = log.read_text(errors="replace")
         self.assertIn("Done.", said)
         self.assertEqual((self.folder / "local/Owly/owly.py").read_bytes(), self.program, said)
+        # What Windows says is playing, which needs the packages it installed. Nothing is, here.
+        ask = "import asyncio, sys; sys.path.insert(0, sys.argv[1]); from owly_bridge.desk import media; "
+        ask += "print(asyncio.run(media.windows_session()))"
+        python = self.folder / "local/Owly/venv/Scripts/python.exe"
+        asked = [str(python), "-c", ask, str(self.folder / "local/Owly/owly.py")]
+        done = subprocess.run(asked, capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.stdout.strip(), "None", done.stderr)
+
+    def test_looking_for_owlys_ends_without_bluetooth(self):
+        look = "import faulthandler, sys; faulthandler.dump_traceback_later(50, exit=True); sys.argv[1:] = ['device']; "
+        look += "from owly_bridge.cli import main; main()"
+        env = {**os.environ, "PYTHONPATH": str(BRIDGE), "PYTHONUNBUFFERED": "1"}
+        done = subprocess.run([sys.executable, "-c", look], capture_output=True, text=True, env=env, cwd=self.folder)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def stop_what_it_started(self, running):
         subprocess.run(["taskkill", "/f", "/t", "/pid", str(running.pid)], capture_output=True)

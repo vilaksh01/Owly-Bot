@@ -48,10 +48,13 @@ def pick_owly(names, code):
     return names[0] if names and len({owly_code(name) for name in names}) == 1 else None
 
 
-async def owlys_in_range(seconds=8):
+async def owlys_in_range(seconds=8, limit=30):
     from bleak import BleakScanner
 
-    found = await BleakScanner.discover(timeout=seconds, return_adv=True)
+    try:
+        found = await asyncio.wait_for(BleakScanner.discover(timeout=seconds, return_adv=True), limit)
+    except asyncio.TimeoutError:  # some computers without Bluetooth never answer
+        raise OSError("Bluetooth does not answer. Is it on?") from None
     pairs = ((owly_name(device, advert), device) for device, advert in found.values())
     return {name: device for name, device in pairs if name}
 

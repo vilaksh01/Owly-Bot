@@ -3,7 +3,10 @@
 """Music controls and the deck's keys: the commands that would be run. Nothing is pressed or played."""
 
 import asyncio
+import datetime
+import enum
 import os
+import types
 import unittest
 from unittest import mock
 
@@ -71,6 +74,52 @@ class Media(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ran, [])
             await media.seek(12.34)
         self.assertEqual(ran, [["playerctl", "position", "12.3"]])
+
+
+class Repeat(enum.IntEnum):
+    NONE, TRACK, LIST = range(3)
+
+
+class WindowsMedia(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.session = mock.Mock(source_app_user_model_id="Spotify.exe")
+        self.info = self.session.get_playback_info.return_value
+        self.info.playback_status, self.info.auto_repeat_mode, self.info.is_shuffle_active = 4, Repeat.LIST, True
+        self.session.try_get_media_properties_async = mock.AsyncMock(
+            return_value=types.SimpleNamespace(title="A song", artist="A band")
+        )
+        for name in ("auto_repeat_mode", "shuffle_active", "playback_position"):
+            setattr(self.session, f"try_change_{name}_async", mock.AsyncMock())
+        timeline = self.session.get_timeline_properties.return_value
+        timeline.end_time, timeline.position = datetime.timedelta(minutes=3), datetime.timedelta(seconds=5)
+        for change in (
+            mock.patch.object(media, "OS_NAME", "windows"),
+            mock.patch.object(media, "windows_session", mock.AsyncMock(return_value=self.session)),
+        ):
+            change.start()
+            self.addCleanup(change.stop)
+
+    async def test_what_is_playing(self):
+        track = {"title": "A song", "artist": "A band", "app": "Spotify", "playing": True, "dur": 180, "pos": 5}
+        self.assertEqual(await media.now_playing(), {**track, "rep": 2, "shuf": 1})
+        self.info.is_shuffle_active = types.SimpleNamespace(value=False)  # as the older package says it
+        self.assertEqual((await media.now_playing())["shuf"], 0)
+
+    async def test_moving_it(self):
+        self.assertEqual(await media.advance("repeat"), "")
+        self.session.try_change_auto_repeat_mode_async.assert_awaited_with(Repeat.TRACK)
+        self.assertEqual(await media.advance("shuffle"), "")
+        self.session.try_change_shuffle_active_async.assert_awaited_with(False)
+        await media.seek(2)
+        self.session.try_change_playback_position_async.assert_awaited_with(20_000_000)
+
+    async def test_a_player_without_repeat(self):
+        self.info.auto_repeat_mode = None
+        self.assertEqual(await media.advance("repeat"), "This player cannot")
+
+    async def test_without_the_package(self):
+        media.windows_session.side_effect = ImportError
+        self.assertIsNone(await media.now_playing())
 
 
 class Keys(unittest.TestCase):

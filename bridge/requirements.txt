@@ -1,3 +1,3 @@
 bleak>=0.22
 pyserial>=3.5
-# Optional, for "now playing": Windows: winsdk | macOS browsers: brew install media-control | Linux: playerctl
+# Optional, for "now playing": Windows: winrt-Windows.Media winrt-Windows.Media.Control | macOS browsers: brew install media-control | Linux: playerctl

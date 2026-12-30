@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 import support  # noqa: F401
-from owly_bridge.choice import owly_code, pick_owly
+from owly_bridge.choice import owly_code, owlys_in_range, pick_owly
 from owly_bridge.service import daemon as service
 from owly_bridge.service import link, watch
 
@@ -28,6 +28,14 @@ class Choice(unittest.TestCase):
     def test_keeps_to_the_chosen_one(self):
         self.assertEqual(pick_owly(["Owly 3A7F", "Owly 91C0"], "91C0"), "Owly 91C0")
         self.assertIsNone(pick_owly(["Owly 3A7F"], "91C0"))
+
+    def test_bluetooth_that_never_answers_is_not_waited_for(self):
+        async def discover(**_):
+            await asyncio.Event().wait()
+
+        bleak = types.SimpleNamespace(BleakScanner=types.SimpleNamespace(discover=discover))
+        with mock.patch.dict(sys.modules, bleak=bleak), self.assertRaisesRegex(OSError, "does not answer"):
+            asyncio.run(owlys_in_range(limit=0.01))
 
 
 class Client:

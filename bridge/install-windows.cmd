@@ -115,8 +115,8 @@ exit /b 1
 :install_python_packages
 %FOUND% -m venv "%DIR%\venv" || exit /b 1
 "%PYTHON%" -m pip install --quiet bleak pyserial || exit /b 1
-rem Lets Owly show what is playing. There is none for some versions of Python, and the rest works without it.
-"%PYTHON%" -m pip install --quiet winsdk >nul 2>&1
+rem Lets Owly show what is playing. The rest works without it, so never build it from source, which takes many minutes.
+"%PYTHON%" -m pip install --quiet --only-binary=:all: winrt-Windows.Media winrt-Windows.Media.Control >nul 2>&1
 exit /b 0
 
 :choose_owly

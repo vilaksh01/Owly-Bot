@@ -350,7 +350,7 @@ bridge isn't running. After updating Claude Code, install the hooks again.
 | System | For shortcut keys | For song names |
 |---|---|---|
 | Mac | System Settings > Privacy & Security > Accessibility: allow the app that runs the bridge | `brew install media-control`. Without it: Spotify, Music and YouTube tabs |
-| Windows | nothing | `pip install winsdk` |
+| Windows | nothing | the installer adds it, or `pip install winrt-Windows.Media winrt-Windows.Media.Control` |
 | Linux, X11 | `xdotool` | `playerctl` |
 | Linux, Wayland (Ubuntu default) | `ydotool`, with `ydotoold` running | `playerctl` |
 
@@ -505,7 +505,7 @@ Scripts don't check HTTPS certificates, so never send passwords or other secrets
 | Play, skip, volume | yes | yes | yes | yes | yes |
 | Phone or computer notifications | yes | no | no | no | no |
 | Clock sets itself | yes | web page or Wi-Fi | bridge or Wi-Fi | bridge or Wi-Fi | bridge or Wi-Fi |
-| Shows what is playing | yes | no | bridge | bridge (`winsdk`) | bridge (`playerctl`) |
+| Shows what is playing | yes | no | bridge | bridge | bridge (`playerctl`) |
 | Shortcut deck and actions | no | no | bridge | bridge | bridge |
 | Web control page over Wi-Fi | yes | yes | yes | yes | yes |
 | Owly's battery level shown by the phone or computer | not checked | not tried | not tried | not tried | not tried |
