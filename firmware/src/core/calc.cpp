@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <string>
+
 namespace {
 
 const double TURN = 3.14159265358979323846;
@@ -93,12 +95,10 @@ struct Parser {
   double value() {
     if (eat("(")) return closed();
     if ((*s >= '0' && *s <= '9') || *s == '.') {
-      char digits[32];
-      int n = 0;
-      while (((*s >= '0' && *s <= '9') || *s == '.') && n < 31) digits[n++] = *s++;
-      digits[n] = 0;
+      std::string digits;  // copied, as strtod would also take the "e" of 2e
+      while ((*s >= '0' && *s <= '9') || *s == '.') digits += *s++;
       char* end;
-      double v = strtod(digits, &end);
+      double v = strtod(digits.c_str(), &end);
       return *end ? fail() : v;
     }
     static const char* const names[] = {"asin(", "acos(", "atan(", "sin(", "cos(", "tan(", "ln(", "log(", "sqrt("};

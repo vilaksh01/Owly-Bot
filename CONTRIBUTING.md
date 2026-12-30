@@ -86,7 +86,7 @@ choices are in [docs/DECISIONS.md](docs/DECISIONS.md); read the one you want to 
 | Change a word, or add a language | `firmware/src/core/lang.cpp`, [docs/LANGUAGES.md](docs/LANGUAGES.md) |
 | Add an app or a driver | [docs/EXTENDING.md](docs/EXTENDING.md) |
 | Understand the layers | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Change what the owl feels | `firmware/src/core/owl/owl_mind.*`, tested in `firmware/test/host_tests.cpp`; [docs/OWL.md](docs/OWL.md) |
+| Change what the owl feels | `firmware/src/core/owl/owl_mind.*`, tested in `firmware/test/core/owl/owl_mind_test.cpp`; [docs/OWL.md](docs/OWL.md) |
 | Talk to the device from a program | [docs/PROTOCOL.md](docs/PROTOCOL.md) |
 | Bring it to another board | [docs/PORTING.md](docs/PORTING.md), [docs/HARDWARE.md](docs/HARDWARE.md) |
 

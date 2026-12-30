@@ -63,12 +63,13 @@ handed out as one file ([decision 3](DECISIONS.md#3-the-computer-side-is-a-packa
 
 | Size | What | Where | When |
 |---|---|---|---|
-| Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations, what an iPhone sends) with the address and undefined-behaviour sanitizers; the bridge's functions | `firmware/test/host_tests.cpp`, `test/` | every change |
+| Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations, what an iPhone sends) with the address and undefined-behaviour sanitizers; the bridge's functions | `firmware/test/`, a file for each file of `core/`; `test/` | every change |
 | Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/emulator` | every change, in CI |
 | Medium | A tap that arrives while Owly is busy | `test/emulator` | every change, in CI |
 | Medium | Messages no computer would send, made up by libFuzzer and given to the whole firmware in the emulator, with the memory and arithmetic checks on. An input that broke it is kept in `test/fuzz/found` and tried again each time | `make fuzz` | every change for a minute, in CI. Longer after a change to `protocol.cpp` |
 | Medium | The installers, note sync, the real hook command against a daemon with a stand-in link, the Lua examples in the simulator | `test/`, `tools/simulate.py --check` | every change |
 | Static | A `-Werror` build, cppcheck, layer rules, no hardware named outside `hal/`, no function with more than 25 ways through it, size, fonts, design files, credit, the web page's script, doc links, secrets, ruff and shellcheck | `tools/check.py` | every change, in CI |
+| Coverage | How much of the logic and of the bridge the tests run, by line and by branch. It may not fall below the floors in the script | `make coverage` | every change, in CI |
 | Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `make device` | before a release, by hand |
 
 How we write them:
@@ -78,7 +79,27 @@ How we write them:
 - Use the real thing if you can, then a small fake, then a stub. The bridge tests fake the network and the clock and run the real code otherwise.
 - A bug gets a test before it gets a fix.
 - A test that fails sometimes is a bug. Fix it or delete it, do not retry it. The one exception is the SD card, which refuses a write now and then; the firmware verifies and retries, and [RELIABILITY.md](RELIABILITY.md) says so.
+- A random test uses `testRandom()`, or a seed of its own, so it does the same on every computer.
+- A test never uses the network, your settings or your files. It gets an empty folder, a free port and a made-up home.
 - Tests that touch the device are not run in CI, because they restart it. Each one prints what it checked.
+
+### Choosing what to test
+
+The methods are those of ISO/IEC/IEEE 29119-4, the international standard for choosing tests. We use them; nobody has certified
+Owly against it.
+
+| Method | Use it for | Example |
+|---|---|---|
+| Boundary values | Anything with a limit: at it, and one past it | `gauge_test.cpp`: a saved figure 14% off is kept, 15% is not |
+| Equivalence classes | Input that falls into kinds: one of each, the invalid ones too | `test_limits.py`: the ways Claude Code writes a time |
+| Decision table | Several conditions with an order | `owl_mind_test.cpp`: what comes first for the owl |
+| State transitions | What depends on what came before | `test_sessions.py`: an old stop does not hit the next task |
+| Scenario | A whole use, over its real length | `gauge_test.cpp`: four hours of discharge |
+| Random and fuzzing | Anything read from outside | `phone_messages_test.cpp`, `make fuzz` |
+| Branch coverage | Finding what the others forgot | `make coverage` |
+
+To see whether the tests notice a mistake, make one: change a `<` to a `<=` and run them. If they still pass, a test is missing, or
+the line is not needed.
 
 ## Review
 
@@ -112,7 +133,7 @@ Say what you think about the code, in plain words, with a reason.
 | Firmware size | under 90% of the update slot | `tools/check.py` |
 | Free internal RAM at idle | about 95 KB or more | the `mem` command, [RELIABILITY.md](RELIABILITY.md) |
 | A touch target | at least 44 px | `audit`, [DESIGN.md](DESIGN.md) |
-| Text and small marks | contrast of 7:1 and 4.5:1 | `firmware/test/host_tests.cpp` |
+| Text and small marks | contrast of 7:1 and 4.5:1 | `firmware/test/core/data/cards_test.cpp` |
 
 ## Security and privacy
 

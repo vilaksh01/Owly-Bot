@@ -52,6 +52,8 @@ Owly starts is the microphone, which only copies samples. A script's end prints
   Both have held under every flow tried, but the margin is a measured one.
 - Serving a large file over the web page blocks the loop for as long as it takes, with the loop
   watchdog switched off for that time. The screen does not redraw meanwhile.
+- The tests follow the methods of ISO/IEC/IEEE 29119-4 but are not certified. Coverage is by line and branch. The stricter kind
+  that safety standards ask for (MC/DC) is not measured, and the screens, radios and drivers are outside it.
 - No MISRA-style static rules are checked. `cppcheck` and the compiler's `-Werror` are.
 
 ## Screenshots and the card

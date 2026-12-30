@@ -29,7 +29,7 @@ The two largest are grouped by topic. What everything uses stays at the top of `
 
 ## Adding a feature, in order
 
-1. The rules and the words that need no hardware go in `core/`, with a test in `firmware/test/host_tests.cpp`
+1. The rules and the words that need no hardware go in `core/`, with a test beside the others in `firmware/test/core`
    (see `core/data/cards.cpp` and its tests for an example).
 2. Anything that touches a pin or a chip goes in `hal/`, as plain functions.
 3. The screen goes in `apps/` (an app) or `ui/` (a shared part), using `pal` and the grid in `ui/ui_kit.h`

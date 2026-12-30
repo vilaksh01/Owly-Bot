@@ -5,6 +5,10 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- The firmware's tests are a file for each part of the logic, each test has a name, and one can be run by itself. The battery gauge,
+  the plan limits, approvals and adding apps have tests now, and `make coverage` keeps the tests from falling behind the code
+- Fixed: a loud beat could put wrong colours in the ring of light round the screen
+- Fixed: the calculator took a number of 32 digits or more for two numbers and multiplied them
 - The services and the screen no longer depend on each other: the screen uses the services, never the other way. `check.py` reads the
   compiled files as well as the `#include` lines, so a call from a low layer to a high one is found however it is made
 - `core/` and `ui/` are grouped by topic ([ARCHITECTURE.md](docs/ARCHITECTURE.md))

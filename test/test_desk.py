@@ -5,12 +5,14 @@
 import asyncio
 import datetime
 import enum
+import json
 import os
+import sys
 import types
 import unittest
 from unittest import mock
 
-from support import DaemonCase
+from support import DaemonCase, FolderCase
 from owly_bridge.desk import actions, keys, media
 from owly_bridge.service import watch
 
@@ -215,6 +217,52 @@ class AppAwareKeys(unittest.TestCase):
         yours = {**old, "keys": "mod+n"}
         self.assertEqual(actions.upgraded([dict(old), yours]), [{**old, **actions.NEW_CHAT}, yours])
         self.assertEqual([a["label"] for a in actions.starter_actions() if "when" in a], ["New chat"])
+
+
+class YourActions(FolderCase):
+    """What the device may start on this computer: only what you wrote down."""
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(actions, "ACTIONS_FILE", self.folder / "new" / "actions.json")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_the_first_time_there_is_a_starter(self):
+        self.assertEqual(actions.load_actions(), actions.starter_actions())
+        self.assertTrue(actions.ACTIONS_FILE.exists())
+
+    def test_unusable_entries_are_left_out(self):
+        good = {"label": "Go", "run": ["true"]}
+        actions.ACTIONS_FILE.parent.mkdir()
+        for wrote, kept in (
+            ([good, {"label": "No action"}, {"run": "x"}, {"label": "Bad", "keys": 5}], [good]),
+            ([good] * (actions.MAX_ACTIONS + 1), [good] * actions.MAX_ACTIONS),
+            (["text"], []),
+        ):
+            actions.ACTIONS_FILE.write_text(json.dumps(wrote))
+            self.assertEqual(actions.load_actions(), kept)
+        actions.ACTIONS_FILE.write_text("{ not json")
+        self.assertEqual(actions.load_actions(), [])
+
+    def test_a_command_says_how_it_went(self):
+        def python(code, **more):
+            return actions.run_custom({"run": [sys.executable, "-c", code], "cwd": str(self.folder), **more})
+
+        self.assertEqual(python("print('Hi')"), "Hi")
+        self.assertEqual(python("pass"), "Done")
+        self.assertEqual(python("raise SystemExit(3)"), "Failed (3)")
+        self.assertEqual(python("print('x' * 500 + 'end')"), "x" * 157 + "end")
+        self.assertIn("Did not finish", python("import time; time.sleep(30)", timeout=0.2))
+        self.assertIn("Did not finish", actions.run_custom({"run": ["/no/such/program"]}))
+
+    def test_the_device_cannot_name_a_command(self):
+        with mock.patch.object(actions.subprocess, "Popen") as popen:
+            for name in ("", "reboot", "rm -rf /", "lock; reboot"):
+                actions.do_action(name)
+            popen.assert_not_called()
+            actions.do_action("lock")
+            popen.assert_called_once_with(actions.ACTIONS["lock"][actions.OS_NAME])
 
 
 class PlayMode(DaemonCase):

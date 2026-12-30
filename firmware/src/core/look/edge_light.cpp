@@ -80,7 +80,7 @@ static Light music(float t, float at, float in, const Hues& hues, const Sound& s
   float pulse = sound.pulse[step] + (sound.pulse[step + 1] - sound.pulse[step]) * (high * 4 - step);
   float band = clamp((sound.bass + (sound.treble - sound.bass) * right) * 1.5f), bar = clamp(band * 5 - high * 4);
   float s = (0.08f + 0.40f * bar + 0.55f * clamp(pulse)) * (0.6f + 0.4f * sound.loud);
-  return {blend(colour, 0xFFFFFF, 0.35f * clamp(pulse) * sound.loud), in * s};
+  return {blend(colour, 0xFFFFFF, 0.35f * clamp(pulse) * sound.loud), clamp(in * s)};  // a loud beat adds up to more
 }
 
 static const float LASTS[] = {0, 0, 0, 1.3f, 1.0f, 1.6f, 0, 0, 0};  // seconds; 0 goes on until told otherwise

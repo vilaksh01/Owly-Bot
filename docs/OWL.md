@@ -55,7 +55,7 @@ With Owly on USB, `owl 0` to `owl 22` shows each one for thirty seconds. The pic
 ## Add a mood
 
 Name it in `core/owl/owl_mind.h`, give it a time in `owlMoodMs`, decide what brings it out in `owlNext` or `owlMoved`, and draw
-its eyes in `ui/owl_face.cpp`. The rules are plain C++ with no hardware, so a test in `firmware/test/host_tests.cpp` can check
+its eyes in `ui/owl_face.cpp`. The rules are plain C++ with no hardware, so a test in `firmware/test/core/owl/owl_mind_test.cpp` can check
 them on your computer. [EXTENDING.md](EXTENDING.md) lists the rest of what you can change.
 
 <!-- owly:footer -->
