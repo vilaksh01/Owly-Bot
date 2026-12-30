@@ -23,7 +23,7 @@ HEAD = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
 
 
 def openssl(*args, data=None):
-    done = subprocess.run(["openssl", *args], input=data, capture_output=True)
+    done = subprocess.run(["openssl", *args], input=data, capture_output=True, check=False)
     if done.returncode:
         raise ValueError("openssl: " + done.stderr.decode(errors="replace").strip())
     return done.stdout
@@ -57,9 +57,10 @@ def number(der, at):
 def der_of(raw):
     out = b""
     for part in (raw[:32], raw[32:]):
-        part = part.lstrip(b"\0") or b"\0"
-        part = (b"\0" if part[0] & 0x80 else b"") + part
-        out += bytes([2, len(part)]) + part
+        digits = part.lstrip(b"\0") or b"\0"
+        if digits[0] & 0x80:  # it would read as a negative number
+            digits = b"\0" + digits
+        out += bytes([2, len(digits)]) + digits
     return bytes([0x30, len(out)]) + out
 
 
@@ -85,25 +86,12 @@ def sealed_by(image, public):
     program, signature = program_of(image)
     if not signature:
         return False
-    with tempfile.TemporaryDirectory() as folder:
-        folder = Path(folder)
+    with tempfile.TemporaryDirectory() as made:
+        folder = Path(made)
         for name, data in (("program", program), ("signature", der_of(signature)), ("key", HEAD + public)):
             (folder / name).write_bytes(data)
-        done = subprocess.run(
-            [
-                "openssl",
-                "dgst",
-                "-sha256",
-                "-verify",
-                str(folder / "key"),
-                "-keyform",
-                "DER",
-                "-signature",
-                str(folder / "signature"),
-                str(folder / "program"),
-            ],
-            capture_output=True,
-        )
+        files = ["-verify", folder / "key", "-keyform", "DER", "-signature", folder / "signature", folder / "program"]
+        done = subprocess.run(["openssl", "dgst", "-sha256", *files], capture_output=True, check=False)
     return done.returncode == 0
 
 

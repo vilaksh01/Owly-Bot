@@ -9,7 +9,8 @@ They need Pillow. Those that photograph a device press it over USB, with made-up
 
 from pathlib import Path
 
-IMAGES = Path(__file__).resolve().parents[2] / "docs" / "images"
+ROOT = Path(__file__).resolve().parents[2]
+IMAGES = ROOT / "docs" / "images"
 
 SANS = (
     "/System/Library/Fonts/Helvetica.ttc",
@@ -39,4 +40,4 @@ def save_frames(frames, path, step, **options):
 
 
 def wrote(path):
-    print("wrote", path.relative_to(IMAGES.parents[1]), f"({path.stat().st_size // 1024} KB)")
+    print("wrote", path.relative_to(ROOT), f"({path.stat().st_size // 1024} KB)")

@@ -10,6 +10,7 @@ Needs a C++ compiler, SDL2 (brew install sdl2, apt install libsdl2-dev) and the 
 `pio run -d firmware -t envdump` fetches. Built on macOS and Linux.
 """
 
+import functools
 import os
 import shutil
 import subprocess
@@ -71,15 +72,12 @@ def sources():
     return own + libraries + lua + list(SIM.glob("*.cpp"))
 
 
-def build(folder, fuzz=False):
-    """Compile what has changed into the folder, and link it. The program made."""
-    if not LIBS.exists() or not (FIRMWARE / "src/ui/walls_data.h").exists():
-        sys.exit("the libraries and the files made from assets are missing: pio run -d firmware -t envdump")
-    if not shutil.which("sdl2-config"):
-        sys.exit("SDL2 is missing")
-    sdl = subprocess.check_output(["sdl2-config", "--cflags"], text=True).split()
-    sdl_libs = subprocess.check_output(["sdl2-config", "--libs"], text=True).split()
-    prefix = subprocess.check_output(["sdl2-config", "--prefix"], text=True).strip()
+def sdl2(what):
+    return subprocess.check_output(["sdl2-config", what], text=True).split()
+
+
+@functools.lru_cache(None)
+def flags():
     include = [
         SIM / "shim",
         FIRMWARE / "src",
@@ -91,63 +89,83 @@ def build(folder, fuzz=False):
         LIBS / "lvgl",
         LIBS / "lvgl/include",
     ]
-    flags = [
+    return [
         "-O1",
         "-w",
         "-DLV_CONF_INCLUDE_SIMPLE",
         "-DARDUINOJSON_ENABLE_ARDUINO_STRING=1",
         "-DM5GFX_BOARD=board_M5StackCore2",
-        f"-I{prefix}/include",
-        *sdl,
-        *[f"-I{p}" for p in include],
+        f"-I{sdl2('--prefix')[0]}/include",
+        *sdl2("--cflags"),
+        *[f"-I{path}" for path in include],
     ]
-    folder.mkdir(exist_ok=True)
+
+
+def command(source, fuzz):
+    """How to compile one source, but for where to put it."""
+    ours = LIBS not in source.parents
+    words = ["clang"] if source.suffix == ".c" else ["clang++", "-std=c++17"]
+    words += flags()
     if fuzz:
-        flags += ["-g", "-DOWLY_FUZZ", *CHECKS]
-    # A changed header rebuilds everything: simpler than tracking who includes what.
-    headers = max(p.stat().st_mtime for folder in (FIRMWARE / "src", SIM) for p in folder.rglob("*.h"))
+        words += ["-g", "-DOWLY_FUZZ", *CHECKS]
+    if ours and source.suffix != ".c":
+        words += ["-include", "Arduino.h", "-include", "bus.h"]
+    if ours and fuzz:
+        words.append("-fsanitize=fuzzer-no-link")  # new inputs are kept for what they reach in our own code
+    return [*words, "-c", str(source)]
+
+
+def compile_all(sources, folder, fuzz):
+    """The object of each source, made again only when it is out of date."""
+    # A changed header rebuilds everything: simpler than tracking who includes what. So does a change here.
+    headers = [Path(__file__), *(FIRMWARE / "src").rglob("*.h"), *SIM.rglob("*.h")]
+    newest = max(path.stat().st_mtime for path in headers)
 
     def compile_one(source):
         out = folder / (source.relative_to(FIRMWARE).as_posix().replace("/", "_").lstrip("._") + ".o")
-        if out.exists() and out.stat().st_mtime > max(source.stat().st_mtime, headers):
+        if out.exists() and out.stat().st_mtime > max(source.stat().st_mtime, newest):
             return out, ""
-        ours = ["-include", "Arduino.h", "-include", "bus.h"] if LIBS not in source.parents else []
-        command = ["clang", *flags] if source.suffix == ".c" else ["clang++", "-std=c++17", *flags, *ours]
-        if fuzz and LIBS not in source.parents:
-            command.append("-fsanitize=fuzzer-no-link")  # new inputs are kept for what they reach in our own code
-        done = subprocess.run([*command, "-c", str(source), "-o", str(out)], capture_output=True, text=True)
-        return out, done.stderr
+        done = subprocess.run([*command(source, fuzz), "-o", str(out)], capture_output=True, text=True, check=False)
+        return out, (done.stderr or f"{source}: the compiler ended with {done.returncode}") if done.returncode else ""
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        results = list(pool.map(compile_one, sources() + (list((SIM / "fuzz").glob("*.cpp")) if fuzz else [])))
-    errors = [e for _, e in results if "error" in e]
-    if errors:
-        sys.exit("\n".join(errors)[:9000])
-    emoji = folder / "emoji.s"
-    start, end = "_binary_assets_emoji_bin_start", "_binary_assets_emoji_bin_end"  # the names the firmware asks for
-    emoji.write_text(
-        "".join(
-            [
-                ".data\n",
-                f".global {start}\n",
-                f".global {end}\n",
-                f"{start}:\n",
-                f'.incbin "{FIRMWARE / "assets/emoji.bin"}"\n',
-                f"{end}:\n",
-            ]
-        )
+        made = list(pool.map(compile_one, sources))
+    wrong = [said for _, said in made if said]
+    if wrong:
+        sys.exit("\n".join(wrong)[:9000])
+    return [out for out, _ in made]
+
+
+def emoji(folder):
+    """The emoji as an object, under the names the firmware asks for."""
+    start, end = "_binary_assets_emoji_bin_start", "_binary_assets_emoji_bin_end"
+    source = folder / "emoji.s"
+    source.write_text(
+        f'.data\n.global {start}\n.global {end}\n{start}:\n.incbin "{FIRMWARE / "assets/emoji.bin"}"\n{end}:\n'
     )
-    subprocess.run(["clang", "-c", str(emoji), "-o", str(folder / "emoji.o")], check=True)
-    program = folder / ("owly-fuzz" if fuzz else "owly-sim")
-    objects = [*[str(o) for o, _ in results], str(folder / "emoji.o")]
+    subprocess.run(["clang", "-c", str(source), "-o", str(folder / "emoji.o")], check=True)
+    return folder / "emoji.o"
+
+
+def link(program, objects, fuzz):
     checks = [fuzzer(), *CHECKS] if fuzz else []
-    link = subprocess.run(
-        ["clang++", *objects, *checks, *sdl_libs, "-pthread", "-o", str(program)],
-        capture_output=True,
-        text=True,
-    )
-    if link.returncode:
-        sys.exit("\n".join(line for line in link.stderr.splitlines() if not line.startswith("ld: warning"))[:3000])
+    words = ["clang++", *map(str, objects), *checks, *sdl2("--libs"), "-pthread", "-o", str(program)]
+    done = subprocess.run(words, capture_output=True, text=True, check=False)
+    if done.returncode:
+        sys.exit("\n".join(line for line in done.stderr.splitlines() if not line.startswith("ld: warning"))[:3000])
+
+
+def build(folder, fuzz=False):
+    """Compile what has changed into the folder, and link it. The program made."""
+    if not LIBS.exists() or not (FIRMWARE / "src/ui/walls_data.h").exists():
+        sys.exit("the libraries and the files made from assets are missing: pio run -d firmware -t envdump")
+    if not shutil.which("sdl2-config"):
+        sys.exit("SDL2 is missing")
+    folder.mkdir(exist_ok=True)
+    wanted = sources() + (list((SIM / "fuzz").glob("*.cpp")) if fuzz else [])
+    objects = compile_all(wanted, folder, fuzz)
+    program = folder / ("owly-fuzz" if fuzz else "owly-sim")
+    link(program, [*objects, emoji(folder)], fuzz)
     print("built", program.relative_to(FIRMWARE.parent))
     return program
 
@@ -164,9 +182,8 @@ def main():
             apps.mkdir(parents=True)
             for app in (FIRMWARE.parent / "examples").glob("*.lua"):
                 shutil.copy(app, apps)
-        os.execve(
-            program, [str(program)], {**os.environ, "OWLY_SIM_CARD": str(card), "OWLY_SIM_CASE": str(SIM / "case.bin")}
-        )
+        env = {**os.environ, "OWLY_SIM_CARD": str(card), "OWLY_SIM_CASE": str(SIM / "case.bin")}
+        os.execve(program, [str(program)], env)
 
 
 if __name__ == "__main__":

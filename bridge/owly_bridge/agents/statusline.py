@@ -49,7 +49,7 @@ def run_statusline(args):
     if meta:
         to_daemon(meta)
     if args.wrap:  # keep the status line you already had
-        subprocess.run(args.wrap, shell=True, input=raw, text=True, encoding="utf-8", errors="replace")
+        subprocess.run(args.wrap, shell=True, input=raw, text=True, encoding="utf-8", errors="replace", check=False)
         return
     parts = [
         (data.get("model") or {}).get("display_name", ""),

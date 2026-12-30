@@ -72,7 +72,13 @@ class MacAndLinux(ReleaseCase):
         }
         script = script or (BRIDGE / "install-mac-linux.sh").read_bytes()
         done = subprocess.run(
-            ["sh", *path], input=script, cwd=self.folder, capture_output=True, env=env, start_new_session=True
+            ["sh", *path],
+            input=script,
+            cwd=self.folder,
+            capture_output=True,
+            env=env,
+            start_new_session=True,
+            check=False,
         )
         return done.returncode, (done.stdout + done.stderr).decode()
 
@@ -157,23 +163,25 @@ class Windows(ReleaseCase):
         ask += "print(asyncio.run(media.windows_session()))"
         python = self.folder / "local/Owly/venv/Scripts/python.exe"
         asked = [str(python), "-c", ask, str(self.folder / "local/Owly/owly.py")]
-        done = subprocess.run(asked, capture_output=True, text=True, timeout=30)
+        done = subprocess.run(asked, capture_output=True, text=True, timeout=30, check=False)
         self.assertEqual(done.stdout.strip(), "None", done.stderr)
 
     def test_looking_for_owlys_ends_without_bluetooth(self):
         look = "import faulthandler, sys; faulthandler.dump_traceback_later(50, exit=True); sys.argv[1:] = ['device']; "
         look += "from owly_bridge.cli import main; main()"
         env = {**os.environ, "PYTHONPATH": str(BRIDGE), "PYTHONUNBUFFERED": "1"}
-        done = subprocess.run([sys.executable, "-c", look], capture_output=True, text=True, env=env, cwd=self.folder)
+        done = subprocess.run(
+            [sys.executable, "-c", look], capture_output=True, text=True, env=env, cwd=self.folder, check=False
+        )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def stop_what_it_started(self, running):
-        subprocess.run(["taskkill", "/f", "/t", "/pid", str(running.pid)], capture_output=True)
+        subprocess.run(["taskkill", "/f", "/t", "/pid", str(running.pid)], capture_output=True, check=False)
         # The bridge has a window of its own, and runs as the computer's Python: only its command line has our folder.
         ours = f"$_.CommandLine -like '*{self.folder.name}*' -and $_.ProcessId -ne $PID"
         ours = f"Get-CimInstance Win32_Process | Where-Object {{ {ours} }} | "
         ours += "ForEach-Object { Stop-Process -Force -Id $_.ProcessId }"
-        subprocess.run(["powershell", "-NoProfile", "-Command", ours], capture_output=True)
+        subprocess.run(["powershell", "-NoProfile", "-Command", ours], capture_output=True, check=False)
         time.sleep(2)  # Windows lets go of the files a moment later
 
 
@@ -181,7 +189,9 @@ class Packed(FolderCase):
     def run_it(self, *args):
         file = self.folder / "owly.py"
         file.write_bytes(pack.packed())
-        return subprocess.run([sys.executable, str(file), *args], capture_output=True, text=True, cwd=self.folder)
+        return subprocess.run(
+            [sys.executable, str(file), *args], capture_output=True, text=True, cwd=self.folder, check=False
+        )
 
     def test_one_file_runs_by_itself(self):
         self.assertIn("Owly bridge", self.run_it("--version").stdout)

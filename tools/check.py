@@ -23,6 +23,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import lang_table
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "firmware" / "src"
 APP_SLOT = 0x640000  # see firmware/platformio.ini
@@ -84,7 +86,7 @@ def ours():
 
 def run(*command, env=None):
     """What a program said, if it failed."""
-    done = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    done = subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
     if not done.returncode:
         return []
     return done.stdout.decode("utf-8", "replace").splitlines()[-60:] or [f"{command[0]} ended with {done.returncode}"]
@@ -124,15 +126,13 @@ def complexity():
     import lizard
 
     analyse = lizard.FileAnalyzer(lizard.get_extensions(["modified"]))
-    wrong = []
-    for path in sorted(SRC.rglob("*.cpp")):
-        if "fonts" in path.parts:
-            continue
-        for function in analyse(str(path)).function_list:
-            ways = function.cyclomatic_complexity
-            if ways > MOST_WAYS:
-                wrong.append(f"{path.relative_to(ROOT)}:{function.start_line} {function.name} has {ways} ways through")
-    return wrong
+    return [
+        f"{path.relative_to(ROOT)}:{found.start_line} {found.name} has {found.cyclomatic_complexity} ways through"
+        for path in sorted(SRC.rglob("*.cpp"))
+        if "fonts" not in path.parts
+        for found in analyse(str(path)).function_list
+        if found.cyclomatic_complexity > MOST_WAYS
+    ]
 
 
 def secrets():
@@ -153,9 +153,11 @@ def headers():
             continue
         start = mark.get(Path(name).suffix, "//")
         top = (ROOT / name).read_text(encoding="utf-8", errors="replace").splitlines()[:6]
-        for line in ("SPDX-License-Identifier: Apache-2.0", "SPDX-FileCopyrightText: "):
-            if not any(at.startswith(f"{start} {line}") for at in top):
-                wrong.append(f"{name} has no line: {start} {line}")
+        wrong += [
+            f"{name} has no line: {start} {line}"
+            for line in ("SPDX-License-Identifier: Apache-2.0", "SPDX-FileCopyrightText: ")
+            if not any(at.startswith(f"{start} {line}") for at in top)
+        ]
     return wrong
 
 
@@ -180,23 +182,13 @@ def shell_lint():
 # ---- what has to agree with something else
 def fonts():
     """Each letter of the Chinese, Japanese and Korean words has a picture in the fonts built for it."""
-    built = {
-        lang: set(letters)
-        for lang, _, letters in (
-            line.partition(" ") for line in text_of("firmware/src/ui/fonts/cjk_chars.txt").splitlines()
-        )
-    }
-    wrong = []
-    for word, row in re.findall(
-        r'^\s*\{"((?:[^"\\]|\\.)*)", \{(.*)\}\},\s*$', text_of("firmware/src/core/lang.cpp"), re.M
-    ):
-        strings = re.findall(r'"((?:[^"\\]|\\.)*)"', row)
-        for lang, column in (("zh", 6), ("ja", 7), ("ko", 8)):
-            lost = {letter for letter in strings[column] if ord(letter) >= 0x2E80} - built[lang]
-            wrong += [
-                f"{lang}: {letter} in {word!r} has no picture: run tools/make_fonts.py" for letter in sorted(lost)
-            ]
-    return wrong
+    lines = text_of("firmware/src/ui/fonts/cjk_chars.txt").splitlines()
+    drawn = {lang: set(letters) for lang, _, letters in (line.partition(" ") for line in lines)}
+    return [
+        f"{lang}: {letter} has no picture: run tools/make_fonts.py"
+        for lang in ("zh", "ja", "ko")
+        for letter in sorted(lang_table.letters(lang) - drawn[lang])
+    ]
 
 
 def design_files():
@@ -206,8 +198,8 @@ def design_files():
 
 def web_page():
     """The page Owly serves: its script parses, and every element the script asks for is in the markup."""
-    html = re.search(r'R"HTML\((.*)\)HTML"', text_of("firmware/src/services/web_page.h"), re.S)[1]
-    script = re.search(r"<script>(.*)</script>", html, re.S)[1]
+    html = re.search(r'R"HTML\((.*)\)HTML"', text_of("firmware/src/services/web_page.h"), re.DOTALL)[1]
+    script = re.search(r"<script>(.*)</script>", html, re.DOTALL)[1]
     lost = set(re.findall(r'\$\("([^"]+)"\)', script)) - set(re.findall(r'id="([^"]+)"', html))
     wrong = [f"the script asks for an element that is not there: {name}" for name in sorted(lost)]
     if shutil.which("node"):
@@ -222,7 +214,7 @@ def lua_calls():
     """The device, the simulator and the user guide have the same owly.* calls."""
     table = text_of("firmware/src/script/script.cpp").split("OWLY[] = {", 1)[1].split("nullptr", 1)[0]
     calls = text_of("tools/simulate.py").split("def calls", 1)[1].split("def run(self, path)", 1)[0]
-    device, simulator = set(re.findall(r'\{"(\w+)"', table)), set(re.findall(r'^\s+"(\w+)": ', calls, re.M))
+    device, simulator = set(re.findall(r'\{"(\w+)"', table)), set(re.findall(r'^\s+"(\w+)": ', calls, re.MULTILINE))
     guide = text_of("docs/USER_GUIDE.md")
     wrong = [f"owly.{name} is not in the simulator" for name in sorted(device - simulator)]
     wrong += [f"owly.{name} is only in the simulator" for name in sorted(simulator - device)]
@@ -238,14 +230,11 @@ def doc_links():
     for name in ours():
         if not name.endswith(".md") or name.startswith("firmware/lib/"):
             continue
-        text = re.sub(r"```.*?```|`[^`\n]*`", "", text_of(name), flags=re.S)  # code is not a link
-        for target in re.findall(r"\]\(([^)\s]+)", text) + re.findall(r'(?:src|href)="([^"]+)"', text):
-            target = target.split("#")[0]
-            if (
-                target
-                and not target.startswith(("http://", "https://", "mailto:"))
-                and not (ROOT / name).parent.joinpath(target).exists()
-            ):
+        text = re.sub(r"```.*?```|`[^`\n]*`", "", text_of(name), flags=re.DOTALL)  # code is not a link
+        for link in re.findall(r"\]\(([^)\s]+)", text) + re.findall(r'(?:src|href)="([^"]+)"', text):
+            target = link.split("#")[0]  # nothing is left of a link within the page, and that is the page's folder
+            elsewhere = target.startswith(("http://", "https://", "mailto:"))
+            if not elsewhere and not (ROOT / name).parent.joinpath(target).exists():
                 wrong.append(f"{name}: {target}")
     return wrong
 
@@ -273,6 +262,27 @@ def pio():
     return shutil.which("pio") or str(Path.home() / ".platformio" / "penv" / "bin" / "pio")
 
 
+def symbols(listing):
+    """({symbol: the file it is in}, [(a file, a symbol it uses from elsewhere)]) of what `nm -A` prints."""
+    made, used = {}, []
+    for name, kind, symbol in re.findall(r"^(.+?)\.o:[ \t]*(?:[0-9a-f]+)?[ \t]+([A-Za-z]) (.+)", listing, re.MULTILINE):
+        if kind == "U":
+            used.append((name, symbol))
+        elif kind in "TDBR":
+            made[symbol] = name
+    return made, used
+
+
+def upwards(made, used):
+    """The uses of a symbol that is in a layer above the file's own."""
+    wrong = []
+    for name, symbol in used:
+        layer, other = name.split("/")[0], made.get(symbol, name).split("/")[0]
+        if layer in MAY_USE and other not in MAY_USE[layer]:
+            wrong.append(f"{name} may not use {symbol}, which is in {made[symbol]}")
+    return wrong
+
+
 def calls_upwards(built):
     """What the compiled files of a layer use from one above it. An #include does not show a function that a low layer
     declares and a high one supplies."""
@@ -280,24 +290,12 @@ def calls_upwards(built):
     nm = shutil.which("xtensa-esp32-elf-nm", path=str(tools))
     if not nm:
         return ["the compiler's nm is missing, so the calls between layers were not checked"]
-    names = [path.relative_to(SRC).as_posix() for path in sorted(SRC.rglob("*.cpp"))]
-    listed = subprocess.run([nm, "-A", "-C", *[f"{name}.o" for name in names]], cwd=built, capture_output=True)
-    made, used = {}, []
-    for line in listed.stdout.decode("utf-8", "replace").splitlines():
-        found = re.match(r"(.+?)\.o:\s*(?:[0-9a-f]+)?\s+([A-Za-z]) (.+)", line)
-        if found and found[2] == "U":
-            used.append((found[1], found[3]))
-        elif found and found[2] in "TDBR":
-            made[found[3]] = found[1]
-    if not made or listed.returncode:
-        return ["the compiled files could not be read", *listed.stderr.decode("utf-8", "replace").splitlines()[:5]]
-    return [
-        f"{name} may not use {symbol}, which is in {made[symbol]}"
-        for name, symbol in used
-        if symbol in made
-        and name.split("/")[0] in MAY_USE
-        and made[symbol].split("/")[0] not in MAY_USE[name.split("/")[0]]
-    ]
+    names = [f"{path.relative_to(SRC).as_posix()}.o" for path in sorted(SRC.rglob("*.cpp"))]
+    done = subprocess.run([nm, "-A", "-C", *names], cwd=built, capture_output=True, check=False)
+    made, used = symbols(done.stdout.decode("utf-8", "replace"))
+    if not made or done.returncode:
+        return ["the compiled files could not be read", *done.stderr.decode("utf-8", "replace").splitlines()[:5]]
+    return upwards(made, used)
 
 
 def firmware():
@@ -376,14 +374,16 @@ def there(need):
 
 def carry_out(check, need):
     """(name, what is wrong), printed as soon as it is known."""
-    name, began = check.__name__.replace("_", " "), time.time()
+    name, began = check.__name__.replace("_", " "), time.monotonic()
     if not there(need):
         if os.environ.get("OWLY_ALL_CHECKS"):
             return name, [f"{need} is missing"]
         print(f"-- {name}: skipped, it needs {need} (pip install -r tools/requirements.txt)", flush=True)
         return name, []
     wrong = check()
-    print("\n   ".join([f"{'FAILED' if wrong else 'ok'} {name} ({time.time() - began:.1f} s)", *wrong]), flush=True)
+    print(
+        "\n   ".join([f"{'FAILED' if wrong else 'ok'} {name} ({time.monotonic() - began:.1f} s)", *wrong]), flush=True
+    )
     return name, wrong
 
 

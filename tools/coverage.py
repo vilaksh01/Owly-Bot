@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """How much of the code the tests run, by line and by the ways through it.
@@ -26,10 +27,10 @@ def llvm(tool):
     """The command for a tool of this computer's clang: Xcode hides it, and Debian puts its version in the name."""
     if shutil.which("xcrun"):
         return ["xcrun", tool]
-    folder = subprocess.run(["clang", "-print-prog-name=" + tool], capture_output=True, text=True).stdout.strip()
-    if not shutil.which(folder):
+    path = subprocess.check_output(["clang", f"-print-prog-name={tool}"], text=True).strip()
+    if not shutil.which(path):
         sys.exit(f"{tool} is missing: install llvm")
-    return [folder]
+    return [path]
 
 
 def firmware(folder, missing):
@@ -41,7 +42,9 @@ def firmware(folder, missing):
         "CHECKS": "-O0 -fprofile-instr-generate -fcoverage-mapping",
         "LLVM_PROFILE_FILE": str(folder / "raw"),
     }
-    done = subprocess.run(["sh", str(ROOT / "firmware/test/run.sh")], env=env, capture_output=True, text=True)
+    done = subprocess.run(
+        ["sh", str(ROOT / "firmware/test/run.sh")], env=env, capture_output=True, text=True, check=False
+    )
     if done.returncode:
         sys.exit(done.stdout + done.stderr)
     subprocess.run([*llvm("llvm-profdata"), "merge", folder / "raw", "-o", folder / "data"], check=True)
@@ -54,11 +57,13 @@ def firmware(folder, missing):
             parts = line.split("|", 2)
             if line.startswith("/") or (len(parts) == 3 and parts[1].strip() == "0"):
                 print(line)
-    rows = [(Path(f["filename"]).relative_to(ROOT / "firmware/src").as_posix(), f["summary"]) for f in data["files"]]
-    return [(name, about["lines"]["percent"], about["branches"]["percent"]) for name, about in rows], (
-        data["totals"]["lines"]["percent"],
-        data["totals"]["branches"]["percent"],
-    )
+
+    def percent(about):
+        return about["lines"]["percent"], about["branches"]["percent"]
+
+    source = ROOT / "firmware/src"
+    files = [(Path(f["filename"]).relative_to(source).as_posix(), *percent(f["summary"])) for f in data["files"]]
+    return files, percent(data["totals"])
 
 
 def bridge(folder, missing):
@@ -71,11 +76,12 @@ def bridge(folder, missing):
         capture_output=True,
         text=True,
         stdin=subprocess.DEVNULL,
+        check=False,
     )
     if done.returncode:
         sys.exit(done.stdout + done.stderr)
     subprocess.run([*tool, "json", "-q", data, "-o", folder / "python.json"], cwd=ROOT, check=True)
-    report = json.loads((folder / "python.json").read_text())
+    report = json.loads((folder / "python.json").read_text(encoding="utf-8"))
 
     def percent(about):
         lines, branches = about["num_statements"], about["num_branches"]
@@ -100,7 +106,8 @@ def main():
         for file, lines, branches in sorted(files, key=lambda row: row[2]):
             print(f"{lines:6.1f}% {branches:6.1f}%  {file}")
         print(f"{total[0]:6.1f}% {total[1]:6.1f}%  {name}: lines, branches (at least {FLOORS[name]})\n")
-        low += [name] if total[0] < FLOORS[name][0] or total[1] < FLOORS[name][1] else []
+        if any(reached < floor for reached, floor in zip(total, FLOORS[name])):
+            low.append(name)
     sys.exit("below its floor: " + ", ".join(low) if low else 0)
 
 

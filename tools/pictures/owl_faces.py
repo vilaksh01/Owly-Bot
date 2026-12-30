@@ -102,20 +102,18 @@ def sheet(faces):
 
 
 def main():
-    owly = Device()
-    owly.start()
-    owly.made_up()
     faces = []
-    for mood, name in enumerate(NAMES):
-        print(mood, name)
-        image = face(owly, mood)
-        if image is None:
-            sys.exit(f"every picture of {name} was shifted: nothing was written")
-        faces.append(image)
+    with Device() as owly:
+        owly.made_up()
+        for mood, name in enumerate(NAMES):
+            print(mood, name)
+            image = face(owly, mood)
+            if image is None:
+                sys.exit(f"every picture of {name} was shifted: nothing was written")
+            faces.append(image)
     path = IMAGES / "owl-faces.png"
     sheet(faces).save(path, optimize=True)
     wrote(path)
-    owly.restart()
 
 
 if __name__ == "__main__":

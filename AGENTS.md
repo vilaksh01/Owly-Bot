@@ -15,7 +15,7 @@ change you are making in the table below before you start. Most of the rules are
 - `firmware/test/` has the tests of `core/`, a file for each of its files (`sh firmware/test/run.sh gauge` runs one).
 - `test/` has the Python tests (`python3 -m unittest discover -s test`), `test/emulator` compares pages in the emulator, `test/fuzz`
   gives the firmware messages meant to break it (`make fuzz`), and `test/device` presses a real device over USB (`make device`).
-- `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `coverage.py`, `simulate.py`, and `device.py` and
+- `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `coverage.py`, `simulate.py`, `lang_table.py`, and `device.py` and
   `emulator.py`, with which a program presses an Owly or the emulator. `tools/pictures/` makes the pictures of the documentation.
 - `design/` holds the colours, grid and type, written from the code by `tools/design.py`. Do not edit it by hand.
 - `docs/` has the documentation. The pictures in `docs/images` are captures from a device, made by `tools/pictures/screenshots.py`; those in `docs/images/renders` are 3D

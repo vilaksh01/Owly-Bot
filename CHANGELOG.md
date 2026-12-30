@@ -6,6 +6,9 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
 - A mark on each limit shows how much of its time has passed, so you see whether you will run out before it resets
+- The project's own tools have tests: each check is shown something wrong and has to find it. Fixed: the list of untranslated words
+  left out most of `ui/`
+- Fixed: on Windows `owly.py add` refused an app given as a file
 - Codex's limits and tokens show on Owly like Claude's, with nothing to install, on a Mac, Windows and Linux
 - The firmware's tests are a file for each part of the logic, each test has a name, and one can be run by itself. The battery gauge,
   the plan limits, approvals and adding apps have tests now, and `make coverage` keeps the tests from falling behind the code

@@ -32,10 +32,11 @@ REMOVED = ("python", "os", "io", "package", "require", "dofile", "loadfile", "lo
 
 
 class Stopped(Exception):
-    pass
+    """The program is to end: another one runs now, or its check is over."""
 
 
-def refuse(obj, name, setting):
+def refuse(*_):
+    """No program looks inside an object of Python's."""
     raise AttributeError("not allowed")
 
 
@@ -69,7 +70,7 @@ class Owly:
 
     def alive(self):
         if self.stop:
-            raise Stopped()
+            raise Stopped
 
     def draw(self, *op):
         self.alive()
@@ -92,7 +93,7 @@ class Owly:
                 self.touch(200, 120, True)
                 self.pressed, self.tilt_to = True, (0.4, -0.3, 0.9)
             if self.frames >= self.check_frames:
-                raise Stopped()
+                raise Stopped
             return
         time.sleep(max(0.0, self.shown + 0.033 - time.monotonic()))
         self.shown = time.monotonic()
@@ -107,7 +108,7 @@ class Owly:
         if self.check_frames:  # a program that only waits still has to end
             self.frames += 1
             if self.frames >= self.check_frames:
-                raise Stopped()
+                raise Stopped
 
     def touch(self, x, y, down):
         if down and self.touch_at is None:

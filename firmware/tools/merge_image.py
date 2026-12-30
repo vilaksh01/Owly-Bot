@@ -7,29 +7,13 @@
 Import("env")
 
 
-def merge(source, target, env):
+def merge(env, **_):
     build = env.subst("$BUILD_DIR")
-    parts = []
-    for offset, image in env.get("FLASH_EXTRA_IMAGES", []):
-        parts += [offset, env.subst(image)]
-    parts += [env.subst("$ESP32_APP_OFFSET"), f"{build}/{env.subst('${PROGNAME}')}.bin"]
-    esptool = env.subst("$OBJCOPY")
-    env.Execute(
-        " ".join(
-            [
-                '"$PYTHONEXE"',
-                f'"{esptool}"',
-                "--chip",
-                "esp32",
-                "merge_bin",
-                "-o",
-                f'"{build}/owly-core2-full.bin"',
-                "--flash_size",
-                "16MB",
-            ]
-            + [f'"{part}"' for part in parts]
-        )
-    )
+    parts = [word for offset, image in env.get("FLASH_EXTRA_IMAGES", []) for word in (offset, env.subst(image))]
+    parts += [env.subst("$ESP32_APP_OFFSET"), env.subst("$BUILD_DIR/${PROGNAME}.bin")]
+    tool = f'"$PYTHONEXE" "{env.subst("$OBJCOPY")}" --chip esp32 merge_bin'
+    quoted = " ".join(f'"{part}"' for part in parts)
+    env.Execute(f'{tool} -o "{build}/owly-core2-full.bin" --flash_size 16MB {quoted}')
 
 
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", merge)

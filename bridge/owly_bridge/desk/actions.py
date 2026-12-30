@@ -150,7 +150,7 @@ APPS = {
 
 
 def is_address(target):
-    return bool(re.match(r"[a-z][a-z0-9+.-]+:", target, re.I))  # not a drive letter like C:
+    return bool(re.match(r"[a-z][a-z0-9+.-]+:", target, re.IGNORECASE))  # not a drive letter like C:
 
 
 def open_app(name):
@@ -181,13 +181,11 @@ def open_app(name):
 def upgraded(entries):
     """Entries that are still exactly what an older version wrote get what it should have written; anything you
     changed stays as it is."""
-    out = []
-    for entry in entries:
-        for old, extra in OLD_STARTERS:
-            if entry == old:
-                entry = {**entry, **extra}
-        out.append(entry)
-    return out
+
+    def now(entry):
+        return next(({**entry, **extra} for old, extra in OLD_STARTERS if entry == old), entry)
+
+    return [now(entry) for entry in entries]
 
 
 def load_actions():
@@ -218,7 +216,7 @@ def in_front(action):
     """The action as it applies to the app in front: the first "when" rule that matches replaces the keys or text."""
     for rule in action.get("when") or []:
         try:
-            if isinstance(rule, dict) and re.search(str(rule.get("app", "")), foreground_app() or "", re.I):
+            if isinstance(rule, dict) and re.search(str(rule.get("app", "")), foreground_app() or "", re.IGNORECASE):
                 rest = {k: v for k, v in action.items() if k not in ("keys", "type", "when")}
                 return {**rest, **{k: v for k, v in rule.items() if k in ("keys", "type")}}
         except re.error as error:
@@ -261,6 +259,7 @@ def run_custom(action):
             errors="replace",
             timeout=action.get("timeout", 180),
             cwd=os.path.expanduser(action.get("cwd", "~")),
+            check=False,
         )
         text = (done.stdout or done.stderr).strip()
         return text[-160:] if text else ("Done" if done.returncode == 0 else f"Failed ({done.returncode})")

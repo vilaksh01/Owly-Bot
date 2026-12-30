@@ -112,6 +112,7 @@ def claude_usage(program, folder):
             errors="replace",
             timeout=60,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
         )
         answer = json.loads(done.stdout)
         if answer.get("num_turns") != 0:
@@ -167,7 +168,7 @@ def codexbar_message(text, provider, account):
 def codexbar_read(tool, provider):
     how = ["-p", provider, "--json"] if platform.system() == "Windows" else ["--provider", provider, "--format", "json"]
     try:
-        done = subprocess.run([tool, "usage", *how], capture_output=True, text=True, timeout=60)
+        done = subprocess.run([tool, "usage", *how], capture_output=True, text=True, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     # It can exit with an error and still print a usable answer.

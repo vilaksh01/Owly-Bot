@@ -54,13 +54,23 @@ class Emulator:
             stderr=subprocess.STDOUT,
             env={**os.environ, "OWLY_SIM_CARD": self.card.name, "OWLY_SIM_PORT": str(port)},
         )
-        threading.Thread(target=self.listen, daemon=True).start()
-        self.start()
+        self.listener = threading.Thread(target=self.listen, daemon=True)
+        self.listener.start()
+        try:
+            self.start()
+        except BaseException:
+            self.stop()  # `with` does not call __exit__ for what goes wrong in here
+            raise
         return self
 
     def __exit__(self, *_):
+        self.stop()
+
+    def stop(self):
         self.process.kill()
         self.process.wait()
+        self.listener.join()
+        self.process.stdout.close()
         self.card.cleanup()
 
     def listen(self):
@@ -69,11 +79,14 @@ class Emulator:
 
     def start(self):
         """Wait for its screen, and pass the welcome of a new Owly."""
-        for _ in range(100):
+        end = time.monotonic() + 10
+        while True:
             try:
                 self.ask("/frame")
                 break
             except OSError:
+                if self.process.poll() is not None or time.monotonic() > end:
+                    raise RuntimeError("the emulator did not start:\n" + "\n".join(self.said[-20:])) from None
                 time.sleep(0.1)
         time.sleep(4)  # the start picture
         self.say("touch 39 210")  # Skip
@@ -81,14 +94,15 @@ class Emulator:
 
     def ask(self, path, body=None):
         request = urllib.request.Request(self.address + path, body, {"X-Owly": "1"})
-        return urllib.request.urlopen(request, timeout=5).read()
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            return reply.read()
 
     def say(self, line, until=None, limit=3.0):
         """Type a command, or a message as a dict. Returns what it said, up to a line with `until` in it."""
         start = len(self.said)
         self.ask("/console", (line if isinstance(line, str) else json.dumps(line)).encode())
-        end = time.time() + limit
-        while until and time.time() < end and not any(until in line for line in self.said[start:]):
+        end = time.monotonic() + limit
+        while until and time.monotonic() < end and not any(until in line for line in self.said[start:]):
             time.sleep(0.004)
         return self.said[start:]
 
@@ -100,7 +114,7 @@ class Emulator:
 
     def record(self, seconds, step):
         """Frames at an even pace."""
-        began = time.time()
+        began = time.monotonic()
         for i in range(int(seconds / step)):
-            time.sleep(max(0, began + i * step - time.time()))
+            time.sleep(max(0, began + i * step - time.monotonic()))
             yield self.frame()

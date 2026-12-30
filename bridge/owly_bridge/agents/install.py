@@ -65,7 +65,9 @@ def claude_version():
         program = program or (str(Path(place).expanduser()) if Path(place).expanduser().exists() else None)
     try:
         said = (
-            subprocess.run([program, "--version"], capture_output=True, text=True, timeout=10).stdout if program else ""
+            subprocess.run([program, "--version"], capture_output=True, text=True, timeout=10, check=False).stdout
+            if program
+            else ""
         )
     except (OSError, subprocess.SubprocessError):
         return None

@@ -14,6 +14,8 @@ import re
 import sys
 from pathlib import Path
 
+from lang_table import table
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "firmware/src"
 WORD = re.compile(r"[A-Z][A-Za-z' ,.\-?!]*[a-z?!.]|[A-Z][a-z]+")
@@ -21,21 +23,16 @@ WORD = re.compile(r"[A-Z][A-Za-z' ,.\-?!]*[a-z?!.]|[A-Z][a-z]+")
 
 def strings(code):
     code = re.sub(r"//[^\n]*", "", code)
-    code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
+    code = re.sub(r"/\*.*?\*/", "", code, flags=re.DOTALL)
     code = re.sub(r"'(?:\\.|[^'\\])'", "''", code)
     return re.findall(r'"((?:\\.|[^"\\\n])*)"', code)
 
 
-def translated():
-    text = (SRC / "core/lang.cpp").read_text(encoding="utf-8")
-    return set(re.findall(r'^\s*\{"((?:[^"\\]|\\.)*)", \{', text, re.M))
-
-
 def main():
     pick = sys.argv[1] if len(sys.argv) > 1 else ""
-    known, total = translated(), 0
-    for path in sorted(SRC.glob("apps/*.cpp")) + sorted(SRC.glob("ui/*.cpp")):
-        if pick not in path.name:
+    known, total = table(), 0
+    for path in sorted(SRC.glob("apps/**/*.cpp")) + sorted(SRC.glob("ui/**/*.cpp")):
+        if pick not in path.name or "fonts" in path.parts:
             continue
         words = dict.fromkeys(strings(path.read_text(encoding="utf-8")))  # each once, in order
         missing = [word for word in words if word not in known and len(word) > 2 and WORD.fullmatch(word)]

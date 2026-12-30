@@ -24,7 +24,7 @@ def to_clipboard(text):
         if shutil.which(command[0]):
             # Windows' clip reads UTF-16; the others take UTF-8 whatever the locale says.
             data = text.encode("utf-16" if OS_NAME == "windows" else "utf-8", "replace")
-            return subprocess.run(command, input=data).returncode == 0
+            return subprocess.run(command, input=data, check=False).returncode == 0
     print("no clipboard tool found (install wl-clipboard or xclip)")
     return False
 
@@ -70,7 +70,7 @@ def idle_seconds():
 
 def output(command, timeout=3):
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
         return done.stdout.strip() if done.returncode == 0 else ""
     except (OSError, subprocess.TimeoutExpired):
         return ""
@@ -79,7 +79,7 @@ def output(command, timeout=3):
 def run_ok(command, timeout=6):
     """(worked, what it said when it did not): a player that is asked and does nothing should be heard."""
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, str(error)[:60]
     return done.returncode == 0, (done.stderr or done.stdout).strip().splitlines()[-1][:60] if done.returncode else ""
@@ -89,11 +89,13 @@ def foreground_app():
     """Name of the program in front (window title on Windows and Linux), or ""."""
     try:
         if sys.platform == "darwin":
-            front = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=3).stdout.strip()
+            front = subprocess.run(
+                ["lsappinfo", "front"], capture_output=True, text=True, timeout=3, check=False
+            ).stdout.strip()
             if not front or front.startswith("!!"):  # "!!none": nothing is in front, as when the screen is locked
                 return ""
             out = subprocess.run(
-                ["lsappinfo", "info", "-only", "name", front], capture_output=True, text=True, timeout=3
+                ["lsappinfo", "info", "-only", "name", front], capture_output=True, text=True, timeout=3, check=False
             ).stdout
             return out.split("=")[-1].strip().strip('"')
         if os.name == "nt":
@@ -104,7 +106,7 @@ def foreground_app():
             user32.GetWindowTextW(user32.GetForegroundWindow(), title, 200)
             return title.value
         return subprocess.run(
-            ["xdotool", "getactivewindow", "getwindowname"], capture_output=True, text=True, timeout=3
+            ["xdotool", "getactivewindow", "getwindowname"], capture_output=True, text=True, timeout=3, check=False
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError, AttributeError):
         return ""

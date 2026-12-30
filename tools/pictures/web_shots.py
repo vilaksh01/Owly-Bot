@@ -14,10 +14,10 @@ import subprocess
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-ROOT = Path(__file__).resolve().parents[2]
+from tools.pictures import IMAGES, ROOT, wrote
+
 PROGRAM = """-- A dot that follows the way you tilt Owly.
 -- by: nightjar
 while true do
@@ -62,7 +62,7 @@ class Device(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
-        app = "app" in parse_qs(url.query) and parse_qs(url.query)["app"] == ["1"]
+        app = parse_qs(url.query).get("app") == ["1"]
         answers = {
             "/api/status": STATUS,
             "/api/scripts": ["tilt.lua", "rain.lua", "dice.lua"] if app else ["hello.lua"],
@@ -100,8 +100,8 @@ def main():
     )
     server = ThreadingHTTPServer(("127.0.0.1", 0), Device)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    for name, tab, height in (("web-home", "Home", 860), ("web-code", "Scripts", 860)):
-        out = ROOT / "docs/images" / f"{name}.png"
+    for name, tab in (("web-home", "Home"), ("web-code", "Scripts")):
+        out = IMAGES / f"{name}.png"
         with tempfile.TemporaryDirectory() as profile:
             subprocess.run(
                 [
@@ -110,7 +110,7 @@ def main():
                     "--disable-gpu",
                     "--hide-scrollbars",
                     f"--user-data-dir={profile}",
-                    f"--window-size=1100,{height}",
+                    "--window-size=1100,860",
                     "--virtual-time-budget=4000",
                     f"--screenshot={out}",
                     f"http://127.0.0.1:{server.server_port}/?tab={tab}",
@@ -119,7 +119,7 @@ def main():
                 capture_output=True,
                 timeout=60,
             )
-        print("wrote", out.relative_to(ROOT), f"({out.stat().st_size // 1024} KB)")
+        wrote(out)
     server.shutdown()
 
 

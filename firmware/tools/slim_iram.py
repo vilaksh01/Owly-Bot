@@ -12,10 +12,10 @@ framework = Path(env.PioPlatform().get_package_dir("framework-arduinoespressif32
 folder = Path(env.subst("$BUILD_DIR"), "ld")
 folder.mkdir(parents=True, exist_ok=True)
 
-lines = (framework / "tools/sdk/esp32/ld/sections.ld").read_text().split("\n")
+lines = (framework / "tools/sdk/esp32/ld/sections.ld").read_text(encoding="utf-8").split("\n")
 rule = "*libesp_ringbuf.a:(.literal .literal.* .text .text.*)"
 assert sum(line.strip() == rule for line in lines) == 1, "sections.ld changed: check tools/slim_iram.py"
 patched = [line.replace("*libesp_ringbuf.a ", "") for line in lines if line.strip() != rule]
-(folder / "sections.ld").write_text("\n".join(patched))
+(folder / "sections.ld").write_text("\n".join(patched), encoding="utf-8")
 
 env.Prepend(LIBPATH=[str(folder)])

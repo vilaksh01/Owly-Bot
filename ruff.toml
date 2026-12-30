@@ -5,7 +5,10 @@ line-length = 120
 target-version = "py39"
 
 [lint]
-select = ["E", "W", "F", "I", "N", "B", "C4", "C90", "UP", "SIM", "RET", "PIE", "PLE", "ASYNC", "RUF"]
+select = [
+  "E", "W", "F", "I", "N", "B", "C4", "C90", "UP", "SIM", "RET", "PIE", "PLE", "PLW", "ASYNC", "RUF",
+  "EXE", "FURB", "RSE", "PERF401",
+]
 ignore = [
   "RUF001", "RUF002", "RUF003",  # the words on screen are in ten languages
   "RUF005",                      # a + b reads as well as [*a, *b]

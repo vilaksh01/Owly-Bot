@@ -13,6 +13,7 @@ import time
 
 from tools.device import Device
 from tools.pictures import IMAGES, wrote
+from tools.pictures.made_up import busy
 
 DARK, LIGHT = 1, 2
 # The appearance and the colour (its place in THEMES) of each picture. Owly has eleven themes, and showing several is
@@ -65,31 +66,7 @@ def quiet_pages(owly, camera):
 
 
 def busy_pages(owly, camera):
-    owly.send(cmd="note", app="Mail", title="Build passed", body="main is green again after the last fix.")
-    owly.send(cmd="note", app="Calendar", title="Stand-up at 10:00", body="Daily, 15 minutes.")
-    owly.say("music Night Drive")  # the console's test song: it is not counted in the music history
-    owly.send(
-        cmd="agent",
-        sid="demo-1",
-        agent="claude",
-        host="laptop",
-        state="running",
-        proj="owly",
-        task="Add swipe to clear",
-        msg="Editing ui.cpp",
-        todo={"done": 2, "total": 4, "now": "Test on the device"},
-    )
-    owly.send(
-        cmd="agent",
-        sid="demo-2",
-        agent="codex",
-        host="desktop",
-        state="waiting",
-        proj="site",
-        task="Write the release notes",
-        msg="Needs you",
-    )
-    time.sleep(8)  # let the pop-ups go
+    busy(owly)
     for number, name in ((0, "home-busy"), (3, "agents"), (2, "inbox")):
         camera.page(number, name)
 
@@ -140,13 +117,11 @@ def the_rest(owly, camera):
 
 
 def main():
-    owly = Device()
-    owly.start()
-    owly.made_up()
-    camera = Camera(owly)
-    for part in (quiet_pages, busy_pages, weather, cards, the_rest):
-        part(owly, camera)
-    owly.restart()
+    with Device() as owly:
+        owly.made_up()
+        camera = Camera(owly)
+        for part in (quiet_pages, busy_pages, weather, cards, the_rest):
+            part(owly, camera)
 
 
 if __name__ == "__main__":

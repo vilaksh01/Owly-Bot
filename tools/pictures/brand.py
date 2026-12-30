@@ -13,12 +13,9 @@ those pictures change:
 import base64
 import json
 import re
-from pathlib import Path
 
-from tools.pictures import owlhand
+from tools.pictures import IMAGES, ROOT, owlhand
 
-ROOT = Path(__file__).resolve().parents[2]
-IMAGES = ROOT / "docs" / "images"
 OUT = IMAGES / "brand"
 
 THEMES = [
@@ -193,19 +190,19 @@ def dress(path, line, colour, mood):
     """Gives a page its header in place of the plain title, and the links at its foot. Running it again changes nothing."""
     page = ROOT / path
     text = page.read_text(encoding="utf-8")
-    slug = path[:-3].replace("/", "-").replace("_", "-").lower()
+    name = path[:-3].replace("/", "-").replace("_", "-").lower()
     up = "../" * path.count("/")
-    head = re.search(r'^# (.+)$|^<h1 align="center"><img src="[^"]+" alt="([^"]+)"', text, re.M)
+    head = re.search(r'^# (.+)$|^<h1 align="center"><img src="[^"]+" alt="([^"]+)"', text, re.MULTILINE)
     title = head.group(1) or head.group(2)
-    (OUT / "pages" / f"{slug}.svg").write_text(header(title, line, colour, mood) + "\n", encoding="utf-8")
+    (OUT / "pages" / f"{name}.svg").write_text(header(title, line, colour, mood) + "\n", encoding="utf-8")
     if head.group(1):
-        image = f'<h1 align="center"><img src="{up}docs/images/brand/pages/{slug}.svg" alt="{title}" width="100%"></h1>'
+        image = f'<h1 align="center"><img src="{up}docs/images/brand/pages/{name}.svg" alt="{title}" width="100%"></h1>'
         text = text[: head.start()] + image + text[head.end() :]
     text = text.split(FOOTER)[0].rstrip() + "\n"
     if path not in NO_FOOTER:
         links = " &nbsp;·&nbsp; ".join(
-            f'<a href="{up}{target}">{name}</a>'
-            for name, target in (
+            f'<a href="{up}{target}">{words}</a>'
+            for words, target in (
                 ("Owly", "README.md"),
                 ("All pages", "docs/README.md"),
                 ("User guide", "docs/USER_GUIDE.md"),

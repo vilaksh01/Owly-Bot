@@ -13,6 +13,7 @@ import time
 
 from tools.device import Device
 from tools.pictures import IMAGES
+from tools.pictures.made_up import busy
 
 SCREENS = IMAGES / "screens"
 PAGES = (
@@ -64,33 +65,10 @@ def quiet_screens(owly, gallery):
 
 
 def busy_screens(owly, gallery):
-    owly.send(cmd="note", app="Mail", title="Build passed", body="main is green again after the last fix.")
-    owly.send(cmd="note", app="Calendar", title="Stand-up at 10:00", body="Daily, 15 minutes.")
-    owly.send(
-        cmd="agent",
-        sid="d1",
-        agent="claude",
-        host="laptop",
-        state="running",
-        proj="owly",
-        task="Add swipe to clear",
-        msg="Editing ui.cpp",
-        todo={"done": 2, "total": 4, "now": "Test on the device"},
-    )
-    owly.send(
-        cmd="agent",
-        sid="d2",
-        agent="codex",
-        host="desktop",
-        state="waiting",
-        proj="site",
-        task="Write the release notes",
-        msg="Release notes",
-    )
-    time.sleep(8)  # let the pop-ups go
+    busy(owly)
     gallery.take("inbox", "page 2")
     gallery.take("agents", "page 3")
-    gallery.take("player", "music Night Drive", "page 4")
+    gallery.take("player", "page 4")
     owly.say("music off")
 
 
@@ -110,13 +88,11 @@ def over_everything(owly, gallery):
 
 def main():
     SCREENS.mkdir(exist_ok=True)
-    owly = Device()
-    owly.start()
-    owly.made_up()
-    gallery = Gallery(owly)
-    for part in (quiet_screens, busy_screens, over_everything):
-        part(owly, gallery)
-    owly.restart()
+    with Device() as owly:
+        owly.made_up()
+        gallery = Gallery(owly)
+        for part in (quiet_screens, busy_screens, over_everything):
+            part(owly, gallery)
     if gallery.failed:
         sys.exit("fix these screens: " + ", ".join(gallery.failed))
     print("every screen passed the audit")

@@ -42,7 +42,7 @@ def git_changes(folder):
 
     def ask(*command):
         try:
-            done = subprocess.run(git + list(command), capture_output=True, timeout=5)
+            done = subprocess.run(git + list(command), capture_output=True, timeout=5, check=False)
         except (OSError, subprocess.TimeoutExpired):
             return None
         return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
@@ -89,6 +89,7 @@ def git_log(folder, most=8):
             ],
             capture_output=True,
             timeout=5,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return []

@@ -44,7 +44,7 @@ def themes():
     block = block[: block.index("\n};")]
     result = []
     # Each theme: {"Name", accent, <dark>, <light>, only}, where a side is a constant, {} or seven colours.
-    for match in re.finditer(r'\{"(\w[\w -]*)",\s*(0x[0-9A-Fa-f]{6}),\s*(.*?),\s*(\d)\},', block, re.S):
+    for match in re.finditer(r'\{"(\w[\w -]*)",\s*(0x[0-9A-Fa-f]{6}),\s*(.*?),\s*(\d)\},', block, re.DOTALL):
         name, accent, sides, only = match.groups()
         parts = re.findall(r"\{[^{}]*\}|\w+_", sides)
         sides = []
@@ -76,7 +76,7 @@ def rules():
 
 
 def icons():
-    body = re.search(r"enum class Icon : uint8_t \{(.*?)\};", KIT_H, re.S).group(1)
+    body = re.search(r"enum class Icon : uint8_t \{(.*?)\};", KIT_H, re.DOTALL).group(1)
     return re.findall(r"\b([A-Z]\w+)\b", re.sub(r"//[^\n]*", "", body))
 
 
@@ -192,9 +192,8 @@ def files():
 def main():
     wanted = files()
     if "--check" in sys.argv[1:]:
-        stale = [
-            n for n, text in wanted.items() if not (OUT / n).exists() or (OUT / n).read_text(encoding="utf-8") != text
-        ]
+        written = {path.name: path.read_text(encoding="utf-8") for path in OUT.glob("*") if path.name in wanted}
+        stale = [name for name, text in wanted.items() if written.get(name) != text]
         if stale:
             print("design/ is out of date, run tools/design.py:", ", ".join(stale))
         return 1 if stale else 0

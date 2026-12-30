@@ -16,5 +16,5 @@ def ago(seconds):
 def one_line(text, limit):
     """Text for a small screen: no Markdown marks, no line breaks."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", str(text or ""))  # links keep their words
-    text = re.sub(r"[`*#>]+|^\s*[-+] ", " ", text, flags=re.M)
+    text = re.sub(r"[`*#>]+|^\s*[-+] ", " ", text, flags=re.MULTILINE)
     return " ".join(text.split())[:limit]

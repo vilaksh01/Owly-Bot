@@ -14,8 +14,9 @@ firmware = Path(env["PROJECT_DIR"])
 
 def git(*args):
     try:
-        return subprocess.run(["git", *args], cwd=firmware, capture_output=True, text=True, timeout=10).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
+        said = subprocess.run(["git", *args], cwd=firmware, capture_output=True, text=True, timeout=10, check=True)
+        return said.stdout.strip()
+    except (OSError, subprocess.SubprocessError):  # no git, or not a git folder
         return ""
 
 

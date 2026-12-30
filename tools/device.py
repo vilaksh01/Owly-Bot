@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-"""An Owly on the USB cable: press its screen and read what it shows, through the test commands of its serial console.
+"""An Owly on the USB cable: press its screen and read what it shows, through its console's test commands.
 
-Opening the port restarts the device. `demo` clears your own content from the screen until the next restart.
-Needs pyserial. OWLY_SERIAL chooses the port when there are several.
+    with Device() as owly:
+        owly.made_up()
+        owly.picture().show()
+
+Opening the port restarts the device, and so does leaving the `with`. Until then `demo` keeps your own content off the
+screen. Needs pyserial. OWLY_SERIAL chooses the port when there are several.
 """
 
-import glob
 import json
 import os
 import re
@@ -15,17 +18,16 @@ import time
 
 WIDTH, HEIGHT = 320, 240
 FAULT = re.compile(r"Guru|task_wdt|abort\(\)|^rst:|Backtrace")
+USB_CHIPS = (0x10C4, 0x1A86, 0x303A)  # the makers of the USB chips on these boards: Silicon Labs, WCH, Espressif
 STARTS_IN = 8  # seconds from opening the port to a screen that answers
 
 
 def serial_port():
     """The name of the port Owly is on, or a way out that says what to do."""
+    from serial.tools import list_ports
+
     chosen = os.environ.get("OWLY_SERIAL")
-    found = (
-        [chosen]
-        if chosen
-        else [name for pattern in ("/dev/cu.usbserial*", "/dev/ttyUSB*", "/dev/ttyACM*") for name in glob.glob(pattern)]
-    )
+    found = [chosen] if chosen else sorted(port.device for port in list_ports.comports() if port.vid in USB_CHIPS)
     if not found:
         sys.exit("no serial port: plug Owly in, or set OWLY_SERIAL")
     return found[0]
@@ -40,6 +42,14 @@ class Device:
         self.port.dtr = self.port.rts = False
         self.port.open()
         self.faults = []  # what it said that no working device says
+
+    def __enter__(self):
+        self.start()
+        return self
+
+    def __exit__(self, *_):
+        self.restart()  # your own content is back on its screen, also when something went wrong
+        self.close()
 
     def start(self):
         time.sleep(STARTS_IN)
@@ -65,8 +75,8 @@ class Device:
         while self.port.in_waiting:
             self.line()
         self.port.write((command + "\n").encode())
-        lines, end = [], time.time() + wait
-        while time.time() < end and not (until and lines and lines[-1].startswith(until)):
+        lines, end = [], time.monotonic() + wait
+        while time.monotonic() < end and not (until and lines and lines[-1].startswith(until)):
             line = self.line()
             if line:
                 lines.append(line)
@@ -101,8 +111,8 @@ class Device:
         return all(any(part in text for text in everything) for part in words)
 
     def wait_for(self, words, limit=8.0):
-        end = time.time() + limit
-        while time.time() < end:
+        end = time.monotonic() + limit
+        while time.monotonic() < end:
             if self.shows(words):
                 return True
             time.sleep(0.3)
@@ -117,15 +127,19 @@ class Device:
         """The screen's pixels, two bytes each (RGB565, low byte first)."""
         self.port.reset_input_buffer()
         self.port.write(b"shot\n")
-        end = time.time() + 10
-        while time.time() < end:
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
             line = self.port.readline()
             if line.startswith(b"SHOT "):
                 self.port.timeout = 20
+                size = int(line.split()[1])
                 try:
-                    return self.port.read(int(line.split()[1]))
+                    frame = self.port.read(size)
                 finally:
                     self.port.timeout = 0.3
+                if len(frame) < size:
+                    raise TimeoutError(f"the screenshot stopped after {len(frame)} of {size} bytes")
+                return frame
         raise TimeoutError("no screenshot came back")
 
     def picture(self):
@@ -151,8 +165,8 @@ class Device:
 
     def linked(self, limit=45.0):
         """Wait until a computer's bridge is connected."""
-        end = time.time() + limit
-        while time.time() < end:
+        end = time.monotonic() + limit
+        while time.monotonic() < end:
             if any("bridge=1" in line for line in self.say("who", 1)):
                 return True
         return False

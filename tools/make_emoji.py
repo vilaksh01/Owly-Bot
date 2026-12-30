@@ -19,35 +19,32 @@ from pathlib import Path
 from PIL import Image
 
 SIZE = 20
+OUT = Path(__file__).resolve().parent.parent / "firmware/assets/emoji.bin"
+
+
+def pictures(folder):
+    """{code point: its picture}, in order."""
+    named = ((re.fullmatch(r"(?:emoji_u)?([0-9a-f]{4,6})(?:_fe0f)?", path.stem), path) for path in folder.glob("*.png"))
+    return dict(sorted((int(match[1], 16), path) for match, path in named if match))
+
+
+def rgb565a8(path):
+    image = Image.open(path).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
+    rgba = image.tobytes()
+    pixels = zip(rgba[0::4], rgba[1::4], rgba[2::4])
+    return b"".join(struct.pack("<H", r >> 3 << 11 | g >> 2 << 5 | b >> 3) for r, g, b in pixels) + rgba[3::4]
 
 
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    found = {}
-    for f in Path(sys.argv[1]).glob("*.png"):
-        m = re.fullmatch(r"(?:emoji_u)?([0-9a-f]{4,6})(?:_fe0f)?", f.stem)
-        if m:
-            found[int(m.group(1), 16)] = f
+    found = pictures(Path(sys.argv[1]))
     if not found:
-        sys.exit("No pictures found.")
-    codes = sorted(found)
-    out = bytearray(b"EMJ1" + struct.pack("<HH", len(codes), SIZE))
-    for c in codes:
-        out += struct.pack("<I", c)
-    for c in codes:
-        im = Image.open(found[c]).convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
-        px = im.load()
-        colour, alpha = bytearray(), bytearray()
-        for y in range(SIZE):
-            for x in range(SIZE):
-                r, g, b, a = px[x, y]
-                colour += struct.pack("<H", (r >> 3) << 11 | (g >> 2) << 5 | b >> 3)
-                alpha.append(a)
-        out += colour + alpha
-    target = Path(__file__).resolve().parent.parent / "firmware/assets/emoji.bin"
-    target.write_bytes(out)
-    print(f"{len(codes)} emoji, {len(out)} bytes -> {target}")
+        sys.exit("no pictures found")
+    head = b"EMJ1" + struct.pack(f"<HH{len(found)}I", len(found), SIZE, *found)
+    out = head + b"".join(rgb565a8(path) for path in found.values())
+    OUT.write_bytes(out)
+    print(f"{len(found)} emoji, {len(out)} bytes -> {OUT}")
 
 
 if __name__ == "__main__":

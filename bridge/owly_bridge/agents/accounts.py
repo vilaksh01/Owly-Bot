@@ -22,10 +22,8 @@ def claude_accounts(extra=()):
         *sorted(home.glob(".claude-*")),
         *sorted(home.glob(".claude_*")),
     ]
-    for folder in others:
-        if folder:
-            folder = Path(folder).expanduser()
-            places.append((folder, folder / ".claude.json"))
+    folders = [Path(other).expanduser() for other in others if other]
+    places += [(folder, folder / ".claude.json") for folder in folders]
     found, seen = [], set()
     for folder, path in places:
         if folder in seen:

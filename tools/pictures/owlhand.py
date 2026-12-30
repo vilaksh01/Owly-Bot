@@ -151,13 +151,13 @@ def width(text, cap):
 
 def write(text, x, base, cap, colour):
     """An SVG group with the words written from x, standing on `base`, capitals `cap` high."""
-    s, paths = cap / 52, []
+    s, path = cap / 52, ""
     for c in text:
         wide, strokes = G[c]  # a letter this hand does not have is an error, not a question mark on a page
         for stroke in strokes:
-            paths.append("M" + "L".join(f"{x + px * s:.1f} {base - py * s:.1f}" for px, py in stroke))
+            path += "M" + "L".join(f"{x + px * s:.1f} {base - py * s:.1f}" for px, py in stroke)
         x += (wide + ADVANCE) * s
     return (
-        f'<path d="{"".join(paths)}" fill="none" stroke="{colour}" stroke-width="{STROKE * s:.1f}" '
+        f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="{STROKE * s:.1f}" '
         f'stroke-linecap="round" stroke-linejoin="round"/>'
     )

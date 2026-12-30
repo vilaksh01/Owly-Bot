@@ -96,6 +96,7 @@ def mac_where(build=False):
             capture_output=True,
             text=True,
             timeout=240,
+            check=False,
         )
     if done.returncode:
         try:

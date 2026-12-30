@@ -43,7 +43,7 @@ def run_game(args):
         )
         try:
             answer = subprocess.run(
-                ["claude", "-p", question], capture_output=True, text=True, timeout=60
+                ["claude", "-p", question], capture_output=True, text=True, timeout=60, check=False
             ).stdout.lower()
             found = [i for i, word in enumerate(OBJECTS) if word in answer]
             if len(found) == 1:

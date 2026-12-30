@@ -82,7 +82,7 @@ def keys_of(spec):
 
 
 def checked(command):
-    done = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    done = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
     if done.returncode != 0:
         raise OSError((done.stderr or "failed").strip()[:120])
 
