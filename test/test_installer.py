@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-"""The Mac and Linux installer, fetching from a release on this machine. Run: python test/test_installer.py"""
+"""The installers, fetching from a release on this machine, and the one file they install."""
+
 import functools
 import hashlib
 import http.server
@@ -8,76 +9,159 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
-from pathlib import Path
+import unittest
 
-BRIDGE = Path(__file__).resolve().parent.parent / "bridge"
+from support import BRIDGE, FolderCase
+import pack
+
 STAND_IN = """#!/bin/sh
-# Makes a virtual environment whose python only prints what it was asked to do.
+# In place of python3: makes a virtual environment whose python only prints what it was asked to do.
 if [ "$1" = -m ] && [ "$2" = venv ]; then
   mkdir -p "$3/bin"; printf '#!/bin/sh\\necho "py $*"\\n' > "$3/bin/python"; chmod +x "$3/bin/python"
 fi
 """
-failed = []
 
 
-def install(root, release):
-    home = root / "home"
-    shutil.rmtree(home, ignore_errors=True)
-    home.mkdir()
-    # Piped in, as `curl ... | sh` does, and with no terminal to ask anything on.
-    done = subprocess.run(
-        ["sh"], input=(BRIDGE / "install-mac-linux.sh").read_bytes(), cwd=root, capture_output=True,
-        env=dict(os.environ, HOME=str(home), PATH=f"{root / 'bin'}:{os.environ['PATH']}",
-                 OWLY_RELEASE_URL=release), start_new_session=True)
-    return done, home / ".owly" / "bridge" / "owly.py"
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
 
 
-def check(name, good):
-    if not good:
-        failed.append(name)
-        print("FAIL", name)
+class ReleaseCase(FolderCase):
+    """A test with a release to download, at self.url."""
+
+    def setUp(self):
+        super().setUp()
+        self.program = pack.packed()
+        self.release = self.folder / "release"
+        self.release.mkdir()
+        (self.release / "owly.py").write_bytes(self.program)
+        (self.release / "owly.py.sha256").write_text(hashlib.sha256(self.program).hexdigest() + "  owly.py\n")
+        self.server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), functools.partial(Quiet, directory=str(self.release))
+        )
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.stop_server)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+    def stop_server(self):
+        self.server.shutdown()
+        self.server.server_close()  # otherwise the port still accepts, and the download waits
 
 
-def main():
-    if not shutil.which("sh") or not shutil.which("curl"):
-        print("skipped: installer (needs sh and curl)")
-        return 0
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        (root / "bin").mkdir()
-        (root / "bin" / "python3").write_text(STAND_IN)
-        (root / "bin" / "python3").chmod(0o755)
-        release = root / "release"
-        release.mkdir()
-        program = (BRIDGE / "owly.py").read_bytes()
-        (release / "owly.py").write_bytes(program)
-        (release / "owly.py.sha256").write_text(hashlib.sha256(program).hexdigest() + "  owly.py\n")
-        class Quiet(http.server.SimpleHTTPRequestHandler):
-            def log_message(self, *args):
-                pass
+@unittest.skipUnless(shutil.which("sh") and shutil.which("curl"), "needs sh and curl")
+@unittest.skipIf(os.name == "nt", "for a Mac or Linux")
+class MacAndLinux(ReleaseCase):
+    def setUp(self):
+        super().setUp()
+        for name in ("home", "bin"):
+            (self.folder / name).mkdir()
+        (self.folder / "bin" / "python3").write_text(STAND_IN)
+        (self.folder / "bin" / "python3").chmod(0o755)
+        self.installed = self.folder / "home/.owly/bridge/owly.py"
 
-        handler = functools.partial(Quiet, directory=str(release))
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        url = f"http://127.0.0.1:{server.server_port}"
+    def install(self, script=None, path=()):
+        """Run it with no terminal to ask on: piped in, as `curl ... | sh` does, or from a file."""
+        env = {
+            **os.environ,
+            "HOME": str(self.folder / "home"),
+            "OWLY_RELEASE_URL": self.url,
+            "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}",
+        }
+        script = script or (BRIDGE / "install-mac-linux.sh").read_bytes()
+        done = subprocess.run(
+            ["sh", *path], input=script, cwd=self.folder, capture_output=True, env=env, start_new_session=True
+        )
+        return done.returncode, (done.stdout + done.stderr).decode()
 
-        done, installed = install(root, url)
-        check("installs from the release", done.returncode == 0 and installed.read_bytes() == program)
-        check("starts the bridge when nothing is asked", b"owly.py run" in done.stdout)
+    def test_installs_from_the_release_and_starts(self):
+        code, said = self.install()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.installed.read_bytes(), self.program)
+        self.assertIn("owly.py run", said)
+        self.assertEqual(sorted(path.name for path in self.installed.parent.iterdir()), ["owly.py", "venv"])
 
-        (release / "owly.py").write_bytes(program + b"\n# changed\n")
-        done, installed = install(root, url)
-        check("refuses a download that does not match", done.returncode != 0 and not installed.exists())
+    def test_a_download_that_does_not_match_changes_nothing(self):
+        self.installed.parent.mkdir(parents=True)
+        self.installed.write_text("the one before")
+        (self.release / "owly.py").write_bytes(self.program + b"\n# changed\n")
+        code, said = self.install()
+        self.assertNotEqual(code, 0)
+        self.assertIn("does not match", said)
+        self.assertEqual(self.installed.read_text(), "the one before")
+        self.assertEqual([path.name for path in self.installed.parent.iterdir()], ["owly.py"])
 
-        server.shutdown()
-        server.server_close()  # otherwise the port still accepts, and the download waits
-        done, installed = install(root, url)
-        check("says so when it cannot download", done.returncode != 0 and b"Could not download" in done.stdout)
-    print("installer:", "FAILED " + ", ".join(failed) if failed else "all passed")
-    return 1 if failed else 0
+    def test_says_so_when_it_cannot_download(self):
+        self.stop_server()
+        code, said = self.install()
+        self.assertNotEqual(code, 0)
+        self.assertIn("Could not download", said)
+
+    def test_a_script_cut_short_does_nothing(self):
+        whole = (BRIDGE / "install-mac-linux.sh").read_bytes()
+        self.install(whole[: -len(b"main\n")])
+        self.assertFalse(self.installed.parent.exists())
+
+    def test_from_an_owly(self):
+        (self.release / "bridge").mkdir()
+        (self.release / "bridge" / "owly.py").write_bytes(self.program)
+        script = (BRIDGE / "install-mac-linux.sh").read_text()
+        script = script.replace("__OWLY__", self.url[len("http://") :]).replace("__CODE__", "3A7F")
+        code, said = self.install(script.encode())
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.installed.read_bytes(), self.program)
+        self.assertIn("owly.py device 3A7F", said)
+
+    def test_from_a_folder_with_the_program(self):
+        shutil.copy(BRIDGE / "install-mac-linux.sh", self.folder / "install.sh")
+        (self.folder / "owly.py").write_bytes(b"beside it")
+        code, said = self.install(path=[str(self.folder / "install.sh")])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.installed.read_bytes(), b"beside it")
+
+
+@unittest.skipUnless(os.name == "nt" and os.environ.get("CI"), "installs for real: only on a Windows machine of the CI")
+class Windows(ReleaseCase):
+    def test_installs_from_the_release(self):
+        script = self.folder / "install-owly.cmd"
+        shutil.copy(BRIDGE / "install-windows.cmd", script)
+        env = {
+            **os.environ,
+            "OWLY_RELEASE_URL": self.url,
+            "LOCALAPPDATA": str(self.folder / "local"),
+            "APPDATA": str(self.folder / "roaming"),
+            "USERPROFILE": str(self.folder),
+        }
+        log = self.folder / "log.txt"
+        # Into a file: the bridge it starts keeps the output open.
+        with log.open("wb") as out:
+            subprocess.run(["cmd", "/c", str(script)], input=b"NN\r\n", stdout=out, stderr=out, env=env, timeout=300)
+        said = log.read_text(errors="replace")
+        self.assertIn("Done.", said)
+        self.assertEqual((self.folder / "local/Owly/owly.py").read_bytes(), self.program, said)
+
+
+class Packed(FolderCase):
+    def run_it(self, *args):
+        file = self.folder / "owly.py"
+        file.write_bytes(pack.packed())
+        return subprocess.run([sys.executable, str(file), *args], capture_output=True, text=True, cwd=self.folder)
+
+    def test_one_file_runs_by_itself(self):
+        self.assertIn("Owly bridge", self.run_it("--version").stdout)
+        self.assertNotEqual(self.run_it("nonsense").returncode, 0)
+
+    def test_hooks_run_the_packed_file(self):
+        done = self.run_it("install", "claude", "--config-dir", str(self.folder / "config"), "--account", "t")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        settings = (self.folder / "config" / "settings.json").read_text()
+        self.assertIn("owly.py", settings)
+        self.assertNotIn("owly_bridge", settings)
+
+    def test_the_same_source_gives_the_same_file(self):
+        self.assertEqual(pack.packed(), pack.packed())
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    unittest.main()

@@ -17,7 +17,13 @@ Writes firmware/src/ui/fonts/owly_{zh,ja,ko}_{12,14,16,20}.c, owly_ko_common_16.
 everyday Korean syllables, for what arrives from a phone) and cjk_chars.txt, which
 tools/check.py compares with lang.cpp so a word with a missing letter is caught.
 """
-import argparse, os, re, subprocess, sys
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANG_CPP = os.path.join(ROOT, "firmware/src/core/lang.cpp")
@@ -25,13 +31,13 @@ OUT = os.path.join(ROOT, "firmware/src/ui/fonts")
 SIZES = [12, 14, 16, 20]
 FONTS = {"zh": "NotoSansSC-Regular.otf", "ja": "NotoSansJP-Regular.otf", "ko": "NotoSansKR-Regular.otf"}
 COLUMN = {"zh": 6, "ja": 7, "ko": 8}  # after English in each row of lang.cpp: es fr de pt fil id zh ja ko
-NAMES = re.compile(r'names\[LANGS\] = \{(.*?)\};', re.S)
+NAMES = re.compile(r"names\[LANGS\] = \{(.*?)\};", re.S)
 PUNCTUATION = "，。、！？：；（）「」『』・～"
 
 
 def table():
     """The translations of lang.cpp, one list of nine strings per row, and the language names."""
-    text = open(LANG_CPP, encoding="utf-8").read()
+    text = Path(LANG_CPP).read_text(encoding="utf-8")
     rows = []
     for line in text.splitlines():
         m = re.match(r'\s*\{"((?:[^"\\]|\\.)*)", \{(.*)\}\},\s*$', line)
@@ -69,9 +75,26 @@ def korean_everyday():
 
 
 def convert(converter, font, chars, size, bpp, name):
-    command = converter + ["--font", font, "--symbols", "".join(chars), "--size", str(size), "--bpp", str(bpp),
-                           "--no-kerning", "--no-compress", "--format", "lvgl", "--lv-include", "lvgl.h",
-                           "--lv-font-name", name, "-o", os.path.join(OUT, name + ".c")]
+    command = converter + [
+        "--font",
+        font,
+        "--symbols",
+        "".join(chars),
+        "--size",
+        str(size),
+        "--bpp",
+        str(bpp),
+        "--no-kerning",
+        "--no-compress",
+        "--format",
+        "lvgl",
+        "--lv-include",
+        "lvgl.h",
+        "--lv-font-name",
+        name,
+        "-o",
+        os.path.join(OUT, name + ".c"),
+    ]
     subprocess.run(command, check=True)
     # The converter writes its command line into the file: keep this computer's folders out of it.
     path = os.path.join(OUT, name + ".c")
@@ -103,7 +126,7 @@ def main():
             convert(converter, path, chars, size, 4, f"owly_{lang}_{size}")
         print(f"{lang}: {len(chars)} letters")
     convert(converter, os.path.join(args.fonts, FONTS["ko"]), korean_everyday(), 16, 2, "owly_ko_common_16")
-    open(os.path.join(OUT, "cjk_chars.txt"), "w", encoding="utf-8").write("\n".join(record) + "\n")
+    Path(OUT, "cjk_chars.txt").write_text("\n".join(record) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

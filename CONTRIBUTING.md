@@ -31,7 +31,7 @@ Bigger, and worth talking about first: the simulator and the other items in the 
 ## Build and test
 
     git clone https://github.com/vilaksh01/Owly-Bot && cd Owly-Bot
-    pip install -r tools/requirements.txt   # once, for the simulator
+    pip install -r tools/requirements.txt   # once: the simulator, ruff and shellcheck
     python3 tools/check.py --quick          # a few seconds: logic tests, examples, layers, fonts
     python3 tools/check.py                  # everything a change has to pass (builds the firmware)
 
@@ -41,9 +41,9 @@ letter, and looks for keys that should not be committed. GitHub runs the same co
 
 - Without a device: `sh firmware/test/run.sh` runs the logic on your computer.
 - With one: `cd firmware && pio run -t upload`. Installing freezes the screen for about a minute.
-- `python firmware/tools/screenshots.py` retakes the pictures in `docs/images` with made-up content.
-- The tests ending in `_e2e.py` press buttons on a real device over USB. Stop the bridge first and do not touch the
-  screen while they run.
+- `python3 -m tools.pictures.screenshots` retakes the pictures in `docs/images` with made-up content.
+- `python3 -m unittest discover -s test/device` presses the buttons of a real device over USB. Stop the bridge first and do not
+  touch the screen while it runs.
 
 ## How a change gets in
 

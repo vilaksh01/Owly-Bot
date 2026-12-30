@@ -6,7 +6,11 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
 - The firmware's layers have no exceptions left. The screen's one file of 2,260 lines is now a dozen, the web page is apart from
-  Wi-Fi, and the bridge's longest functions are split. Fixed: the bridge could lose a request from Owly before it was done
+  Wi-Fi. Fixed: the bridge could lose a request from Owly before it was done
+- The computer side is a package of small modules, where it was one file of 3,400 lines. You still download one `owly.py`, less than
+  half the size, and Claude Code waits half as long for each hook
+- An installer that fails or is cut short leaves the bridge you had. Fixed: the Windows installer printed an error as it started
+- The tests are cases of Python's own `unittest`, and one command runs them. `check.py` runs its checks side by side
 - The test commands typed over USB are a table in `console.cpp`, where they were one long `if`. `help` lists them. Messages from a
   computer each have a function of their own too. Fixed: `call on` now shows an answered call
 - Every page that shows news changes only what differs. A new song on Playing takes 19 ms, where it took 132, and news that is not on

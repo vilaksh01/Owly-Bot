@@ -4,7 +4,7 @@
 # owly-core2-full.bin, which a flashing tool writes at address 0 on a new Core2. It needs no
 # PlatformIO to install. It also clears saved settings and pairings, so it is for new units
 # and repairs; updates go through the web page or the card.
-Import("env")  # noqa: F821 (provided by PlatformIO)
+Import("env")
 
 
 def merge(source, target, env):
@@ -14,9 +14,22 @@ def merge(source, target, env):
         parts += [offset, env.subst(image)]
     parts += [env.subst("$ESP32_APP_OFFSET"), f"{build}/{env.subst('${PROGNAME}')}.bin"]
     esptool = env.subst("$OBJCOPY")
-    env.Execute(" ".join(['"$PYTHONEXE"', f'"{esptool}"', "--chip", "esp32", "merge_bin",
-                          "-o", f'"{build}/owly-core2-full.bin"', "--flash_size", "16MB"]
-                         + [f'"{part}"' for part in parts]))
+    env.Execute(
+        " ".join(
+            [
+                '"$PYTHONEXE"',
+                f'"{esptool}"',
+                "--chip",
+                "esp32",
+                "merge_bin",
+                "-o",
+                f'"{build}/owly-core2-full.bin"',
+                "--flash_size",
+                "16MB",
+            ]
+            + [f'"{part}"' for part in parts]
+        )
+    )
 
 
-env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", merge)  # noqa: F821
+env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", merge)

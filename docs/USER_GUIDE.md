@@ -385,7 +385,7 @@ reads after the current step. A finished session isn't listening any more: bring
 **Shortcuts > Continue**.
 
 With a real session we have seen the live view and Steer work. The other buttons have only been tried with a pretend
-session so far (`test/agents_e2e.py`). The model and context numbers come from Claude Code's terminal status line. Owly
+session so far (`test/device/test_agents.py`). The model and context numbers come from Claude Code's terminal status line. Owly
 can't see Claude sessions that run in the cloud.
 
 **Several accounts?** The bridge finds each one in `~/.claude`, `~/.claude-*` and `CLAUDE_CONFIG_DIR` (add more with

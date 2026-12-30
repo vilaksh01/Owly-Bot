@@ -8,14 +8,19 @@
 The full image also covers the place settings are kept, so writing it whole would forget them. Its pieces are written
 apart, around that place, and an Owly that is installed again keeps its settings and pairings.
 """
+
 import json
 import struct
 import sys
 from pathlib import Path
 
 # Name, first byte, and where it ends (None: the rest). Between the last two lie the settings, at 0x9000.
-PIECES = (("bootloader.bin", 0x1000, 0x8000), ("partitions.bin", 0x8000, 0x9000), ("boot_app0.bin", 0xE000, 0x10000),
-          ("owly.bin", 0x10000, None))
+PIECES = (
+    ("bootloader.bin", 0x1000, 0x8000),
+    ("partitions.bin", 0x8000, 0x9000),
+    ("boot_app0.bin", 0xE000, 0x10000),
+    ("owly.bin", 0x10000, None),
+)
 IMAGE, TABLE = 0xE9, b"\xaa\x50"  # how a program and a partition table begin
 
 
@@ -45,8 +50,12 @@ def split(full):
 
 def manifest(version):
     parts = [{"path": name, "offset": start} for name, start, _ in PIECES]
-    return {"name": "Owly", "version": version, "new_install_prompt_erase": True,
-            "builds": [{"chipFamily": "ESP32", "parts": parts}]}
+    return {
+        "name": "Owly",
+        "version": version,
+        "new_install_prompt_erase": True,
+        "builds": [{"chipFamily": "ESP32", "parts": parts}],
+    }
 
 
 def main():

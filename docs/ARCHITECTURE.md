@@ -47,6 +47,21 @@ It does not. `main.cpp` hands it what it needs when it starts:
 | `netBegin(WEB_PAGE)` | The web page, so that Wi-Fi knows nothing about it |
 | `scriptBegin(stayAwake)`, `fxBegin(uiWake)` | How to keep the screen on |
 
+## The computer side
+
+`bridge/owly_bridge/` is a Python package. `cli.py` reads the command and loads only the module that carries it out, because a hook
+runs on every step of an agent.
+
+| Folder | What it does |
+|---|---|
+| `service/` | The part that keeps running. `daemon.py` passes messages between this computer and the device, `link.py` is the Bluetooth or USB line, `session.py` is one agent session from its first hook to its last, and `watch.py` has the loops that look at music, accounts, limits and weather |
+| `agents/` | Coding agents: the hooks and what they report, transcripts, limits, questions, and adding the hooks to an agent's settings |
+| `desk/` | Your own actions, key presses, music and games |
+| the rest | One module for each command (`notes.py`, `place.py`, `doctor.py`, `mcp.py`...), and what they share: `system.py` for what differs between a Mac, Windows and Linux, `client.py` to talk to the service |
+
+A hook is a short-lived program: it sends one line of JSON to the service on a local port and ends. `bridge/pack.py` makes the one
+`owly.py` that people download ([decision 3](DECISIONS.md#3-the-computer-side-is-a-package-handed-out-as-one-file)).
+
 ## Who may change the state
 
 `st`, `cfg` and `np` belong to `loop()`: only code called from it reads or changes them. The other tasks (Bluetooth, the lights,
@@ -56,8 +71,6 @@ sound, a Lua program, the panel) get what they need through a queue, an atomic o
 ## Weak spots
 
 - `ui/`, `apps/`, `services/` and `core/` still call M5Unified for the screen, touch and clock ([PORTING.md](PORTING.md)).
-- The computer bridge is one file, `bridge/owly.py`, because the device hands it out as a single download
-  ([decision 3](DECISIONS.md)).
 
 ## Tests
 

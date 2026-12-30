@@ -9,13 +9,15 @@ change you are making in the table below before you start. Most of the rules are
 - `firmware/src` is the device. `core/` is logic with no hardware and is tested on a computer. `hal/` is hardware, `net/` and
   `services/` are links and background work, `ui/` and `apps/` are screens, and `script/` is Lua. What may use what:
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- `bridge/owly.py` is the computer side. It is one file on purpose, because the device hands it out.
+- `bridge/owly_bridge/` is the computer side: `service/` is what keeps running, `agents/` the coding agents, `desk/` keys, music and
+  games. `bridge/pack.py` packs it into the one `owly.py` that people download.
 - `firmware/sim/` is the emulator: the same firmware on a computer, with stand-ins for the hardware.
-- `test/` has the bridge tests, and `*_e2e.py` files that press a real device over USB.
-- `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `simulate.py`, and `brand.py` and
-  `web_shots.py` for the README's art and web pictures.
+- `test/` has the Python tests (`python3 -m unittest discover -s test`), `test/emulator` compares pages in the emulator, and
+  `test/device` presses a real device over USB.
+- `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `simulate.py`, and `device.py` and
+  `emulator.py`, with which a program presses an Owly or the emulator. `tools/pictures/` makes the pictures of the documentation.
 - `design/` holds the colours, grid and type, written from the code by `tools/design.py`. Do not edit it by hand.
-- `docs/` has the documentation. The pictures in `docs/images` are captures from a device, made by `firmware/tools/screenshots.py`; those in `docs/images/renders` are 3D
+- `docs/` has the documentation. The pictures in `docs/images` are captures from a device, made by `tools/pictures/screenshots.py`; those in `docs/images/renders` are 3D
   renders of the case with such captures on the screen.
 
 ## Check your work
@@ -71,7 +73,7 @@ The checked ones fail `tools/check.py`. A reviewer looks for the rest.
 | Layers | Each layer uses only those below it. Logic with no hardware goes in `core/`, and anything that touches a chip goes in `hal/` | `check.py` layers, decision 1 |
 | Tests | Test behaviour, not methods. A bug gets a test before the fix. Logic runs with sanitizers | `firmware/test/run.sh`, `test/` |
 | Build | `-Werror`, cppcheck, and a size under 90% of the update slot | `check.py` |
-| Style | `.clang-format` (Google style, 120 columns), Python 3.9 or newer with the standard library first, comments that say why | `.editorconfig`, `.clang-format` |
+| Style | `.clang-format` (Google style, 120 columns), `ruff format` and `ruff check` for Python 3.9 or newer with the standard library first, shellcheck, comments that say why | `.editorconfig`, `.clang-format` |
 | Headers | Every first-party file starts with its SPDX licence and copyright line | `check.py` |
 | Words | Short, in the terms phones use, through the one translation table, with no explanatory notes under switches | `check.py` fonts, decision 8 |
 | Look | Colours from the theme, flat shapes, the grid `MARGIN`, `BOTTOM` and `KEY_H`, touch targets of at least 44 px, measured contrast | `audit`, `check.py` design files, decision 6 and 7 |

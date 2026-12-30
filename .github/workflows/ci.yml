@@ -13,6 +13,8 @@ jobs:
           python-version: "3.12"
       - run: pip install platformio -r tools/requirements.txt
       - run: python3 tools/check.py
+        env:
+          OWLY_ALL_CHECKS: 1  # a missing program is a failure here, not a skipped check
       - uses: actions/upload-artifact@v7
         with:
           name: owly-core2
@@ -31,12 +33,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -r tools/requirements.txt
-      - run: python -m py_compile bridge/owly.py
-      - run: python test/test_bridge.py
-      - run: python test/test_notes.py
+      - run: python -m unittest discover -b -s test
       - run: python tools/simulate.py --check examples/01-hello.lua examples/03-move.lua examples/07-pet.lua
-      - run: python test/test_installer.py
-        if: runner.os == 'macOS'
   # Python 3.9 is the oldest the bridge supports (macOS ships it with the command line tools). The runner images no longer
   # carry it, so this job runs in the official image.
   bridge-oldest-python:
@@ -45,7 +43,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: pip install -r tools/requirements.txt
-      - run: python -m py_compile bridge/owly.py
-      - run: python test/test_bridge.py
-      - run: python test/test_notes.py
+      - run: python -m unittest discover -b -s test
       - run: python tools/simulate.py --check examples/01-hello.lua examples/03-move.lua examples/07-pet.lua

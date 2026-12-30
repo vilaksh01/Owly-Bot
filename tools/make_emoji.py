@@ -10,6 +10,7 @@ DIR holds Noto Emoji pictures named emoji_uXXXX.png or just XXXX.png (https://gi
 "EMJ1", the count and the size (u16 each), the code points (u32 each, ascending), then one block per
 picture: size*size RGB565 (little endian) followed by size*size alpha bytes, LVGL's RGB565A8.
 """
+
 import re
 import struct
 import sys

@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- SPDX-FileCopyrightText: 2026 Sumit (vilaksh01) -->
+<!-- The page of tools/simulate.py: it draws what the app drew, and sends back touches, tilts and buttons. -->
+<meta charset="utf-8">
+<title>Owly simulator</title>
+<style>
+  body { margin: 0; padding: 24px; display: grid; justify-items: center; gap: 14px;
+         background: #0b0b0d; color: #f4f4f2; font: 14px system-ui; }
+  #unit { padding: 18px 18px 10px; border-radius: 28px; background: #17171b; }
+  canvas { width: 640px; max-width: 90vw; border-radius: 6px; background: #000; touch-action: none; }
+  nav { display: flex; justify-content: space-around; padding: 12px 0 2px; }
+  button { width: 44px; height: 44px; border: 2px solid #3a3a42; border-radius: 50%; background: none; color: #9c9ca6; }
+  pre { width: 640px; max-width: 90vw; height: 120px; margin: 0; padding: 10px; overflow: auto;
+        border-radius: 12px; background: #17171b; }
+  p { margin: 0; color: #9c9ca6; }
+</style>
+<div id="unit">
+  <canvas width="320" height="210"></canvas>
+  <nav>
+    <button id="again" title="Start again">&#8634;</button>
+    <button disabled></button>
+    <button id="go" title="Right circle">&#9679;</button>
+  </nav>
+</div>
+<pre id="log"></pre>
+<p>Mouse or finger to touch. Arrow keys to tilt. Save the file to run it again.</p>
+<script>
+  const canvas = document.querySelector("canvas");
+  const g = canvas.getContext("2d");
+  const log = document.getElementById("log");
+
+  // ---- what you do
+  const send = (what) => fetch("/input", { method: "POST", body: JSON.stringify(what) });
+
+  let down = false;
+  function touch(event, isDown) {
+    down = isDown;
+    const box = canvas.getBoundingClientRect();
+    const x = Math.trunc(((event.clientX - box.left) * 320) / box.width);
+    const y = Math.trunc(((event.clientY - box.top) * 210) / box.height);
+    send({ touch: [x, y], down });
+  }
+  canvas.onpointerdown = (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    touch(event, true);
+  };
+  canvas.onpointermove = (event) => { if (down) touch(event, true); };
+  canvas.onpointerup = canvas.onpointercancel = (event) => touch(event, false);
+
+  const held = new Set();
+  const between = (one, other) => (held.has(one) - held.has(other)) * 0.5;
+  const tilt = () => send({ tilt: [between("ArrowLeft", "ArrowRight"), between("ArrowDown", "ArrowUp")] });
+  onkeydown = (event) => {
+    if (!event.key.startsWith("Arrow")) return;
+    event.preventDefault();
+    held.add(event.key);
+    tilt();
+  };
+  onkeyup = (event) => { if (held.delete(event.key)) tilt(); };
+
+  document.getElementById("go").onclick = () => send({ button: true });
+  document.getElementById("again").onclick = () => send({ again: true });
+
+  // ---- what the app draws: one function for each owly.* call, given what the call was given
+  function rounded(x, y, w, h, r) {
+    g.beginPath();
+    g.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+  }
+  function round(x, y, r) {
+    g.beginPath();
+    g.arc(x, y, Math.max(0, r), 0, 7);
+  }
+  function filled(colour) {
+    g.fillStyle = colour;
+    g.fill();
+  }
+  function outlined(colour, width = 1) {
+    g.strokeStyle = colour;
+    g.lineWidth = width;
+    g.stroke();
+  }
+  const draw = {
+    cls(colour) {
+      g.fillStyle = colour;
+      g.fillRect(0, 0, 320, 210);
+    },
+    fill(x, y, w, h, colour, r) { rounded(x, y, w, h, r); filled(colour); },
+    box(x, y, w, h, colour, r) { rounded(x + 0.5, y + 0.5, w - 1, h - 1, r); outlined(colour); },
+    disc(x, y, r, colour) { round(x, y, r); filled(colour); },
+    circle(x, y, r, colour) { round(x, y, r); outlined(colour); },
+    line(x1, y1, x2, y2, colour, width) {
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      outlined(colour, width);
+    },
+    tri(x1, y1, x2, y2, x3, y3, colour) {
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      g.lineTo(x3, y3);
+      filled(colour);
+    },
+    text(x, y, words, colour, size, middle) {
+      g.fillStyle = colour;
+      g.font = `${size}px sans-serif`;
+      g.textAlign = middle ? "center" : "left";
+      g.textBaseline = middle ? "middle" : "top";
+      g.fillText(words, x, y);
+    },
+  };
+
+  let run = 0;
+  async function frame() {
+    try {
+      const news = await (await fetch("/frame")).json();
+      if (news.run !== run) {
+        run = news.run;
+        draw.cls("#000");
+      }
+      for (const [name, ...given] of news.ops) draw[name](...given);
+      if (log.textContent !== news.log) {
+        log.textContent = news.log;
+        log.scrollTop = log.scrollHeight;
+      }
+    } catch {
+      // The program was stopped: the last picture stays.
+    }
+    setTimeout(frame, 33);
+  }
+  frame();
+</script>

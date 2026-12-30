@@ -4,7 +4,7 @@ help:
 	@echo "make check        everything a change has to pass (builds the firmware)"
 	@echo "make quick        the same without the firmware build"
 	@echo "make test         the logic tests, with the memory checks on"
-	@echo "make bridge-test  the computer side"
+	@echo "make bridge-test  the computer side and the tools"
 	@echo "make build        the firmware, warnings as errors"
 	@echo "make flash        build and install on a Core2 over USB (the screen freezes for a minute or two)"
 	@echo "make design       rewrite design/ from the firmware's own colours and grid"
@@ -16,7 +16,7 @@ quick:
 test:
 	sh firmware/test/run.sh
 bridge-test:
-	python3 test/test_bridge.py
+	python3 -m unittest discover -b -s test
 build:
 	cd firmware && PLATFORMIO_BUILD_SRC_FLAGS=-Werror pio run -e core2
 flash:

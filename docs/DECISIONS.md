@@ -28,16 +28,20 @@ version keeps running.
 Anyone can write an app, and a bad one cannot take the device down. The calls are an interface that only grows. The cost is speed,
 which is enough for a 320 x 240 screen.
 
-## 3. The computer side is one Python file
+## 3. The computer side is a package, handed out as one file
 
 The bridge has to install on Windows, Mac and Linux from a link, and it has to match the firmware that hands it out. Several files,
 or a choice of versions, is a way to get out of step.
 
-`bridge/owly.py` is one file that needs the standard library plus `bleak` and `pyserial`. Owly's web page serves it, the release
-carries it with a checksum, and `bridge/pyproject.toml` packages the same file for people who prefer a package manager.
+Until December 2026 it was also written as one file, of 3,400 lines by then. Nobody could find their way in it, and every hook had
+Python read all of it.
 
-There is one version everywhere and the install is trivial. The cost is a long file, which is why its logic is pure functions tested
-without a device, and why splitting it would need a build step to join it again.
+It is written as the package `bridge/owly_bridge/`, in modules of at most a few hundred lines. `bridge/pack.py` packs that into one
+`owly.py`: a zip archive, which Python runs as it is. Owly's web page serves that file, the release carries it with a checksum, and
+`bridge/pyproject.toml` packages the same source for people who prefer a package manager.
+
+The install is as simple as before, the download is less than half the size, and a hook takes about half as long, because only what
+a command needs is loaded. The cost is a build step, and that the file has to be unzipped to be read.
 
 ## 4. No accounts and no servers of ours
 

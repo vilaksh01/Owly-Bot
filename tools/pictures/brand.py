@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Writes the animated art of the documentation's pages into docs/images/brand, and puts each page's header and
@@ -8,46 +7,58 @@ The device in them is a 3D render of M5Stack's Core2 case with the firmware's ow
 (docs/images/renders/owl-*.jpg), embedded, because GitHub does not let an SVG load other files. Run it again after
 those pictures change:
 
-    python3 tools/brand.py
+    python3 -m tools.pictures.brand
 """
+
 import base64
 import json
 import re
 from pathlib import Path
 
-import owlhand
+from tools.pictures import owlhand
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "docs" / "images"
 OUT = IMAGES / "brand"
 
-THEMES = [("Signal", "#F0342B"), ("Tangerine", "#FF7A1A"), ("Ocean", "#1E8BFF"), ("Violet", "#8B5CF6"),
-          ("Sakura", "#E0457B"), ("Forest", "#4CC38A")]
+THEMES = [
+    ("Signal", "#F0342B"),
+    ("Tangerine", "#FF7A1A"),
+    ("Ocean", "#1E8BFF"),
+    ("Violet", "#8B5CF6"),
+    ("Sakura", "#E0457B"),
+    ("Forest", "#4CC38A"),
+]
 PAPER, INK, DIM = "#F5F5F7", "#1D1D1F", "#6E6E73"
 
 
 # The word as the boot animation writes it: the same points as firmware/src/ui/splash.cpp, one stroke weight.
 # Each letter with when it starts and how long it takes to draw, in seconds.
 LETTERS = (
-    ('M88 85a26 26 0 1 1 -.1 0', 0.0, 0.7),
-    ('M124 104L134 136L146 112L158 136L168 104', 0.6, 0.6),
-    ('M190 76L190 130L198 137', 1.1, 0.4),
-    ('M212 104L228 136L246 104L228 136L218 158L208 160', 1.5, 0.7),
+    ("M88 85a26 26 0 1 1 -.1 0", 0.0, 0.7),
+    ("M124 104L134 136L146 112L158 136L168 104", 0.6, 0.6),
+    ("M190 76L190 130L198 137", 1.1, 0.4),
+    ("M212 104L228 136L246 104L228 136L218 158L208 160", 1.5, 0.7),
 )
 
 
 def wordmark(x, y, scale, still=False, ink=INK):
-    """"Owly" written by hand: already there, then again letter after letter every few seconds."""
+    """ "Owly" written by hand: already there, then again letter after letter every few seconds."""
     style = "".join(
-        f"@keyframes w{i}{{0%,{start / 12 * 100:.2f}%{{stroke-dashoffset:1;opacity:0}}{start / 12 * 100 + .1:.2f}%{{opacity:1}}"
+        f"@keyframes w{i}{{0%,{start / 12 * 100:.2f}%{{stroke-dashoffset:1;opacity:0}}{start / 12 * 100 + 0.1:.2f}%{{opacity:1}}"
         f"{(start + lasts) / 12 * 100:.2f}%,96%{{stroke-dashoffset:0;opacity:1}}100%{{stroke-dashoffset:0;opacity:0}}}}"
-        f".w{i}{{animation:w{i} 12s ease-in-out -4s infinite}}" for i, (_, start, lasts) in enumerate(LETTERS))
-    strokes = "".join(f'<path class="w{i}" d="{d}" pathLength="1" stroke-dasharray="1 1"/>'
-                      for i, (d, _, _) in enumerate(LETTERS))
+        f".w{i}{{animation:w{i} 12s ease-in-out -4s infinite}}"
+        for i, (_, start, lasts) in enumerate(LETTERS)
+    )
+    strokes = "".join(
+        f'<path class="w{i}" d="{d}" pathLength="1" stroke-dasharray="1 1"/>' for i, (d, _, _) in enumerate(LETTERS)
+    )
     if still:
         style, strokes = "", "".join(f'<path d="{d}"/>' for d, _, _ in LETTERS)
-    return (f'<style>{style}</style><g transform="translate({x} {y}) scale({scale}) translate(-62 -76)" fill="none" '
-            f'stroke="{ink}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>')
+    return (
+        f'<style>{style}</style><g transform="translate({x} {y}) scale({scale}) translate(-62 -76)" fill="none" '
+        f'stroke="{ink}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>'
+    )
 
 
 # The faces the owl goes through, two seconds each.
@@ -63,36 +74,53 @@ def picture(first, x, y, size):
     shots = json.loads((IMAGES / "renders" / "owl-faces.json").read_text())["big" if size > 340 else "small"]
     (left, top, right, bottom), k = shots["box"], size / shots["side"]
     cut = "big" if size > 340 else "small"
-    order = FACES[FACES.index(first):] + FACES[:FACES.index(first)]
+    order = FACES[FACES.index(first) :] + FACES[: FACES.index(first)]
     turn, whole = 2, 2 * len(order)
-    style = (f"@keyframes face{{0%{{opacity:1}}{100 / len(order)}%,100%{{opacity:0}}}}"
-             f".face{{opacity:0;animation:face {whole}s step-end infinite}}.face.first{{opacity:1}}")
+    style = (
+        f"@keyframes face{{0%{{opacity:1}}{100 / len(order)}%,100%{{opacity:0}}}}"
+        f".face{{opacity:0;animation:face {whole}s step-end infinite}}.face.first{{opacity:1}}"
+    )
     faces = ""
     for i, mood in enumerate(order):
         face, first_face = jpeg(f"owl-face-{mood}-{cut}"), "" if i else " first"
-        faces += (f'<image class="face{first_face}" style="animation-delay:{i * turn - whole}s" x="{x + left * k:.1f}" '
-                  f'y="{y + top * k:.1f}" width="{(right - left) * k:.1f}" height="{(bottom - top) * k:.1f}" href="{face}"/>')
-    return (f'<style>{style}</style><g class="bob"><image x="{x}" y="{y}" width="{size}" height="{size}" '
-            f'href="{jpeg("owl-device-" + cut)}"/>{faces}</g>')
+        faces += (
+            f'<image class="face{first_face}" style="animation-delay:{i * turn - whole}s" x="{x + left * k:.1f}" '
+            f'y="{y + top * k:.1f}" width="{(right - left) * k:.1f}" height="{(bottom - top) * k:.1f}" href="{face}"/>'
+        )
+    return (
+        f'<style>{style}</style><g class="bob"><image x="{x}" y="{y}" width="{size}" height="{size}" '
+        f'href="{jpeg("owl-device-" + cut)}"/>{faces}</g>'
+    )
 
 
-BOB = ("@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}.bob{animation:bob 4s ease-in-out infinite}"
-       "@media (prefers-reduced-motion:reduce){*{animation:none!important}}")
+BOB = (
+    "@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}.bob{animation:bob 4s ease-in-out infinite}"
+    "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
+)
 
 
 # The headings of the web page (docs/index.html), each a picture of the words with the words as its description.
-HEADINGS = ("See it, approve it, steer it", "A pet with moods", "Plug your world into it", "Your phone, your music, your cards",
-            "All on board", "Questions", "Build one")
+HEADINGS = (
+    "See it, approve it, steer it",
+    "A pet with moods",
+    "Plug your world into it",
+    "Your phone, your music, your cards",
+    "All on board",
+    "Questions",
+    "Build one",
+)
 
 
 def heading(text, cap):
     wide, high = owlhand.width(text, cap) + cap * 0.4, cap * 1.75
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide:.0f} {high:.0f}" width="{wide:.0f}" height="{high:.0f}">'
-            f'{owlhand.write(text, cap * 0.2, cap * 1.22, cap, INK)}</svg>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {wide:.0f} {high:.0f}" width="{wide:.0f}" height="{high:.0f}">'
+        f"{owlhand.write(text, cap * 0.2, cap * 1.22, cap, INK)}</svg>"
+    )
 
 
 def title(ink=INK):
-    """"Owly" alone is always the boot animation's four strokes."""
+    """ "Owly" alone is always the boot animation's four strokes."""
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 98" width="297" height="147">{wordmark(7, 6, 1, still=True, ink=ink)}</svg>'
 
 
@@ -102,8 +130,9 @@ def slug(text):
 
 def divider():
     """A thin line of the theme colours, to separate the page's parts."""
-    bars = "".join(f'<rect x="{342 + i * 88}" y="4" width="76" height="6" rx="3" fill="{c}"/>'
-                   for i, (_, c) in enumerate(THEMES))
+    bars = "".join(
+        f'<rect x="{342 + i * 88}" y="4" width="76" height="6" rx="3" fill="{c}"/>' for i, (_, c) in enumerate(THEMES)
+    )
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 14" width="1200" height="14">{bars}</svg>'
 
 
@@ -147,13 +176,17 @@ FOOTER = "<!-- owly:footer -->"
 
 def header(title, line, colour, mood):
     accent = THEMES[colour][1]
-    dots = "".join(f'<circle cx="{1150 - i * 26}" cy="34" r="7" fill="{c}"/>' for i, (_, c) in enumerate(reversed(THEMES)))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" role="img" aria-label="{title}">'
-            f'<style>{BOB}</style><rect width="1200" height="200" rx="28" fill="{PAPER}"/>'
-            f'{picture(mood, 56, 14, 172)}{dots}{wordmark(1052, 130, .62)}'
-            f'{owlhand.write(title, 304, 98, min(46, 46 * 640 / owlhand.width(title, 46)), INK)}'
-            f'<rect x="302" y="118" width="72" height="7" rx="3.5" fill="{accent}"/>'
-            f'{owlhand.write(line, 304, 160, min(21, 21 * 800 / owlhand.width(line, 21)), DIM)}</svg>')
+    dots = "".join(
+        f'<circle cx="{1150 - i * 26}" cy="34" r="7" fill="{c}"/>' for i, (_, c) in enumerate(reversed(THEMES))
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" role="img" aria-label="{title}">'
+        f'<style>{BOB}</style><rect width="1200" height="200" rx="28" fill="{PAPER}"/>'
+        f"{picture(mood, 56, 14, 172)}{dots}{wordmark(1052, 130, 0.62)}"
+        f"{owlhand.write(title, 304, 98, min(46, 46 * 640 / owlhand.width(title, 46)), INK)}"
+        f'<rect x="302" y="118" width="72" height="7" rx="3.5" fill="{accent}"/>'
+        f"{owlhand.write(line, 304, 160, min(21, 21 * 800 / owlhand.width(line, 21)), DIM)}</svg>"
+    )
 
 
 def dress(path, line, colour, mood):
@@ -167,14 +200,23 @@ def dress(path, line, colour, mood):
     (OUT / "pages" / f"{slug}.svg").write_text(header(title, line, colour, mood) + "\n", encoding="utf-8")
     if head.group(1):
         image = f'<h1 align="center"><img src="{up}docs/images/brand/pages/{slug}.svg" alt="{title}" width="100%"></h1>'
-        text = text[:head.start()] + image + text[head.end():]
+        text = text[: head.start()] + image + text[head.end() :]
     text = text.split(FOOTER)[0].rstrip() + "\n"
     if path not in NO_FOOTER:
-        links = " &nbsp;·&nbsp; ".join(f'<a href="{up}{target}">{name}</a>' for name, target in (
-            ("Owly", "README.md"), ("All pages", "docs/README.md"), ("User guide", "docs/USER_GUIDE.md"),
-            ("Community", "docs/COMMUNITY.md"), ("Contribute", "CONTRIBUTING.md")))
-        text += (f'\n{FOOTER}\n<p align="center"><img src="{up}docs/images/brand/divider.svg" width="100%" alt=""></p>\n'
-                 f'<p align="center">{links}</p>\n')
+        links = " &nbsp;·&nbsp; ".join(
+            f'<a href="{up}{target}">{name}</a>'
+            for name, target in (
+                ("Owly", "README.md"),
+                ("All pages", "docs/README.md"),
+                ("User guide", "docs/USER_GUIDE.md"),
+                ("Community", "docs/COMMUNITY.md"),
+                ("Contribute", "CONTRIBUTING.md"),
+            )
+        )
+        text += (
+            f'\n{FOOTER}\n<p align="center"><img src="{up}docs/images/brand/divider.svg" width="100%" alt=""></p>\n'
+            f'<p align="center">{links}</p>\n'
+        )
     page.write_text(text, encoding="utf-8")
 
 
@@ -184,7 +226,9 @@ def main():
         dress(path, *look)
     (OUT / "words").mkdir(exist_ok=True)
     (OUT / "words" / "owly.svg").write_text(title() + "\n", encoding="utf-8")
-    (OUT / "words" / "owly-colour.svg").write_text(title(THEMES[3][1]) + "\n", encoding="utf-8")  # reads on white and on black
+    (OUT / "words" / "owly-colour.svg").write_text(
+        title(THEMES[3][1]) + "\n", encoding="utf-8"
+    )  # reads on white and on black
     for text in HEADINGS:
         (OUT / "words" / f"{slug(text)}.svg").write_text(heading(text, 24) + "\n", encoding="utf-8")
     (OUT / "divider.svg").write_text(divider() + "\n", encoding="utf-8")

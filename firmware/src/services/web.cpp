@@ -539,15 +539,24 @@ static void onForget() {
   ok();
 }
 
-// The computer bridge, for whoever opens this page. It is the public program, nothing of yours,
-// so no PIN. The installers are told where to fetch it from.
-static void sendBridge(const char* body, const char* name, bool windows) {
+// The computer bridge, for whoever opens this page. It is the public program, nothing of yours, so no PIN.
+static void asDownload(const char* name) {
   netUsed();
+  server->sendHeader("Content-Disposition", String("attachment; filename=\"") + name + "\"");
+}
+
+static void sendBridge() {
+  asDownload("owly.py");
+  server->send_P(200, "application/octet-stream", reinterpret_cast<const char*>(BRIDGE_PY), sizeof(BRIDGE_PY));
+}
+
+// An installer is told where to fetch the bridge from, and which Owly it came from.
+static void sendInstaller(const char* body, const char* name, bool windows) {
   String text = body;
   text.replace("__OWLY__", netAddress());
-  text.replace("__CODE__", board::unitTag());  // so the installer chooses this Owly
+  text.replace("__CODE__", board::unitTag());
   if (windows) text.replace("\n", "\r\n");  // batch files need Windows line endings
-  server->sendHeader("Content-Disposition", String("attachment; filename=\"") + name + "\"");
+  asDownload(name);
   server->send(200, "application/octet-stream", text);
 }
 
@@ -565,9 +574,9 @@ static void start() {
     if (server->header("If-None-Match") == tag) return server->send(304);
     server->send_P(200, "text/html", PAGE_HTML);
   });
-  server->on("/bridge/owly.py", [] { sendBridge(BRIDGE_PY, "owly.py", false); });
-  server->on("/bridge/windows", [] { sendBridge(INSTALL_WINDOWS, "install-owly.cmd", true); });
-  server->on("/bridge/unix", [] { sendBridge(INSTALL_UNIX, "install-owly.sh", false); });
+  server->on("/bridge/owly.py", sendBridge);
+  server->on("/bridge/windows", [] { sendInstaller(INSTALL_WINDOWS, "install-owly.cmd", true); });
+  server->on("/bridge/unix", [] { sendInstaller(INSTALL_UNIX, "install-owly.sh", false); });
   server->on("/api/status", onStatus);
   server->on("/api/time", HTTP_POST, onTime);
   server->on("/api/message", HTTP_POST, onMessage);

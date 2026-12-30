@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 /* LVGL settings. Anything not set here keeps LVGL's default. */
 #ifndef LV_CONF_H
 #define LV_CONF_H

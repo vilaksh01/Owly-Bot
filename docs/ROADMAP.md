@@ -39,7 +39,7 @@ phones and computers: [TESTING.md](TESTING.md).
 2. A 3D Core2 to turn around, with glowing side lights.
 3. Sound, tilt and shake (from a phone's own sensors), and pretend music and agents with more in them.
 4. A virtual body: legs, hands and motors to program in Lua before any are soldered to a real Owly.
-5. The `*_e2e.py` tests pointed at it, so they run in CI without hardware.
+5. The tests in `test/device` pointed at it, so they run in CI without hardware.
 
 ## Later
 

@@ -65,7 +65,7 @@ You need to build the firmware once ([README](../README.md#install)).
 
 Events from phones and computers arrive in `st` (`core/state.h`); set `live` (the seventh
 field) to have the screen redrawn when they change. If that is often, add `update` as well: it changes only the words that differ, as
-in `apps/remote.cpp`, and `test/updates_sim.py` shows how to test it.
+in `apps/remote.cpp`, and `test/emulator/test_updates.py` shows how to test it.
 
 ## Accessories and peripherals
 

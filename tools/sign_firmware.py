@@ -3,10 +3,11 @@
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Puts the seal on an update, so an Owly running an official release accepts it. Needs the openssl command.
 
-    python3 tools/sign_firmware.py firmware.bin            the key is the text in OWLY_SIGNING_KEY, or the file it names
-    python3 tools/sign_firmware.py --check firmware.bin    is it sealed with the key in core/release_key.h?
-    python3 tools/sign_firmware.py --public                prints the public half of your key, for core/release_key.h
+python3 tools/sign_firmware.py firmware.bin            the key is the text in OWLY_SIGNING_KEY, or the file it names
+python3 tools/sign_firmware.py --check firmware.bin    is it sealed with the key in core/release_key.h?
+python3 tools/sign_firmware.py --public                prints the public half of your key, for core/release_key.h
 """
+
 import os
 import re
 import subprocess
@@ -50,7 +51,7 @@ def release_key():
 def number(der, at):
     """One whole number of a DER signature, as 32 bytes, and where the next begins."""
     size = der[at + 1]
-    return int.from_bytes(der[at + 2:at + 2 + size], "big").to_bytes(32, "big"), at + 2 + size
+    return int.from_bytes(der[at + 2 : at + 2 + size], "big").to_bytes(32, "big"), at + 2 + size
 
 
 def der_of(raw):
@@ -88,8 +89,21 @@ def sealed_by(image, public):
         folder = Path(folder)
         for name, data in (("program", program), ("signature", der_of(signature)), ("key", HEAD + public)):
             (folder / name).write_bytes(data)
-        done = subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(folder / "key"), "-keyform", "DER", "-signature",
-                               str(folder / "signature"), str(folder / "program")], capture_output=True)
+        done = subprocess.run(
+            [
+                "openssl",
+                "dgst",
+                "-sha256",
+                "-verify",
+                str(folder / "key"),
+                "-keyform",
+                "DER",
+                "-signature",
+                str(folder / "signature"),
+                str(folder / "program"),
+            ],
+            capture_output=True,
+        )
     return done.returncode == 0
 
 
@@ -97,7 +111,7 @@ def main(args):
     if args == ["--public"]:
         public = public_of(private_key())
         for i in range(0, 64, 16):
-            print("    " + ", ".join(f"0x{x:02X}" for x in public[i:i + 16]) + ("," if i < 48 else "};"))
+            print("    " + ", ".join(f"0x{x:02X}" for x in public[i : i + 16]) + ("," if i < 48 else "};"))
     elif len(args) == 2 and args[0] == "--check":
         if not sealed_by(Path(args[1]).read_bytes(), release_key()):
             sys.exit(f"{args[1]} is not sealed with the release key")

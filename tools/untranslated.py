@@ -9,10 +9,14 @@
 A word is a string that starts with a capital letter or holds a space and is made of letters. It is
 a guide for people adding a language, not a test: some of what it lists is not shown to anyone.
 """
-import glob, os, re, sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "firmware/src")
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "firmware/src"
+WORD = re.compile(r"[A-Z][A-Za-z' ,.\-?!]*[a-z?!.]|[A-Z][a-z]+")
 
 
 def strings(code):
@@ -23,28 +27,21 @@ def strings(code):
 
 
 def translated():
-    text = open(os.path.join(SRC, "core/lang.cpp"), encoding="utf-8").read()
+    text = (SRC / "core/lang.cpp").read_text(encoding="utf-8")
     return set(re.findall(r'^\s*\{"((?:[^"\\]|\\.)*)", \{', text, re.M))
 
 
 def main():
     pick = sys.argv[1] if len(sys.argv) > 1 else ""
-    known = translated()
-    total = 0
-    for path in sorted(glob.glob(SRC + "/apps/*.cpp") + glob.glob(SRC + "/ui/*.cpp")):
-        if pick not in os.path.basename(path):
+    known, total = translated(), 0
+    for path in sorted(SRC.glob("apps/*.cpp")) + sorted(SRC.glob("ui/*.cpp")):
+        if pick not in path.name:
             continue
-        missing = []
-        for s in strings(open(path, encoding="utf-8").read()):
-            if s in known or s in missing:
-                continue
-            if not re.fullmatch(r"[A-Z][A-Za-z' ,.\-?!]*[a-z?!.]|[A-Z][a-z]+", s) or len(s) < 3:
-                continue
-            missing.append(s)
+        words = dict.fromkeys(strings(path.read_text(encoding="utf-8")))  # each once, in order
+        missing = [word for word in words if word not in known and len(word) > 2 and WORD.fullmatch(word)]
         if missing:
             total += len(missing)
-            print(f"{os.path.relpath(path, ROOT)} ({len(missing)})")
-            print("   " + " | ".join(missing))
+            print(f"{path.relative_to(ROOT)} ({len(missing)})\n   " + " | ".join(missing))
     print(f"{total} words without a translation")
 
 

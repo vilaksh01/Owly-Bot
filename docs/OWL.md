@@ -50,7 +50,7 @@ It keeps this on the device, and nothing leaves it.
 ## Look at them yourself
 
 With Owly on USB, `owl 0` to `owl 22` shows each one for thirty seconds. The picture above is made that way by
-`firmware/tools/owl_faces.py`, which takes every face from a real device and retakes any that were caught mid-blink.
+`tools/pictures/owl_faces.py`, which takes every face from a real device and retakes any that were caught mid-blink.
 
 ## Add a mood
 

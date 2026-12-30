@@ -33,7 +33,7 @@ jobs:
       - name: Computer installers, named as the install commands in the user guide expect
         run: |
           mkdir release-files
-          cp bridge/owly.py release-files/owly.py
+          python3 bridge/pack.py release-files/owly.py
           cp bridge/install-mac-linux.sh release-files/install-owly.sh
           cp bridge/install-windows.cmd release-files/install-owly.cmd
           (cd release-files && sha256sum owly.py > owly.py.sha256)

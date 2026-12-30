@@ -1,5 +1,6 @@
 # Packaging for the computer side, so that `pipx install owly-bridge` gives you the `owly` command. The device
-# also hands out owly.py by itself and the installers use that; this is for people who prefer a package manager.
+# hands out the same package as one file (see pack.py) and the installers use that; this is for people who prefer a
+# package manager.
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -18,7 +19,7 @@ Homepage = "https://github.com/vilaksh01/Owly-Bot"
 Source = "https://github.com/vilaksh01/Owly-Bot"
 
 [project.scripts]
-owly = "owly:main"
+owly = "owly_bridge.cli:main"
 
 [tool.setuptools]
-py-modules = ["owly"]
+packages = ["owly_bridge", "owly_bridge.agents", "owly_bridge.desk", "owly_bridge.service"]

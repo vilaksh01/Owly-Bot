@@ -102,7 +102,7 @@ now changes only the words that differ, and is built again only when its layout 
 | One session, nothing new to see | 289 ms | 6 ms |
 
 These are the middle of 3 to 9 updates on a Core2, with three made-up sessions (`trace on` prints the cost of every update). A page
-that is changed in place must look like one built from nothing: `test/updates_sim.py` compares the two after random news.
+that is changed in place must look like one built from nothing: `test/emulator/test_updates.py` compares the two after random news.
 
 The other pages that show news, at full speed and with the gentle battery saver, which runs the processor at a third of it:
 

@@ -1,12 +1,12 @@
-#!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Takes the web page's pictures (docs/images/web-*.png) without a device.
 
 It serves the page from firmware/src/services/web_page.h with made-up answers, and photographs it with Chrome.
 
-    python3 tools/web_shots.py        (CHROME=/path/to/chrome to choose the browser)
+    python3 -m tools.pictures.web_shots        (CHROME=/path/to/chrome to choose the browser)
 """
+
 import json
 import os
 import shutil
@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 PROGRAM = """-- A dot that follows the way you tilt Owly.
 -- by: nightjar
 while true do
@@ -28,8 +28,18 @@ while true do
   owly.flip()
 end
 """
-STATUS = {"battery": 86, "links": 2, "bridge": True, "card": True, "version": "1.1.0", "accent": "#8B5CF6",
-          "look": "dark", "mood": 2, "name": "Owly Pebble", "place": ""}
+STATUS = {
+    "battery": 86,
+    "links": 2,
+    "bridge": True,
+    "card": True,
+    "version": "1.1.0",
+    "accent": "#8B5CF6",
+    "look": "dark",
+    "mood": 2,
+    "name": "Owly Pebble",
+    "place": "",
+}
 # The page signs itself in, as a person would with the PIN.
 SIGN_IN = "<script>localStorage.owlyHideSetup='';$('pin').value='000000';$('open').click()</script>"
 
@@ -53,9 +63,21 @@ class Device(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         app = "app" in parse_qs(url.query) and parse_qs(url.query)["app"] == ["1"]
-        answers = {"/api/status": STATUS, "/api/scripts": ["tilt.lua", "rain.lua", "dice.lua"] if app else ["hello.lua"],
-                   "/api/cards": {"cards": [], "kinds": [], "hues": [], "decos": [], "layouts": [], "sizes": [],
-                                  "designs": [], "templates": []}, "/api/log": {"log": "", "running": True}}
+        answers = {
+            "/api/status": STATUS,
+            "/api/scripts": ["tilt.lua", "rain.lua", "dice.lua"] if app else ["hello.lua"],
+            "/api/cards": {
+                "cards": [],
+                "kinds": [],
+                "hues": [],
+                "decos": [],
+                "layouts": [],
+                "sizes": [],
+                "designs": [],
+                "templates": [],
+            },
+            "/api/log": {"log": "", "running": True},
+        }
         if url.path == "/":
             self.reply(page(), "text/html")
         elif url.path == "/api/script":
@@ -70,17 +92,33 @@ class Device(BaseHTTPRequestHandler):
 
 
 def main():
-    chrome = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium") \
+    chrome = (
+        os.environ.get("CHROME")
+        or shutil.which("google-chrome")
+        or shutil.which("chromium")
         or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    )
     server = ThreadingHTTPServer(("127.0.0.1", 0), Device)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     for name, tab, height in (("web-home", "Home", 860), ("web-code", "Scripts", 860)):
         out = ROOT / "docs/images" / f"{name}.png"
         with tempfile.TemporaryDirectory() as profile:
-            subprocess.run([chrome, "--headless", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={profile}",
-                            f"--window-size=1100,{height}", "--virtual-time-budget=4000", f"--screenshot={out}",
-                            f"http://127.0.0.1:{server.server_port}/?tab={tab}"], check=True, capture_output=True,
-                           timeout=60)
+            subprocess.run(
+                [
+                    chrome,
+                    "--headless",
+                    "--disable-gpu",
+                    "--hide-scrollbars",
+                    f"--user-data-dir={profile}",
+                    f"--window-size=1100,{height}",
+                    "--virtual-time-budget=4000",
+                    f"--screenshot={out}",
+                    f"http://127.0.0.1:{server.server_port}/?tab={tab}",
+                ],
+                check=True,
+                capture_output=True,
+                timeout=60,
+            )
         print("wrote", out.relative_to(ROOT), f"({out.stat().st_size // 1024} KB)")
     server.shutdown()
 

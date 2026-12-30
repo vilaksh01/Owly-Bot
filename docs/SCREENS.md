@@ -1,7 +1,7 @@
 <h1 align="center"><img src="../docs/images/brand/pages/docs-screens.svg" alt="Every screen" width="100%"></h1>
 
 Every screen passed the layout audit:
-nothing cut off and nothing overlapping. `firmware/tools/gallery.py` retakes them all.
+nothing cut off and nothing overlapping. `tools/pictures/gallery.py` retakes them all.
 
 ## Every day
 

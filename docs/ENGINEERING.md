@@ -27,6 +27,7 @@ When someone outside finds a better way, thank them, check it, and add a line he
 | Changed a page in place and tested it with random news | What did building it again also do? | It set the evening colours and the music icon. The test missed both: when only the picture differed it looked again, at a page already built again. Plant a bug of each kind and see the test fail |
 | Added each test command as one more `else if`, until there were over 70 | What does the next one cost whoever reads it? | `call on` never ran, because an earlier test for `call NAME` took it, and nobody could see that in 310 lines. A table with one line for each, and a test for how names are matched. Pointed out by a reader |
 | Kept a list of places allowed to break the layer rule, to be fixed later | What stops us fixing it today? | The list got no shorter, and one file on it grew to 2,260 lines. Handing each layer what it needs at the start emptied it |
+| Kept the computer side in one file, because people download one file | Does the source have to look like the download? | It does not: a build step packs a package. The rule had grown to 3,400 lines that few would read. The first review of it only split its long functions, and defended the file. Asked twice by the maintainer |
 
 ## Structure
 
@@ -35,8 +36,8 @@ no hardware lives in `core/`, where it is tested on a computer in seconds. Hardw
 and `apps/`. `tools/check.py` fails on a layer break, and there are no exceptions. A new layer or
 file needs a second use or a test.
 
-The computer side is one file, `bridge/owly.py`, because the device hands it out and one version avoids mismatches
-([decision 3](DECISIONS.md#3-the-computer-side-is-one-python-file)).
+The computer side is the package `bridge/owly_bridge/`, laid out in [ARCHITECTURE.md](ARCHITECTURE.md#the-computer-side) and
+handed out as one file ([decision 3](DECISIONS.md#3-the-computer-side-is-a-package-handed-out-as-one-file)).
 
 ## Style
 
@@ -56,11 +57,11 @@ The computer side is one file, `bridge/owly.py`, because the device hands it out
 
 | Size | What | Where | When |
 |---|---|---|---|
-| Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations) with the address and undefined-behaviour sanitizers; the bridge's pure functions | `firmware/test/host_tests.cpp`, `test/test_bridge.py` | every change |
-| Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/updates_sim.py` | when you change one of them, by hand |
-| Medium | The installer, note sync, the daemon with a stand-in link, the Lua examples in the simulator | `test/test_installer.py`, `test/test_notes.py`, `tools/simulate.py --check` | every change |
-| Static | A `-Werror` build, cppcheck, layer rules, size, fonts, design files, credit, the web page's script, doc links, secrets | `tools/check.py` | every change, in CI |
-| Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `test/*_e2e.py` | before a release, by hand |
+| Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations) with the address and undefined-behaviour sanitizers; the bridge's functions | `firmware/test/host_tests.cpp`, `test/` | every change |
+| Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/emulator` | when you change one of them, by hand |
+| Medium | The installers, note sync, the real hook command against a daemon with a stand-in link, the Lua examples in the simulator | `test/`, `tools/simulate.py --check` | every change |
+| Static | A `-Werror` build, cppcheck, layer rules, size, fonts, design files, credit, the web page's script, doc links, secrets, ruff and shellcheck | `tools/check.py` | every change, in CI |
+| Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `test/device` | before a release, by hand |
 
 How we write them:
 

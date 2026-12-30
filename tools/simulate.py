@@ -10,6 +10,7 @@
 The mouse is your finger, the arrow keys tilt, and saving the file starts it again. It is a stand-in
 for the screen and the calls, not for the hardware: try the finished app on an Owly too.
 """
+
 import argparse
 import http.server
 import json
@@ -128,14 +129,21 @@ class Owly:
     def calls(self):
         return {
             "cls": lambda c=None: self.draw("cls", colour(c, 0)),
-            "fill": lambda x, y, w, h, c=None, r=0: self.draw("fill", number(x), number(y), number(w), number(h), colour(c), number(r)),
-            "box": lambda x, y, w, h, c=None, r=0: self.draw("box", number(x), number(y), number(w), number(h), colour(c), number(r)),
+            "fill": lambda x, y, w, h, c=None, r=0: self.draw(
+                "fill", number(x), number(y), number(w), number(h), colour(c), number(r)
+            ),
+            "box": lambda x, y, w, h, c=None, r=0: self.draw(
+                "box", number(x), number(y), number(w), number(h), colour(c), number(r)
+            ),
             "disc": lambda x, y, r, c=None: self.draw("disc", number(x), number(y), number(r), colour(c)),
             "circle": lambda x, y, r, c=None: self.draw("circle", number(x), number(y), number(r), colour(c)),
-            "line": lambda x, y, u, v, c=None, w=1: self.draw("line", number(x), number(y), number(u), number(v), colour(c), number(w, 1)),
+            "line": lambda x, y, u, v, c=None, w=1: self.draw(
+                "line", number(x), number(y), number(u), number(v), colour(c), number(w, 1)
+            ),
             "tri": lambda a, b, c, d, e, f, k=None: self.draw("tri", *map(number, (a, b, c, d, e, f)), colour(k)),
             "text": lambda x, y, s, c=None, size=2, middle=False: self.draw(
-                "text", number(x), number(y), str(s)[:200], colour(c), SIZES.get(number(size, 2), 18), bool(middle)),
+                "text", number(x), number(y), str(s)[:200], colour(c), SIZES.get(number(size, 2), 18), bool(middle)
+            ),
             "flip": self.flip,
             "wait": self.wait,
             "touch": lambda: self.touch_at,
@@ -162,12 +170,18 @@ class Owly:
         }
 
     def run(self, path):
-        """"" when the program ended well, or what went wrong."""
-        lua = LuaRuntime(register_eval=False, register_builtins=False, unpack_returned_tuples=True,
-                         attribute_filter=refuse, max_memory=16 * 1024 * 1024)
+        """ "" when the program ended well, or what went wrong."""
+        lua = LuaRuntime(
+            register_eval=False,
+            register_builtins=False,
+            unpack_returned_tuples=True,
+            attribute_filter=refuse,
+            max_memory=16 * 1024 * 1024,
+        )
         g = lua.globals()
-        lua.eval("function(stopping) debug.sethook(function() if stopping() then error('stopped', 0) end end, '', 2000) end")(
-            lambda: self.stop)
+        lua.eval(
+            "function(stopping) debug.sethook(function() if stopping() then error('stopped', 0) end end, '', 2000) end"
+        )(lambda: self.stop)
         load = g.load
         for name in REMOVED:
             g[name] = None
@@ -187,33 +201,7 @@ class Owly:
         return ""
 
 
-PAGE = """<!doctype html><meta charset=utf-8><title>Owly simulator</title>
-<style>body{margin:0;background:#0b0b0d;color:#f4f4f2;font:14px system-ui;display:grid;justify-items:center;gap:14px;padding:24px}
-#unit{background:#17171b;border-radius:28px;padding:18px 18px 10px}canvas{width:640px;max-width:90vw;border-radius:6px;background:#000;touch-action:none}
-nav{display:flex;justify-content:space-around;padding:12px 0 2px}button{width:44px;height:44px;border-radius:50%;border:2px solid #3a3a42;background:none;color:#9c9ca6}
-pre{width:640px;max-width:90vw;height:120px;overflow:auto;background:#17171b;border-radius:12px;padding:10px;margin:0}p{color:#9c9ca6;margin:0}</style>
-<div id=unit><canvas width=320 height=210></canvas><nav><button id=again title="Start again">&#8634;</button><button disabled></button><button id=go title="Right circle">&#9679;</button></nav></div>
-<pre id=log></pre><p>Mouse or finger to touch. Arrow keys to tilt. Save the file to run it again.</p>
-<script>
-const c=document.querySelector("canvas"),g=c.getContext("2d"),send=o=>fetch("/input",{method:"POST",body:JSON.stringify(o)});
-const at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*320/r.width|0,(e.clientY-r.top)*210/r.height|0]};
-let down=false;c.onpointerdown=e=>{down=true;c.setPointerCapture(e.pointerId);send({touch:at(e),down})};
-c.onpointermove=e=>{if(down)send({touch:at(e),down})};c.onpointerup=c.onpointercancel=e=>{down=false;send({touch:at(e),down})};
-const held=new Set(),tilt=()=>send({tilt:[(held.has("ArrowLeft")-held.has("ArrowRight"))*.5,(held.has("ArrowDown")-held.has("ArrowUp"))*.5]});
-onkeydown=e=>{if(e.key.startsWith("Arrow")){e.preventDefault();held.add(e.key);tilt()}};onkeyup=e=>{if(held.delete(e.key))tilt()};
-document.getElementById("go").onclick=()=>send({button:true});document.getElementById("again").onclick=()=>send({again:true});
-function round(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,Math.max(0,Math.min(r,w/2,h/2)))}
-function circle(x,y,r){g.beginPath();g.arc(x,y,Math.max(0,r),0,7)}
-const draw={cls:(k)=>{g.fillStyle=k;g.fillRect(0,0,320,210)},
-fill:(x,y,w,h,k,r)=>{g.fillStyle=k;round(x,y,w,h,r);g.fill()},box:(x,y,w,h,k,r)=>{g.strokeStyle=k;g.lineWidth=1;round(x+.5,y+.5,w-1,h-1,r);g.stroke()},
-disc:(x,y,r,k)=>{g.fillStyle=k;circle(x,y,r);g.fill()},circle:(x,y,r,k)=>{g.strokeStyle=k;g.lineWidth=1;circle(x,y,r);g.stroke()},
-line:(x,y,u,v,k,w)=>{g.strokeStyle=k;g.lineWidth=w;g.lineCap="round";g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()},
-tri:(a,b,c_,d,e,f,k)=>{g.fillStyle=k;g.beginPath();g.moveTo(a,b);g.lineTo(c_,d);g.lineTo(e,f);g.fill()},
-text:(x,y,s,k,size,mid)=>{g.fillStyle=k;g.font=size+"px sans-serif";g.textAlign=mid?"center":"left";g.textBaseline=mid?"middle":"top";g.fillText(s,x,y)}};
-let run=0;async function frame(){try{const f=await(await fetch("/frame")).json();if(f.run!==run){run=f.run;draw.cls("#000")}
-for(const [name,...a] of f.ops)draw[name](...a);const l=document.getElementById("log");if(l.textContent!==f.log){l.textContent=f.log;l.scrollTop=l.scrollHeight}}catch(e){}
-setTimeout(frame,33)}frame();
-</script>"""
+PAGE = Path(__file__).with_suffix(".html")
 
 
 class Player:
@@ -256,7 +244,8 @@ def serve(path, port):
 
         def do_GET(self):
             if self.path != "/frame":
-                return self.reply(PAGE.encode(), "text/html; charset=utf-8")
+                self.reply(PAGE.read_bytes(), "text/html; charset=utf-8")
+                return
             owly = player.owly
             with owly.lock:
                 ops, owly.pending = owly.pending, []

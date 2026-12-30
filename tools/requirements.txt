@@ -1,2 +1,4 @@
-lupa>=2.0
-ruff>=0.5
+# What tools/check.py uses besides PlatformIO, git and a C++ compiler.
+lupa>=2.0            # runs the example apps
+ruff>=0.5            # Python
+shellcheck-py>=0.10  # shell scripts
