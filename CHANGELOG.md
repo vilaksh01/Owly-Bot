@@ -5,6 +5,7 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- Codex's limits and tokens show on Owly like Claude's, with nothing to install, on a Mac, Windows and Linux
 - The firmware's tests are a file for each part of the logic, each test has a name, and one can be run by itself. The battery gauge,
   the plan limits, approvals and adding apps have tests now, and `make coverage` keeps the tests from falling behind the code
 - Fixed: a loud beat could put wrong colours in the ring of light round the screen

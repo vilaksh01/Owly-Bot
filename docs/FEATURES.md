@@ -16,6 +16,7 @@ Status:
 | Stop a run, send it a message, answer its multiple-choice questions | Works |
 | Helpers, compaction, errors and an interrupt with Esc are noticed | Works |
 | Limits and token use in the last 5 hours and 7 days, for several accounts | Works |
+| The same for Codex, from the files it keeps on the computer | Try it |
 | Codex, Aider and any command line tool: `owly.py send`, `owly.py wrap` | Try it |
 | A gadget of your own Muse, with your own token: messages, questions and apps, from a Linux computer | Try it |
 | What changed in the project, the steps it took, the last commits | Works |

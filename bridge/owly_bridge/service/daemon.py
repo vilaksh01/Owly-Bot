@@ -36,6 +36,7 @@ class Daemon:
         self.accounts = set()  # names last announced
         self.meter = TokenMeter()
         self.usage_known = False  # Claude Code is giving its own figures
+        self.codex_known = False  # and Codex its own
         self.usage_due = None  # set when an agent finishes: the limits have just moved
         self.nudge = None  # set to look at what is playing now
         self.dirty = True  # notes or tasks may differ from the folder
@@ -47,7 +48,14 @@ class Daemon:
         self.usage_due, self.nudge = asyncio.Event(), asyncio.Event()  # before Python 3.10 these belong to the loop
         server = await asyncio.start_server(self.on_local, "127.0.0.1", PORT, limit=1 << 20)  # a whole reply fits
         async with server:
-            for look in (watch.codexbar, watch.claude_limits, watch.presence, watch.interrupts, watch.weather):
+            for look in (
+                watch.codex,
+                watch.codexbar,
+                watch.claude_limits,
+                watch.presence,
+                watch.interrupts,
+                watch.weather,
+            ):
                 self.start(look(self))
             if not keys_allowed():
                 print("Deck key shortcuts are off.", keys_help())

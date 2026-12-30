@@ -9,7 +9,8 @@ import shutil
 import time
 from pathlib import Path
 
-from owly_bridge.agents.accounts import account_names, claude_accounts
+from owly_bridge.agents.accounts import account_label, account_names, claude_accounts
+from owly_bridge.agents.codex import CodexLog
 from owly_bridge.agents.limits import claude_program, claude_usage, codexbar_read
 from owly_bridge.agents.transcript import was_interrupted
 from owly_bridge.desk.games import GAME_WORDS
@@ -114,11 +115,32 @@ async def announce_accounts(daemon):
         await daemon.send({"cmd": "usage", "agent": "claude", "acct": labels[email], "host": HOST, "tok": used})
 
 
+async def codex(daemon):
+    """The limits and tokens Codex keeps on this computer."""
+    log, name = CodexLog(), account_label("codex", None)
+    sent, at = None, 0.0
+    while True:
+        try:
+            found = await asyncio.to_thread(log.read)
+        except (OSError, ValueError) as error:
+            print("codex:", error)
+            found = None
+        if found:
+            daemon.codex_known = "h5" in found or "d7" in found
+            news = {k: v for k, v in found.items() if not k.endswith("in")}  # the time to a reset always changes
+            if news != sent or time.time() - at > 600:
+                sent, at = news, time.time()
+                message = {"cmd": "usage", "agent": "codex", "acct": name, "host": HOST, **found}
+                await daemon.keep(("usage", "codex", name), message)
+        await asyncio.sleep(20)
+
+
 async def codexbar(daemon):
     """The limits CodexBar knows, if it is installed. Ends at once without it."""
     tool = os.environ.get("OWLY_CODEXBAR") or shutil.which("codexbar")
     while tool:
-        for provider in ("codex",) if daemon.usage_known else ("claude", "codex"):
+        known = {"claude": daemon.usage_known, "codex": daemon.codex_known}
+        for provider in (name for name in known if not known[name]):  # only what is not known first hand
             message = await asyncio.to_thread(codexbar_read, tool, provider)
             if message:
                 await daemon.keep(("usage", message["acct"]), message)

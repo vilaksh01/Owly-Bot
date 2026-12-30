@@ -391,9 +391,11 @@ can't see Claude sessions that run in the cloud.
 **Several accounts?** The bridge finds each one in `~/.claude`, `~/.claude-*` and `CLAUDE_CONFIG_DIR` (add more with
 `OWLY_CLAUDE_DIRS`). **Agents > Usage** has a card for each. It reads only the account's email name, never your sign-in.
 
-**Usage limits** show if you have a Claude subscription and use the terminal. To see them in the VS Code panel, or when
-nothing is running, install CodexBar ([macOS](https://github.com/steipete/CodexBar),
-[Windows](https://github.com/nesszer/Win-CodexBar)). We have only tried this with a stand-in.
+**Usage limits** need nothing extra. Claude's come from Claude Code itself. Codex's come from the session files it keeps on your
+computer, on a Mac, Windows and Linux alike, so they are as new as its last answer. Only the figures are read, never your messages.
+Both show under **Agents > Limits**, with the tokens of the last five hours. We have tried Codex's with made-up files so far. If an
+older version of either gives no figures, CodexBar ([macOS](https://github.com/steipete/CodexBar),
+[Windows](https://github.com/nesszer/Win-CodexBar)) can fill them in.
 
 `install` saves a copy of your settings first, and `--uninstall` takes the hooks out. For one folder only, add
 `--config-dir <folder>`.
