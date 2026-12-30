@@ -157,6 +157,13 @@ class OnTheCable(unittest.TestCase):
         owly.restart.assert_called_once()
         self.assertTrue(owly.port.closed)
 
+    def test_a_cable_that_was_taken_out(self):
+        owly = self.owly()
+        owly.start, owly.restart = mock.Mock(), mock.Mock(side_effect=OSError("Device not configured"))
+        with self.assertRaisesRegex(OSError, "read failed"), owly:
+            raise OSError("read failed")
+        self.assertTrue(owly.port.closed)
+
 
 class Recorded(unittest.TestCase):
     def results(self, free=(84000, 84000), faults=(), stack=1408, **more):

@@ -48,8 +48,12 @@ class Device:
         return self
 
     def __exit__(self, *_):
-        self.restart()  # your own content is back on its screen, also when something went wrong
-        self.close()
+        try:
+            self.restart()  # your own content is back on its screen, also when something went wrong
+        except OSError:
+            pass  # the cable is out, which is what went wrong
+        finally:
+            self.close()
 
     def start(self):
         time.sleep(STARTS_IN)

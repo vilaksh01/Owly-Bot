@@ -7,7 +7,7 @@
     python3 tools/record.py --starts 2 --hours 0.02  a short one, to try this program
 
 It needs an Owly on USB that is paired with this computer, and pyserial. Stop the bridge first: a bridge of this commit
-is run instead. The hours go by turns: ten minutes of opening pages, then ten minutes left alone, so that it also falls
+is run instead. Leave the cable in: without it there is no record. The hours go by turns: ten minutes of opening pages, then ten minutes left alone, so that it also falls
 asleep and wakes. A record is written when something failed too, and the program then ends with an error.
 """
 
@@ -273,4 +273,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError as problem:  # pyserial's errors are among these
+        sys.exit(f"the Owly is gone from the USB cable, so nothing was written down: {problem}")
