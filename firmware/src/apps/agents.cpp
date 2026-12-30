@@ -6,6 +6,7 @@
 #include "apps/apps.h"
 #include "net/ble.h"
 #include "ui/fonts.h"
+#include "core/look/usage_bar.h"
 #include "core/settings.h"
 #include "hal/saving.h"
 #include "core/store.h"
@@ -176,23 +177,27 @@ static void now(lv_obj_t* scr) {
 }
 
 // ---------------------------------------------------------------- limits
-static String timeLeft(uint32_t deadline) {
-  if (!deadline) return "";
-  int32_t s = (int32_t)(deadline - millis()) / 1000;
+static int32_t secondsLeft(uint32_t deadline) { return deadline ? (int32_t)(deadline - millis()) / 1000 : 0; }
+
+static String timeLeft(int32_t s) {
   if (s <= 0) return "";
   if (s >= 86400) return String(s / 86400) + "d " + String(s % 86400 / 3600) + "h";
   if (s >= 3600) return String(s / 3600) + "h " + String(s % 3600 / 60) + "m";
   return String(s / 60) + "m";
 }
 
-// One allowance: its name, when it starts again, the figure, and a bar under them.
-static void meter(lv_obj_t* c, int y, const char* name, int pct, const String& left) {
+// One allowance of so many hours: its name, when it starts again, the figure, and a bar under them. The mark on the bar is how
+// much of the time has passed: use beyond it runs out before the allowance starts again.
+static void meter(lv_obj_t* c, int y, const char* name, int hours, int pct, uint32_t reset) {
+  const String left = timeLeft(secondsLeft(reset));
   label(c, name, &owlyFont12, pal->dim, 14, y + 9);
   if (left.length()) label(c, "resets in " + left, &owlyFont12, pal->dim, 74, y + 9, 140);
   lv_obj_t* figure = label(c, pct < 0 ? String("--") : String(pct) + "%", &owlyFont20, pal->text, 0, 0);
   lv_obj_align(figure, LV_ALIGN_TOP_RIGHT, -14, y + 2);
   box(c, 14, y + 29, 276, 7, pal->raised, 3);
   if (pct > 0) box(c, 14, y + 29, max(7, min(pct, 100) * 276 / 100), 7, pct >= 80 ? pal->accent : pal->text, 3);
+  int passed = windowPassed(secondsLeft(reset), hours * 3600);
+  if (passed >= 0) box(c, 13 + passed * 274 / 100, y + 26, 4, 13, aheadOfTime(pct, passed) ? pal->accent : pal->dim, 2);
 }
 
 // For a unit that changes hands: the accounts shown here, and what the card remembers of them.
@@ -238,14 +243,16 @@ static void accountCard(lv_obj_t* list, const Usage& u, String status, bool work
   lv_obj_set_ext_click_area(remove, 6);
   lv_obj_set_style_radius(c, 20, 0);
 
-  label(c, u.account.length() ? u.account : u.agent, &owlyFont16, pal->text, 14, 10, 200);
+  bool named = u.account.length() && u.account != "default";  // an agent with one account has no name for it
   String agent = u.agent;
+  if (agent.length()) agent[0] = toupper(agent[0]);
+  label(c, named ? u.account : agent, &owlyFont16, pal->text, 14, 10, 200);
   agent.toUpperCase();
-  lv_obj_align(label(c, agent, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -14, 13);
+  if (named) lv_obj_align(label(c, agent, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -14, 13);
   if (known) {
     bool over = u.h5Reset && (int32_t)(millis() - u.h5Reset) >= 0;
-    meter(c, 34, "5 HOURS", over ? 0 : u.h5, over ? String("") : timeLeft(u.h5Reset));
-    meter(c, 78, "WEEK", u.d7, timeLeft(u.d7Reset));
+    meter(c, 34, "5 HOURS", 5, over ? 0 : u.h5, over ? 0 : u.h5Reset);
+    meter(c, 78, "WEEK", 7 * 24, u.d7, u.d7Reset);
   } else if (u.tokens >= 0) {  // no limits to hand: what it has used is still worth a look
     String used = u.tokens >= 1000000 ? String(u.tokens / 1e6f, 1) + "M" : String(u.tokens / 1000) + "k";
     label(c, used, &lv_font_montserrat_32, pal->text, 14, 34);

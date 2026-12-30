@@ -393,7 +393,8 @@ can't see Claude sessions that run in the cloud.
 
 **Usage limits** need nothing extra. Claude's come from Claude Code itself. Codex's come from the session files it keeps on your
 computer, on a Mac, Windows and Linux alike, so they are as new as its last answer. Only the figures are read, never your messages.
-Both show under **Agents > Limits**, with the tokens of the last five hours. We have tried Codex's with made-up files so far. If an
+Both show under **Agents > Limits**. The mark on each bar is how much of the time has passed: a bar beyond it runs out before the
+limit resets, and then the mark takes the colour of your theme. We have tried Codex's with made-up files so far. If an
 older version of either gives no figures, CodexBar ([macOS](https://github.com/steipete/CodexBar),
 [Windows](https://github.com/nesszer/Win-CodexBar)) can fill them in.
 

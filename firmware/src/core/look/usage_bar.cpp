@@ -17,3 +17,10 @@ void barWidths(const uint64_t* parts, int count, uint64_t total, int width, int*
   for (int i = 0; sum > width && i < count; i++)
     while (sum > width && out[i] > 1) out[i]--, sum--;  // too many parts for even the minimum: thinner
 }
+
+int windowPassed(int32_t left, int32_t whole) {
+  if (left <= 0 || whole <= 0 || left > whole) return -1;
+  return (int)(100 - (int64_t)left * 100 / whole);
+}
+
+bool aheadOfTime(int used, int passed) { return passed >= 0 && used >= 10 && used > passed + 5; }

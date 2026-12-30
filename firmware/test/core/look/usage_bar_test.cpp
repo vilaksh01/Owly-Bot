@@ -27,3 +27,16 @@ TEST(usageBars) {
   barWidths(crowd, 4, 1000000, 8, w);
   CHECK(w[0] + w[1] + w[2] + w[3] <= 8);
 }
+
+TEST(theTimeOfAWindow) {
+  const int32_t WEEK = 7 * 86400;
+  CHECK(windowPassed(WEEK, WEEK) == 0 && windowPassed(WEEK / 2, WEEK) == 50 && windowPassed(1, WEEK) == 100);
+  CHECK(windowPassed(0, WEEK) == -1 && windowPassed(-5, WEEK) == -1);         // over, or no time was given
+  CHECK(windowPassed(WEEK + 1, WEEK) == -1 && windowPassed(5, 0) == -1);  // not a window of this length
+}
+
+TEST(onlyClearlyFastUseIsMarked) {
+  CHECK(aheadOfTime(56, 50) && !aheadOfTime(55, 50) && !aheadOfTime(20, 50));
+  CHECK(aheadOfTime(10, 0) && !aheadOfTime(9, 0));  // a first message is not a pace
+  CHECK(!aheadOfTime(99, -1));
+}
