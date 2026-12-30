@@ -13,7 +13,8 @@ enum class Icon : uint8_t {
   Globe, Chat, Qr, Palette,
   // The owl on a postage stamp, with something of its own on its chest: nothing, a bow tie, a globe, a letter, a
   // note, a coin, a song. The stamps stand for the kinds of card.
-  StampTie, StampGlobe, StampMail, StampNote, StampCoin, StampMusic
+  StampTie, StampGlobe, StampMail, StampNote, StampCoin, StampMusic,
+  Computer
 };
 // The icon a card app asks for by name ("dice", "ball", "game"...). False, and no change, if unknown.
 bool iconByName(const char* name, Icon& icon);

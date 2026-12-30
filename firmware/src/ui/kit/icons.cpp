@@ -230,6 +230,11 @@ void drawIcon(lv_layer_t* l, Icon icon, float cx, float cy, float k, uint32_t in
       for (int x = 0; x < 3; x++)
         for (int y = 0; y < 2; y++) pen.box(-5.5f + x * 5.5f, 2 + y * 6, 3.6f, 3.6f, 99, pen.cut);
       break;
+    case Icon::Computer:  // a laptop
+      pen.box(0, -3, 24, 17, 3, pen.ink);
+      pen.box(0, -3, 18, 11, 1.5f, pen.cut);
+      pen.box(0, 9, 30, 4, 2, pen.ink);
+      break;
     case Icon::Torch:
       pen.box(0, -7, 18, 8, 2, pen.ink);
       pen.box(0, 5, 10, 18, 3, pen.ink);
@@ -373,6 +378,7 @@ static void accent(lv_layer_t* l, Icon icon, float cx, float cy, float k) {
     case Icon::Dice: dot(0, 0, 4.5f, 4.5f, 99); break;
     case Icon::Ball: dot(-4.5f, -4.5f, 7, 7, 99); break;
     case Icon::Pencil: dot(8, -8, 6, 6, 99); break;
+    case Icon::Computer: dot(0, -3, 5, 5, 99); break;
     case Icon::Palette: dot(-1, -6, 4.5f, 4.5f, 99); break;
     default: break;
   }
@@ -424,7 +430,7 @@ bool iconByName(const char* name, Icon& icon) {
       {"moon", Icon::Moon},     {"bell", Icon::Bell},       {"torch", Icon::Torch},    {"timer", Icon::Timer},
       {"calc", Icon::Calc},     {"code", Icon::Code},       {"wifi", Icon::Wifi},      {"mail", Icon::Inbox},
       {"spark", Icon::Agents},  {"speaker", Icon::Speaker}, {"bluetooth", Icon::Bluetooth},
-      {"palette", Icon::Palette},
+      {"palette", Icon::Palette}, {"computer", Icon::Computer},
   };
   for (const auto& entry : NAMES)
     if (strcasecmp(name, entry.name) == 0) {

@@ -72,7 +72,7 @@ runs on every step of an agent.
 
 | Folder | What it does |
 |---|---|
-| `service/` | The part that keeps running. `daemon.py` passes messages between this computer and the device, `link.py` is the Bluetooth or USB line, `session.py` is one agent session from its first hook to its last, and `watch.py` has the loops that look at music, accounts, limits and weather |
+| `service/` | The part that keeps running. `daemon.py` passes messages between this computer and the device, `link.py` is the Bluetooth or USB line, `session.py` is one agent session from its first hook to its last, and `watch.py` has the loops that look at music, accounts, limits, weather and the computer itself |
 | `agents/` | Coding agents: the hooks and what they report, transcripts, limits, questions, and adding the hooks to an agent's settings |
 | `desk/` | Your own actions, key presses, music and games |
 | the rest | One module for each command (`notes.py`, `place.py`, `doctor.py`, `mcp.py`...), and what they share: `system.py` for what differs between a Mac, Windows and Linux, `client.py` to talk to the service |

@@ -458,6 +458,7 @@ static void demo(const char*) {
   for (auto& u : st.usage) u.used = false;  // only in memory: nothing is saved over
   st.ask = Ask(), st.call = Call(), st.toast = Toast();
   for (auto& a : st.decks) a = Actions();
+  for (auto& c : st.pcs) c = Computer();
   np = NowPlaying();
   st.phone = true, st.dirty = true;
 }

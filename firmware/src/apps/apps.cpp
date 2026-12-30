@@ -9,7 +9,7 @@
 static const App* const BY_PAGE[] = {
     &homeApp,  &appsApp,  &inboxApp,   &agentsApp, &remoteApp, &recorderApp, &filesApp, &petApp,
     &playApp,  &settingsApp, &calcApp, &focusApp,  &scriptsApp, &wifiApp,    &runnerApp, &clockApp,
-    &todoApp,  &notesApp, &spendApp,   &weatherApp, &cardsApp, &torchApp,
+    &todoApp,  &notesApp, &spendApp,   &weatherApp, &cardsApp, &torchApp, &computerApp,
 };
 static_assert(sizeof(BY_PAGE) / sizeof(*BY_PAGE) == PAGE_COUNT, "every Page needs its app here");
 

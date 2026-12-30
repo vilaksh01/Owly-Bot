@@ -7,6 +7,7 @@
 
 void owlPoll();     // call from loop() while the screen is on
 void owlTouched();  // you used Owly just now
+void owlRelieved();  // your computer has finished a long piece of work
 Mood owlMood();
 int owlDays();  // days it has been used on, as it has learned them
 uint32_t owlMoodAt();                    // when the mood began, for animating it

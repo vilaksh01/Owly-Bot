@@ -54,6 +54,9 @@ clock, **Weather** and a map (set your place once), **Cards** (below), Files for
 inside, screenshots, Storage like a phone's. All **Works**; the weather needs a place and the
 internet through the bridge or the web page. Backing up your settings to the card: **Try it**.
 
+**Computer**: how busy your computer is, its memory and battery, and the plan limits closest to running out, on one page. It
+needs the bridge, on a Mac, Windows or Linux: **Try it**.
+
 ## Cards
 
 QR codes to hold up for someone: a business card (a standard vCard), a website, an email address, a note, your

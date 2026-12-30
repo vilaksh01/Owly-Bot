@@ -13,6 +13,7 @@ from owly_bridge.agents.accounts import account_label, account_names, claude_acc
 from owly_bridge.agents.codex import CodexLog
 from owly_bridge.agents.limits import claude_program, claude_usage, codexbar_read
 from owly_bridge.agents.transcript import was_interrupted
+from owly_bridge.computer import Computer
 from owly_bridge.desk.games import GAME_WORDS
 from owly_bridge.desk.media import now_playing
 from owly_bridge.notes import SYNC_FILE, folder_stamp, sync_config, sync_folder
@@ -21,6 +22,7 @@ from owly_bridge.system import HOST, foreground_app, idle_seconds, save_text
 from owly_bridge.where import where_am_i
 
 WEATHER_EVERY = 1800
+COMPUTER_EVERY = 5  # the graph on the device counts on it
 
 
 async def media(daemon):
@@ -179,6 +181,20 @@ async def presence(daemon):
         if news and await daemon.send({"cmd": "presence", "idle": int(idle)}):
             told, active = time.time(), idle < 5
         await asyncio.sleep(2)
+
+
+async def computer(daemon):
+    """How busy this computer is. Ends at once on a system that will not say."""
+    here = Computer()
+    while True:
+        try:
+            reading = await asyncio.to_thread(here.read)
+        except (OSError, AttributeError, ValueError) as error:
+            print("computer:", error)
+            return
+        if reading:
+            await daemon.send({"cmd": "pc", "host": HOST, **reading})
+        await asyncio.sleep(COMPUTER_EVERY)
 
 
 async def interrupts(daemon):

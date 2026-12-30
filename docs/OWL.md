@@ -15,14 +15,14 @@ on the USB console shows.
 |---|---|---|
 | 0 | Awake | The plain face between moods |
 | 1 | Wink (left) | Idle. One of the faces it takes in turn when nothing else is going on |
-| 2 | Happy | Idle. Also the greeting on a morning after a day away, and when it is stood upright |
+| 2 | Happy | Idle. Also the greeting on a morning after a day away, when it is stood upright, and when your computer has finished more than a minute of hard work |
 | 3 | Blink twice | Idle. Also what it does when it wakes from sleep by itself |
 | 4 | Surprised | An agent is waiting for you, or a new request arrives |
 | 5 | Wink (right) | Idle |
 | 6 | Asleep | Face down, at bedtime, in the hours you are usually away, or lying flat and untouched for ten minutes |
 | 7 | Angry | You shake it again within fifteen seconds of the last shake |
 | 8 | Sad | The battery is low |
-| 9 | Focused | An agent is working |
+| 9 | Focused | An agent is working, or your computer is working hard |
 | 10 | Side-eye | You have five or more unread messages, or it is turned on its side |
 | 11 | Dizzy | You shake it, or hang it upside down |
 | 12 | Love | A session finishes, or it has not seen you for two days or more |

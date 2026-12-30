@@ -132,6 +132,21 @@ class News:
             "day": sky["day"],
         }
 
+    def computer(self):
+        below = self.random.randrange
+        return {
+            "cmd": "pc",
+            "host": "studio",
+            "cpu": self.one_of(below(40), 90, 90, 100),
+            "mem": 40 + below(60),
+            **self.sometimes(0.8, bat=below(101), chg=below(2)),
+        }
+
+    def limits(self):
+        below = self.random.randrange
+        who = self.one_of(("claude", "work"), ("claude", "home"), ("codex", "default"))
+        return {"cmd": "usage", "agent": who[0], "acct": who[1], "h5": below(101), "d7": below(101), "h5in": 9000}
+
     def usage(self):
         return {"cmd": "usage", "agent": "claude", "h5": 30, "d7": 20, "tok": self.random.randrange(4) * 50000}
 
@@ -166,6 +181,7 @@ PAGES = {
         ((30, 74, 34, 78), (112, 32, 308, 122), (12, 124, 48, 137), (264, 124, 308, 137), (12, 168, 308, 228)),
     ),
     "weather": Page(19, ("weather", "weather")),
+    "computer": Page(22, ("computer",) * 4 + ("limits",)),
     "cards": Page(20, ("usage", "usage"), first=("card add 4", "card test"), inside=(60, 110, 160)),  # 4: tokens used
 }
 

@@ -511,20 +511,22 @@ static void tickAgents(uint32_t now) {
 
 static bool turnsPages() { return tab == KEYS && deckPages() > 1; }
 
-static bool wantKeys = false;
+static Tab wanted = NOW;  // by whoever opens the page
 static void enter() {
   detailOpen(0, "");
-  tab = wantKeys ? KEYS : NOW;
-  wantKeys = false;
+  tab = wanted;
+  wanted = NOW;
 }
-void agentsOpenDeck() {
+static void openTab(Tab which) {
   if (currentPage() == AGENTS) {  // already here: only the tab changes
-    tab = KEYS;
+    tab = which;
     return rebuildPage();
   }
-  wantKeys = true;
+  wanted = which;
   openPage(AGENTS);
 }
+void agentsOpenDeck() { openTab(KEYS); }
+void agentsOpenLimits() { openTab(LIMITS); }
 
 const App agentsApp = {"Agents", build, tickAgents, action, backAgents, enter, true, turnDeck, turnsPages,
                        BOTTOM - 38, 60, update};  // the keys turn under the finger; the rest stays

@@ -61,6 +61,37 @@ struct DotLabel {
   }
 };
 
+// One dot, smoothed at its edge, into a mask of w x h.
+static void stampDot(uint8_t* mask, int w, int h, float x, float y, float radius) {
+  for (int py = max(0, (int)(y - radius - 1)); py <= min(h - 1, (int)(y + radius + 1)); py++)
+    for (int px = max(0, (int)(x - radius - 1)); px <= min(w - 1, (int)(x + radius + 1)); px++) {
+      float inside = radius + 0.5f - hypotf(px + 0.5f - x, py + 0.5f - y);
+      uint8_t cover = inside >= 1 ? 255 : inside <= 0 ? 0 : (uint8_t)(inside * 255);
+      if (cover > mask[py * w + px]) mask[py * w + px] = cover;
+    }
+}
+
+static void describe(lv_image_dsc_t& mask, const uint8_t* pixels, int w, int h) {
+  lv_image_cache_drop(&mask);
+  mask.header.magic = LV_IMAGE_HEADER_MAGIC;
+  mask.header.cf = LV_COLOR_FORMAT_A8;
+  mask.header.w = w;
+  mask.header.h = h;
+  mask.header.stride = w;
+  mask.data_size = w * h;
+  mask.data = pixels;
+}
+
+static void drawMask(lv_layer_t* layer, const lv_image_dsc_t& mask, const lv_area_t& a, uint32_t colour) {
+  lv_draw_image_dsc_t picture;
+  lv_draw_image_dsc_init(&picture);
+  picture.src = &mask;
+  picture.recolor = hex(colour);
+  picture.recolor_opa = LV_OPA_COVER;
+  lv_area_t at = {a.x1, a.y1, a.x1 + (int32_t)mask.header.w - 1, a.y1 + (int32_t)mask.header.h - 1};
+  lv_draw_image(layer, &picture, &at);
+}
+
 static bool stampDots(DotLabel* d) {
   int w = ceilf(dotWidth(d->text, d->pitch)) + 2, h = ceilf(7 * d->pitch) + 2;
   if (w <= 2) return false;
@@ -71,28 +102,14 @@ static bool stampDots(DotLabel* d) {
   }
   if (!d->pixels) return false;
   memset(d->pixels, 0, w * h);
-  // One dot, smoothed at its edge, copied wherever the letters have one.
-  float size = max(2.0f, d->pitch * 0.82f), radius = size / 2;
+  float radius = max(2.0f, d->pitch * 0.82f) / 2;
   for (size_t i = 0; i < d->text.length(); i++)
     for (int cx = 0; cx < 5; cx++)
       for (int cy = 0; cy < 7; cy++) {
         if (!(dotColumn(d->text[i], cx) >> cy & 1)) continue;
-        float x = (i * 6 + cx) * d->pitch + d->pitch / 2, y = cy * d->pitch + d->pitch / 2;
-        for (int py = max(0, (int)(y - radius - 1)); py <= min(h - 1, (int)(y + radius + 1)); py++)
-          for (int px = max(0, (int)(x - radius - 1)); px <= min(w - 1, (int)(x + radius + 1)); px++) {
-            float inside = radius + 0.5f - hypotf(px + 0.5f - x, py + 0.5f - y);
-            uint8_t cover = inside >= 1 ? 255 : inside <= 0 ? 0 : (uint8_t)(inside * 255);
-            if (cover > d->pixels[py * w + px]) d->pixels[py * w + px] = cover;
-          }
+        stampDot(d->pixels, w, h, (i * 6 + cx + 0.5f) * d->pitch, (cy + 0.5f) * d->pitch, radius);
       }
-  lv_image_cache_drop(&d->mask);
-  d->mask.header.magic = LV_IMAGE_HEADER_MAGIC;
-  d->mask.header.cf = LV_COLOR_FORMAT_A8;
-  d->mask.header.w = w;
-  d->mask.header.h = h;
-  d->mask.header.stride = w;
-  d->mask.data_size = w * h;
-  d->mask.data = d->pixels;
+  describe(d->mask, d->pixels, w, h);
   return true;
 }
 
@@ -105,13 +122,7 @@ static void onDotEvent(lv_event_t* e) {
   lv_area_t a;
   lv_obj_get_coords(lv_event_get_target_obj(e), &a);
   if (!d->pixels && !stampDots(d)) return;
-  lv_draw_image_dsc_t picture;
-  lv_draw_image_dsc_init(&picture);
-  picture.src = &d->mask;
-  picture.recolor = hex(d->colour);
-  picture.recolor_opa = LV_OPA_COVER;
-  lv_area_t at = {a.x1, a.y1, a.x1 + (int32_t)d->mask.header.w - 1, a.y1 + (int32_t)d->mask.header.h - 1};
-  lv_draw_image(lv_event_get_layer(e), &picture, &at);
+  drawMask(lv_event_get_layer(e), d->mask, a, d->colour);
 }
 
 lv_obj_t* dotLabel(lv_obj_t* parent, const String& text, int x, int y, float pitch, uint32_t colour) {
@@ -134,5 +145,64 @@ void dotSet(lv_obj_t* o, const String& text) {
   free(d->pixels);  // stamped again when it is next drawn
   d->pixels = nullptr;
   d->room = 0;
+  lv_obj_invalidate(o);
+}
+
+// The dots that are lit and those that are not are a mask each, for the same reason.
+struct DotField {
+  int columns, rows, w, h;
+  float pitch;
+  uint32_t lit = 0, unlit = 0;
+  uint8_t* pixels = nullptr;  // both, one after the other
+  uint8_t* heights = nullptr;
+  lv_image_dsc_t on = {}, off = {};
+  ~DotField() {
+    lv_image_cache_drop(&on), lv_image_cache_drop(&off);
+    free(pixels), free(heights);
+  }
+};
+
+static void onFieldEvent(lv_event_t* e) {
+  DotField* f = (DotField*)lv_event_get_user_data(e);
+  if (lv_event_get_code(e) == LV_EVENT_DELETE) {
+    delete f;
+    return;
+  }
+  if (!f->on.data) return;
+  lv_area_t a;
+  lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+  drawMask(lv_event_get_layer(e), f->off, a, f->unlit);
+  drawMask(lv_event_get_layer(e), f->on, a, f->lit);
+}
+
+lv_obj_t* dotField(lv_obj_t* parent, int x, int y, int columns, int rows, float pitch) {
+  DotField* f = new DotField;
+  f->columns = columns, f->rows = rows, f->pitch = pitch;
+  f->w = ceilf(columns * pitch), f->h = ceilf(rows * pitch);
+  f->pixels = (uint8_t*)ps_malloc(f->w * f->h * 2);
+  f->heights = (uint8_t*)malloc(columns);
+  lv_obj_t* o = box(parent, x, y, f->w, f->h, 0, 0);
+  lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
+  lv_obj_add_event_cb(o, onFieldEvent, LV_EVENT_DRAW_MAIN_END, f);
+  lv_obj_add_event_cb(o, onFieldEvent, LV_EVENT_DELETE, f);
+  lv_obj_set_user_data(o, f);
+  return o;
+}
+
+void dotFill(lv_obj_t* o, const uint8_t* heights, uint32_t lit, uint32_t unlit) {
+  DotField* f = (DotField*)lv_obj_get_user_data(o);
+  if (!f->pixels || !f->heights) return;
+  bool same = f->on.data && f->lit == lit && f->unlit == unlit && !memcmp(f->heights, heights, f->columns);
+  if (same) return;
+  memcpy(f->heights, heights, f->columns);
+  f->lit = lit, f->unlit = unlit;
+  memset(f->pixels, 0, f->w * f->h * 2);
+  uint8_t *on = f->pixels, *off = f->pixels + f->w * f->h;
+  float radius = max(2.0f, f->pitch * 0.82f) / 2;
+  for (int x = 0; x < f->columns; x++)
+    for (int y = 0; y < f->rows; y++)
+      stampDot(f->rows - y <= heights[x] ? on : off, f->w, f->h, (x + 0.5f) * f->pitch, (y + 0.5f) * f->pitch, radius);
+  describe(f->on, on, f->w, f->h);
+  describe(f->off, off, f->w, f->h);
   lv_obj_invalidate(o);
 }

@@ -106,6 +106,7 @@ static Around around(uint32_t now) {
     waiting += s.used && s.state == "waiting";
     a.working |= s.used && s.state == "running";
   }
+  for (auto& c : st.pcs) a.working |= c.hard && computerKnown(c, now);  // it works along with your computer
   a.waiting = waiting > 0;
   a.lowBattery = !cableIn() && batteryPercent() <= 20;
   a.hot = hot;
@@ -165,6 +166,10 @@ static void notice(uint32_t now) {
   if (heard != OWL_AWAKE) become(heard, now, 0);
   if (heard != OWL_AWAKE && heard != OWL_LOOKING) fxReact(heard);  // a message has lights and a buzz of its own
   wasWaiting = waiting, wasRunning = running, wasIn = in, wasHot = hot, wasMusic = music;
+}
+
+void owlRelieved() {
+  if (mood == OWL_AWAKE || mood == OWL_FOCUSED) become(OWL_HAPPY, millis(), 0);
 }
 
 // What it says when you do something to it. Looking about and dozing are silent.

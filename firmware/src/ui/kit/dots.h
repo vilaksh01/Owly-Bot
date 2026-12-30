@@ -11,3 +11,7 @@ float dotWidth(const String& text, float pitch);
 uint8_t dotColumn(char c, int column);  // of the 5 x 7 glyph, bit 0 at the top
 lv_obj_t* dotLabel(lv_obj_t* parent, const String& text, int x, int y, float pitch, uint32_t colour);
 void dotSet(lv_obj_t* dotLabel, const String& text);  // same length or shorter
+
+// A field of dots, lit from the bottom of each column: a graph, or with one row a gauge.
+lv_obj_t* dotField(lv_obj_t* parent, int x, int y, int columns, int rows, float pitch);
+void dotFill(lv_obj_t* dotField, const uint8_t* heights, uint32_t lit, uint32_t unlit);  // a height for each column

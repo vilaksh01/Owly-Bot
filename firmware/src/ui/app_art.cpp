@@ -41,6 +41,7 @@ Look lookOf(Icon icon) {
     case Icon::Star: return {AppTone::Vivid, 285};
     case Icon::Sun: return {AppTone::Vivid, 230};
     case Icon::Moon: return {AppTone::Vivid, 275};
+    case Icon::Computer: return {AppTone::Vivid, 200};
     case Icon::Torch: return {AppTone::Vivid, 262};
     case Icon::Bell: return {AppTone::Vivid, 25};
     case Icon::Speaker: return {AppTone::Vivid, 325};
@@ -219,6 +220,13 @@ void drawApp(lv_layer_t* l, Icon icon, float cx, float cy, float k, const AppTon
       tri(-6.6f, 4.5f, -3.4f, 4.5f, -5, 7.5f, paint.amber);
       line(4, 0, 8.5f, 0, 2.2f, c.tint);
       line(4, 5, 8.5f, 5, 2.2f, c.tint);
+      break;
+    case Icon::Computer:  // a laptop, its load in dots
+      box_(0, -4, 28, 20, 3, c.ink);
+      box_(0, -4, 23, 15, 1.5f, slate);
+      for (int x = 0; x < 4; x++)
+        for (int y = 0; y <= x % 3; y++) box_(-7.5f + x * 5, 0.5f - y * 4.5f, 3.2f, 3.2f, 99, x == 2 ? paint.yellow : c.ink);
+      box_(0, 9, 34, 4, 2, c.ink);
       break;
     case Icon::Torch:  // held up, and lit
       tri(-14, -16, 14, -16, -6, -3, paint.yellow);

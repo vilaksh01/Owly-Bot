@@ -48,8 +48,9 @@ static const Launcher LAUNCHERS[] = {
     {WEATHER, "Weather", Icon::Partly, false},
     {CARDS, "Cards", Icon::Qr, false},
     {TORCHLIGHT, "Torch", Icon::Torch, false},
+    {COMPUTER, "Computer", Icon::Computer, false},
 };  // the saved Home dock refers to these by position: only add at the end
-static const int CHOICES = 20, ALL_APPS = 8;
+static const int CHOICES = sizeof(LAUNCHERS) / sizeof(*LAUNCHERS), ALL_APPS = 8;
 
 const char* launcherName(int choice) { return LAUNCHERS[choice < CHOICES ? choice : ALL_APPS].name; }
 int launcherCount() { return CHOICES; }
@@ -115,11 +116,15 @@ static void onHoldDock(lv_event_t* e) {
   rebuildPage();
 }
 
-static void picker(lv_obj_t* scr) {  // every choice at once: four rows of five
-  static_assert(CHOICES <= 20, "a fifth row would not fit on the screen");
+static void picker(lv_obj_t* scr) {  // rows of five; half of the fifth shows, so that you see there are more
+  lv_obj_t* list = box(scr, 0, 29, 320, 240 - 29, pal->bg, 0);
+  lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
+  lv_obj_set_scrollable(list, true);
+  lv_obj_set_scroll_dir(list, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
   for (int i = 0; i < CHOICES; i++) {
     const Launcher& a = LAUNCHERS[i];
-    lv_obj_t* cell = box(scr, 5 + (i % 5) * 62, 29 + (i / 5) * 52, 62, 49, pal->bg, 12);
+    lv_obj_t* cell = box(list, 5 + (i % 5) * 62, (i / 5) * 47, 62, 47, pal->bg, 12);
     see_through(cell);
     appTile(cell, 15, 1, 32, a.icon);
     lv_obj_align(label(cell, a.name, &owlyFont12, pal->text, 0, 0), LV_ALIGN_BOTTOM_MID, 0, -1);

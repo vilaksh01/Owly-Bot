@@ -325,6 +325,19 @@ static void onPresence(uint16_t conn, JsonDocument& d) {
   bleActivity(conn, d["idle"] | 0u);
 }
 
+// How that computer is doing. The page looks for a new reading by itself, so nothing else is drawn for it.
+static void onComputer(uint16_t conn, JsonDocument& d) {
+  Computer* c = st.pcOf(conn);
+  for (auto& other : st.pcs)
+    if (!c && !other.heardMs) c = &other;
+  if (!c) c = &st.pcs[0];
+  if (c->conn != conn) *c = Computer(), c->conn = conn;
+  strlcpy(c->host, deviceName(d["host"] | "").c_str(), sizeof(c->host));
+  ComputerReading r;
+  r.cpu = d["cpu"] | 0, r.memory = d["mem"] | 0, r.battery = d["bat"] | -1, r.charging = (d["chg"] | 0) != 0;
+  if (computerHeard(*c, r, millis())) owlRelieved();
+}
+
 // The answer to "copy", "open" or "mode"
 static void onDid(uint16_t, JsonDocument& d) {
   String what = d["what"] | "", problem = plain(d["problem"] | "", 60), host = deviceName(d["host"] | "computer");
@@ -425,6 +438,7 @@ static const Message MESSAGES[] = {
     {"ask", onAsk},
     {"cancel", onCancel},
     {"status", onStatus},
+    {"pc", onComputer},
 };
 
 void protocolLine(uint16_t conn, const String& line) {
@@ -506,6 +520,7 @@ void protocolLater() {
 
 void protocolDisconnected(uint16_t conn) {
   if (Actions* sheet = st.deckOf(conn)) sheet->count = 0;
+  if (Computer* c = st.pcOf(conn)) *c = Computer();
   mediaForget(conn);
   for (auto& s : st.sessions)
     if (s.used && s.conn == conn) s.used = false;

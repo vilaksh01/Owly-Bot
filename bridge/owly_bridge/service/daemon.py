@@ -53,6 +53,7 @@ class Daemon:
                 watch.codexbar,
                 watch.claude_limits,
                 watch.presence,
+                watch.computer,
                 watch.interrupts,
                 watch.weather,
             ):

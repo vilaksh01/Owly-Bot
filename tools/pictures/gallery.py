@@ -72,6 +72,16 @@ def busy_screens(owly, gallery):
     owly.say("music off")
 
 
+def computer(owly, gallery):
+    """Three made-up minutes of a computer that has started to build something."""
+    owly.send(cmd="usage", agent="claude", h5=42, d7=18, h5in=9000, d7in=260000)
+    owly.send(cmd="usage", agent="codex", h5=12, d7=86, h5in=9000, d7in=90000)
+    for step in range(36):
+        busy_for = 14 + step * 7 % 23 + (step * 5 % 31 if step > 12 else 0)
+        owly.send(0.1, cmd="pc", host="Studio", cpu=busy_for, mem=61, bat=80, chg=1)
+    gallery.take("computer", "page 22")
+
+
 def over_everything(owly, gallery):
     """What covers the page under it."""
     gallery.take("control-panel", "page 0", "panel")
@@ -91,7 +101,7 @@ def main():
     with Device() as owly:
         owly.made_up()
         gallery = Gallery(owly)
-        for part in (quiet_screens, busy_screens, over_everything):
+        for part in (quiet_screens, busy_screens, computer, over_everything):
             part(owly, gallery)
     if gallery.failed:
         sys.exit("fix these screens: " + ", ".join(gallery.failed))

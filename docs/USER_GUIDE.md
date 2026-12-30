@@ -19,6 +19,7 @@ at once. Do the first three parts, then dip into whatever you are curious about.
 - [Music](#music-lights)
 - [To-do, reminders and notes](#to-do-reminders-and-notes)
 - [Weather and place](#weather-and-place)
+- [Your computer at a glance](#your-computer-at-a-glance)
 - [Cards](#cards)
 - [Play](#play)
 
@@ -268,6 +269,17 @@ Owly has no GPS and never guesses where you are, so you tell it once. Pick which
 
 Only the town's name, or two numbers, go to Open-Meteo, which needs no account. The reading is kept for a day.
 
+## Your computer at a glance
+
+**Computer** shows how busy the processor has been for the last three minutes, how full the memory is, and the battery. Below them
+are the plan limits closest to running out: `5h` is the five-hour limit and `7d` the weekly one. Colour means look here: the
+processor has been busy for a while, the battery or the memory is nearly used up, or a limit is at 80% or more.
+
+- Touch the top to see your next computer, if more than one is connected.
+- Touch a limit to see all of them, and when they reset.
+
+It needs the [bridge](#the-bridge-mac-windows-linux) running. The figures go to your Owly and nowhere else.
+
 ## Cards
 
 A card is a QR code you hold up for someone's camera. Owly keeps up to eight: a **business card** (their phone adds you
@@ -478,7 +490,7 @@ the web page. Owly skips it if it has just restarted after a crash. **Settings >
     -- colour: #32D74B      (optional: Owly picks one)
 
 Icons: `dice ball pencil heart star game music mic folder owl gear sun moon bell torch timer calc code wifi mail spark
-speaker bluetooth palette`.
+speaker bluetooth palette computer`.
 
 **The commands.**
 

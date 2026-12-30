@@ -3,6 +3,8 @@
 #pragma once
 #include <Arduino.h>
 
+#include "core/data/computer.h"
+
 // What the device currently knows. Written by net/ and services/, drawn by ui/ and apps/.
 // Everything here is touched only from loop(), so it needs no locking.
 
@@ -129,6 +131,12 @@ struct State {
   Actions* deckOf(uint16_t conn) {
     for (auto& d : decks)
       if (d.count && d.conn == conn) return &d;
+    return nullptr;
+  }
+  Computer pcs[MAX_DEVICES];  // how each computer is doing
+  Computer* pcOf(uint16_t conn) {
+    for (auto& c : pcs)
+      if (c.heardMs && c.conn == conn) return &c;
     return nullptr;
   }
   Changes changes;
