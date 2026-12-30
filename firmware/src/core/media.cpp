@@ -6,10 +6,15 @@
 
 NowPlaying np, npPhone;
 
+// Players send what they like, and these are counted with. No song lasts a week, and "nan" fails both comparisons.
+static float sane(float value, float most) { return value > 0 && value < most ? value : 0; }
+
 void mediaPublish(const NowPlaying& from, bool started) {
   if (mediaPlaying() && np.conn != from.conn && !started) return;
   bool stopped = np.conn == from.conn && !from.playing;
   np = from;
+  const float WEEK = 7 * 86400;
+  np.duration = sane(np.duration, WEEK), np.elapsed = sane(np.elapsed, WEEK), np.rate = sane(np.rate, 10);
   if (stopped && npPhone.playing && npPhone.title.length() && npPhone.conn != from.conn) np = npPhone;
   if (started) mediaStarted();
   st.dirty = true;

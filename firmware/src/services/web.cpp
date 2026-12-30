@@ -343,39 +343,45 @@ static bool uploadWrite(const uint8_t* data, size_t n) {
   }
   return false;
 }
+static void uploadBegins(const HTTPUpload& u) {
+  uploading = false;
+  uploadProblem = "";
+  uploadKept = 0;
+  String dir = server->arg("path"), name = u.filename;
+  if (server->arg("pin") != netPin() || (int32_t)(lockedUntil - millis()) > 0) uploadProblem = "Wrong PIN";
+  else if (!storeReady() || !cleanPath(dir) || !cleanName(name)) uploadProblem = "Cannot save that file there";
+  else {
+    uploadTo = (dir.endsWith("/") ? dir : dir + "/") + name;
+    for (int attempt = 0; attempt < 4 && !uploading; attempt++) {
+      cardRests(attempt * 3);
+      File f = SD.open(uploadTo + ".new", FILE_WRITE);
+      uploading = f;
+      if (f) f.close();
+    }
+  }
+  if (!uploadProblem.length() && !uploading) uploadProblem = "The card would not open the file";
+}
+static void uploadEnds(const HTTPUpload& u) {
+  uploading = false;
+  String draft = uploadTo + ".new";
+  if (u.status == UPLOAD_FILE_END && !uploadProblem.length()) {
+    File f = SD.open(draft);
+    bool whole = f && f.size() == u.totalSize;  // a write the card refused leaves it short
+    if (f) f.close();
+    if (whole && SD.exists(uploadTo)) SD.remove(uploadTo);
+    if (!whole || !SD.rename(draft, uploadTo)) uploadProblem = "It did not reach the card: send it again";
+  }
+  if (SD.exists(draft)) SD.remove(draft);
+}
 static void onUploadPart() {
   HTTPUpload& u = server->upload();
   if (u.status == UPLOAD_FILE_START) {
-    uploading = false;
-    uploadProblem = "";
-    uploadKept = 0;
-    String dir = server->arg("path"), name = u.filename;
-    if (server->arg("pin") != netPin() || (int32_t)(lockedUntil - millis()) > 0) uploadProblem = "Wrong PIN";
-    else if (!storeReady() || !cleanPath(dir) || !cleanName(name)) uploadProblem = "Cannot save that file there";
-    else {
-      uploadTo = (dir.endsWith("/") ? dir : dir + "/") + name;
-      for (int attempt = 0; attempt < 4 && !uploading; attempt++) {
-        cardRests(attempt * 3);
-        File f = SD.open(uploadTo + ".new", FILE_WRITE);
-        uploading = f;
-        if (f) f.close();
-      }
-    }
-    if (!uploadProblem.length() && !uploading) uploadProblem = "The card would not open the file";
+    uploadBegins(u);
   } else if (u.status == UPLOAD_FILE_WRITE) {
     netUsed();
     if (uploading && !uploadProblem.length() && !uploadWrite(u.buf, u.currentSize)) uploadProblem = "The card is busy: send it again";
   } else if (uploading) {
-    uploading = false;
-    String draft = uploadTo + ".new";
-    if (u.status == UPLOAD_FILE_END && !uploadProblem.length()) {
-      File f = SD.open(draft);
-      bool whole = f && f.size() == u.totalSize;  // a write the card refused leaves it short
-      if (f) f.close();
-      if (whole && SD.exists(uploadTo)) SD.remove(uploadTo);
-      if (!whole || !SD.rename(draft, uploadTo)) uploadProblem = "It did not reach the card: send it again";
-    }
-    if (SD.exists(draft)) SD.remove(draft);
+    uploadEnds(u);
   }
 }
 static void onUploadDone() {

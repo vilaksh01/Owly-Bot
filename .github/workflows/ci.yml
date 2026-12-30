@@ -19,6 +19,24 @@ jobs:
         with:
           name: owly-core2
           path: firmware/.pio/build/core2/owly-core2-full.bin
+  # The whole firmware as a program on this computer: messages made to break it, and its pages compared.
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y clang libsdl2-dev
+      - run: pip install platformio pillow && pio pkg install -d firmware -e core2
+      - run: python3 test/fuzz/run.py 60
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: what-broke-it
+          path: test/fuzz/found
+      - run: python3 firmware/sim/build.py && python3 -m unittest discover -s test/emulator
   bridge:
     strategy:
       fail-fast: false

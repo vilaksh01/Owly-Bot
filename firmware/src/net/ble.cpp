@@ -13,6 +13,7 @@
 #include "core/settings.h"
 #include "hal/board.h"
 #include "core/media.h"
+#include "core/phone_messages.h"
 
 #include <ArduinoJson.h>
 #include <M5Unified.h>
@@ -364,7 +365,6 @@ class MediaCb : public NimBLECharacteristicCallbacks {
 };
 
 // ---------------------------------------------------------------- the inbox
-static uint32_t rd32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
 
 static void removeNote(uint32_t uid) {
   for (int i = 0; i < st.noteCount; i++) {
@@ -480,19 +480,12 @@ static void onCommands(uint16_t conn, const uint8_t* p, size_t len) {
 }
 
 // ---------------------------------------------------------------- ANCS
-struct Pending {
-  uint32_t uid;
-  bool preexisting;
-  uint8_t category;  // ANCS: 1 incoming call, 2 missed call, 4 social, 6 email...
-  uint8_t flags;     // ANCS: 8 = has an accept action, 16 = has a decline / end action
-};
-static Pending pending[24];
+static PhoneEvent pending[24];
 static int pendingCount = 0;
 static bool fetching = false;
-static Pending current;
+static PhoneEvent current;
 static uint32_t fetchStartMs = 0;
-static uint8_t dataBuf[900];
-static size_t dataLen = 0;
+static PhoneReply reply;
 
 // The phone sends the date as "yyyyMMddTHHmmss", in its own local time.
 static long secondsAgo(const String& date) {
@@ -517,8 +510,8 @@ static void addNote(const String& appId, const String& title, const String& body
     st.call.uid = current.uid;
     st.call.ringing = current.category == 1;
     st.call.active = current.category == 12;
-    st.call.canAccept = st.call.ringing && (current.flags & 0x08);
-    st.call.canEnd = current.flags & 0x10;
+    st.call.canAccept = st.call.ringing && current.canAccept;
+    st.call.canEnd = current.canDecline;
     st.call.who = plain(title, 28);
     st.call.app = appName(appId);
     st.dirty = true;
@@ -553,19 +546,12 @@ static void askAppName(const String& id) {
   ask.push_back(0);  // display name
   wanted = id;
   wantedMs = millis();
-  dataLen = 0;
+  reply.start();
   queue(Do::Write, phoneConn, ask.data(), ask.size());
 }
 
-// Reply: 1, the bundle id, 0, attribute 0, length, name.
-static void onAppName() {
-  size_t at = 1 + wanted.length() + 1;
-  if (dataLen < at + 3) return;
-  size_t n = dataBuf[at + 1] | (dataBuf[at + 2] << 8);
-  if (dataLen < at + 3 + n) return;
-  String name;
-  name.concat((const char*)dataBuf + at + 3, n);
-  String shown = plain(name, 12), shortId = wanted.substring(wanted.lastIndexOf('.') + 1);
+static void onAppName(const std::string& name) {
+  String shown = plain(name.c_str(), 12), shortId = wanted.substring(wanted.lastIndexOf('.') + 1);
   if (shown.length()) {
     learned[wanted] = shown;
     String before = plain(shortId, 12);
@@ -577,18 +563,18 @@ static void onAppName() {
 }
 
 static void onSourceEvent(const uint8_t* p, size_t len) {
-  if (len < 8) return;
-  uint32_t uid = rd32(p + 4);
-  if (p[0] == 2) {  // removed on the phone
-    if (uid == st.call.uid) st.call = Call(), st.dirty = true;
-    removeNote(uid);
+  PhoneEvent event;
+  if (!phoneEvent(p, len, event)) return;
+  if (event.removed) {
+    if (event.uid == st.call.uid) st.call = Call(), st.dirty = true;
+    removeNote(event.uid);
     return;
   }
   if (pendingCount == (int)(sizeof(pending) / sizeof(*pending))) {
-    memmove(pending, pending + 1, sizeof(pending) - sizeof(*pending));  // drop the oldest
+    std::copy(pending + 1, pending + pendingCount, pending);  // drop the oldest
     pendingCount--;
   }
-  pending[pendingCount++] = {uid, (p[1] & 0x04) != 0, p[2], p[1]};
+  pending[pendingCount++] = event;
 }
 
 static void fetchNext() {
@@ -596,7 +582,7 @@ static void fetchNext() {
   if (wanted.length() && millis() - wantedMs > 3000) wanted = "";
   if (fetching || wanted.length() || !pendingCount || phoneConn == NO_CONN) return;
   current = pending[0];
-  memmove(pending, pending + 1, --pendingCount * sizeof(*pending));
+  std::copy(pending + 1, pending + pendingCount--, pending);
   uint8_t cmd[] = {0,  // get notification attributes
                    (uint8_t)current.uid, (uint8_t)(current.uid >> 8),
                    (uint8_t)(current.uid >> 16), (uint8_t)(current.uid >> 24),
@@ -604,37 +590,26 @@ static void fetchNext() {
                    1, 128, 0,       // title, max 128 bytes
                    3, 144, 1,       // message, max 400 bytes
                    5};              // date
-  dataLen = 0;
+  reply.start();
   fetching = true;
   fetchStartMs = millis();
   queue(Do::Write, phoneConn, cmd, sizeof(cmd));
 }
 
-// The reply may arrive in several pieces: parse again until all 4 attributes are complete.
+// The reply may arrive in several pieces: read again until all of it is here.
 static void onDataEvent(const uint8_t* p, size_t len) {
   if (!fetching && !wanted.length()) return;
-  if (dataLen + len > sizeof(dataBuf)) len = sizeof(dataBuf) - dataLen;
-  memcpy(dataBuf + dataLen, p, len);
-  dataLen += len;
+  reply.add(p, len);
   if (wanted.length()) {
-    if (dataLen && dataBuf[0] == 1) onAppName();
+    std::string name;
+    if (reply.appName(wanted.c_str(), name)) onAppName(name);
     return;
   }
-  if (dataLen < 5 || dataBuf[0] != 0 || rd32(dataBuf + 1) != current.uid) return;
-  String attr[6];
-  size_t i = 5;
-  for (int k = 0; k < 4; k++) {
-    if (i + 3 > dataLen) return;
-    uint8_t id = dataBuf[i];
-    size_t n = dataBuf[i + 1] | (dataBuf[i + 2] << 8);
-    i += 3;
-    if (i + n > dataLen) return;
-    if (id < 6) attr[id].concat((const char*)dataBuf + i, n);
-    i += n;
-  }
+  PhoneNote note;
+  if (!reply.note(current.uid, note)) return;
   fetching = false;
-  addNote(attr[0], attr[1], attr[3], attr[5], current.preexisting);
-  askAppName(attr[0]);
+  addNote(note.app.c_str(), note.title.c_str(), note.body.c_str(), note.date.c_str(), current.preexisting);
+  askAppName(note.app.c_str());
 }
 
 // The only place a call is ever touched: the buttons on the call screen.

@@ -15,3 +15,4 @@ secrets.h
 *.pem
 docs/images/frames/
 firmware/sim/build/
+firmware/sim/build-fuzz/

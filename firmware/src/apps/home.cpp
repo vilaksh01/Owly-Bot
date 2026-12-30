@@ -209,6 +209,47 @@ struct Glance {
   enum Row { NOTHING, CALL, PLAYING, MESSAGE, UNLINKED } row = NOTHING;
   String title, line;
 };
+// With nothing going on: the date, the next alarm and what is left to do.
+static void glanceQuiet(Glance& g) {
+  g.top = "";
+  g.headline = "Clear";
+  g.sub = "Time not set";
+  if (st.clockSet) {
+    time_t now = time(nullptr);
+    struct tm t;
+    localtime_r(&now, &t);
+    char date[24];
+    String alarm = alarmNext();
+    dateText(date, sizeof(date), alarm.length() ? DATE_WEEKDAY_SHORT : DATE_LONG, t.tm_wday, t.tm_mday, t.tm_mon, cfg.lang);  // room for both
+    g.sub = date;
+    if (alarm.length()) g.sub += "  -  " + T("Alarm") + " " + alarm;
+    if (todoOpen()) g.sub += "  -  " + String(todoOpen()) + " " + T("To-do");
+  }
+}
+
+// What the row under the hero says, if anything: what is playing, else the latest message.
+static void glanceRow(Glance& g) {
+  bool linked = st.phone || st.computers;
+  if (st.call.ringing || st.call.active) {
+    g.row = Glance::CALL;
+    g.title = (st.call.ringing ? "Incoming call  " : "On a call  ") + st.call.who;
+    g.line = "Tap for call controls";
+  } else if (mediaKnown()) {
+    g.row = Glance::PLAYING;
+    g.title = np.title;
+    g.line = np.artist.length() ? np.artist : np.app;
+    if (mediaSource().length()) g.line += "  -  " + mediaSource();
+  } else if (linked && st.noteCount) {
+    g.row = Glance::MESSAGE;
+    g.title = st.notes[0].app + "  " + st.notes[0].title;
+    g.line = cfg.hide ? String("Tap to read") : st.notes[0].body;
+  } else if (!linked) {
+    g.row = Glance::UNLINKED;
+    g.title = "Not connected";
+    g.line = String("Pair with ") + bleName();
+  }
+}
+
 static Glance glance() {
   Glance g;
   String &top = g.top, &headline = g.headline, &sub = g.sub;
@@ -238,42 +279,10 @@ static Glance glance() {
     sub = st.noteCount ? st.notes[0].app + ": " + st.notes[0].title : "";
     g.face = TILE_MAIL;
   } else {
-    top = "";
-    headline = "Clear";
-    sub = "Time not set";
-    if (st.clockSet) {
-      time_t now = time(nullptr);
-      struct tm t;
-      localtime_r(&now, &t);
-      char date[24];
-      String alarm = alarmNext();
-      dateText(date, sizeof(date), alarm.length() ? DATE_WEEKDAY_SHORT : DATE_LONG, t.tm_wday, t.tm_mday, t.tm_mon, cfg.lang);  // room for both
-      sub = date;
-      if (alarm.length()) sub += "  -  " + T("Alarm") + " " + alarm;
-      if (todoOpen()) sub += "  -  " + String(todoOpen()) + " " + T("To-do");
-    }
+    glanceQuiet(g);
   }
 
-  // What the row under the hero says, if anything: what is playing, else the latest message.
-  bool linked = st.phone || st.computers;
-  if (st.call.ringing || st.call.active) {
-    g.row = Glance::CALL;
-    g.title = (st.call.ringing ? "Incoming call  " : "On a call  ") + st.call.who;
-    g.line = "Tap for call controls";
-  } else if (mediaKnown()) {
-    g.row = Glance::PLAYING;
-    g.title = np.title;
-    g.line = np.artist.length() ? np.artist : np.app;
-    if (mediaSource().length()) g.line += "  -  " + mediaSource();
-  } else if (linked && st.noteCount) {
-    g.row = Glance::MESSAGE;
-    g.title = st.notes[0].app + "  " + st.notes[0].title;
-    g.line = cfg.hide ? String("Tap to read") : st.notes[0].body;
-  } else if (!linked) {
-    g.row = Glance::UNLINKED;
-    g.title = "Not connected";
-    g.line = String("Pair with ") + bleName();
-  }
+  glanceRow(g);
   return g;
 }
 

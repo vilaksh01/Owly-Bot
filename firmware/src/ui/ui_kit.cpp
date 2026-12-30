@@ -641,195 +641,253 @@ void dotSet(lv_obj_t* o, const String& text) {
 
 // ---------------------------------------------------------------- icons
 // Drawn on a 32 x 32 grid around (cx, cy); k scales it. `cut` is the colour behind, for holes.
-void drawIcon(lv_layer_t* l, Icon icon, float cx, float cy, float k, uint32_t ink, uint32_t cut) {
-  auto box_ = [&](float x, float y, float w, float h, float r, uint32_t c) {
+struct IconPen {
+  lv_layer_t* l;
+  float cx, cy, k;
+  uint32_t ink, cut;
+  void box(float x, float y, float w, float h, float r, uint32_t c) const {
     shape(l, cx + x * k, cy + y * k, w * k, h * k, c, r >= 99 ? LV_RADIUS_CIRCLE : lroundf(r * k));
-  };
-  auto line = [&](float x1, float y1, float x2, float y2, float w, uint32_t c) {
+  }
+  void line(float x1, float y1, float x2, float y2, float w, uint32_t c) const {
     stroke(l, cx + x1 * k, cy + y1 * k, cx + x2 * k, cy + y2 * k, max(1L, lroundf(w * k)), c);
-  };
-  auto tri = [&](float x1, float y1, float x2, float y2, float x3, float y3, uint32_t c) {
+  }
+  void tri(float x1, float y1, float x2, float y2, float x3, float y3, uint32_t c) const {
     triangle(l, cx + x1 * k, cy + y1 * k, cx + x2 * k, cy + y2 * k, cx + x3 * k, cy + y3 * k, c);
-  };
+  }
+};
+
+static void weatherIcon(const IconPen& pen, Icon icon) {
+  float up = icon == Icon::Rain || icon == Icon::Snow || icon == Icon::Storm || icon == Icon::Fog ? -4.0f : 1.0f;
+  if (icon == Icon::Partly) {  // the sun behind it, to the upper left
+    pen.box(-5, -6, 9, 9, 99, pen.ink);
+    for (int i = 0; i < 5; i++) {
+      float a = PI * (0.75f + i * 0.25f);
+      pen.line(-5 + cosf(a) * 7, -6 + sinf(a) * 7, -5 + cosf(a) * 10, -6 + sinf(a) * 10, 2.0f, pen.ink);
+    }
+    pen.box(3, 4, 16, 9, 4.5f, pen.cut);  // a rim of the background around the cloud
+  }
+  float x = icon == Icon::Partly ? 3.0f : 0.0f, y = icon == Icon::Partly ? 3.0f : up;
+  float s = icon == Icon::Partly ? 0.72f : 1.0f;
+  pen.box(x - 5.5f * s, y + 2 * s, 9 * s, 9 * s, 99, pen.ink);
+  pen.box(x, y - 2 * s, 12 * s, 12 * s, 99, pen.ink);
+  pen.box(x + 6 * s, y + 2 * s, 9 * s, 9 * s, 99, pen.ink);
+  pen.box(x + 0.5f * s, y + 4 * s, 18 * s, 7 * s, 3.5f * s, pen.ink);
+  if (icon == Icon::Rain) {
+    for (int i = -1; i <= 1; i++) pen.line(i * 6 - 1, 8, i * 6 - 3, 13, 2.2f, pen.ink);
+  } else if (icon == Icon::Snow) {
+    for (int i = -1; i <= 1; i++) pen.box(i * 6, 11, 3.4f, 3.4f, 99, pen.ink);
+  } else if (icon == Icon::Storm) {
+    pen.tri(1.5f, 6, -3, 12, 1, 12, pen.ink);
+    pen.tri(-1, 10, 4, 10, -1.5f, 17, pen.ink);
+  } else if (icon == Icon::Fog) {
+    pen.line(-9, 9, 9, 9, 2.2f, pen.ink);
+    pen.line(-6, 13, 12, 13, 2.2f, pen.ink);
+  }
+}
+
+static void stampIcon(const IconPen& pen, Icon icon) {
+  pen.box(0, 0, 26, 26, 4, pen.ink);  // the stamp, with its edge worn into small notches
+  for (int i = -3; i <= 3; i++) {
+    float p = i * 3.5f;
+    pen.box(p, -13, 2, 2, 99, pen.cut), pen.box(p, 13, 2, 2, 99, pen.cut), pen.box(-13, p, 2, 2, 99, pen.cut), pen.box(13, p, 2, 2, 99, pen.cut);
+  }
+  pen.box(0, 0, 21, 21, 3, pen.cut);
+  pen.tri(-8.6f, -9, -4.2f, -8.2f, -8.6f, -4.6f, pen.ink);  // ear tufts
+  pen.tri(8.6f, -9, 4.2f, -8.2f, 8.6f, -4.6f, pen.ink);
+  for (int side = -1; side <= 1; side += 2) {  // eyes: a ring and a pupil
+    pen.box(side * 4.4f, -3.2f, 8, 8, 99, pen.ink);
+    pen.box(side * 4.4f, -3.2f, 4.2f, 4.2f, 99, pen.cut);
+    pen.box(side * 4.4f, -3.2f, 2, 2, 99, pen.ink);
+  }
+  pen.tri(-1.4f, 0.4f, 1.4f, 0.4f, 0, 3.2f, pen.ink);  // beak
+  switch (icon) {
+    case Icon::StampTie:
+      pen.tri(-3.6f, 5, -3.6f, 8.6f, -0.5f, 6.8f, pen.ink);
+      pen.tri(3.6f, 5, 3.6f, 8.6f, 0.5f, 6.8f, pen.ink);
+      pen.box(0, 6.8f, 1.8f, 1.8f, 0.5f, pen.ink);
+      break;
+    case Icon::StampGlobe:
+      pen.box(0, 6.8f, 6, 6, 99, pen.ink);
+      pen.box(0, 6.8f, 3.8f, 3.8f, 99, pen.cut);
+      pen.line(-3, 6.8f, 3, 6.8f, 0.8f, pen.ink);
+      break;
+    case Icon::StampMail:
+      pen.box(0, 6.8f, 8, 5, 0.8f, pen.ink);
+      pen.line(-3.4f, 5.3f, 0, 7.4f, 0.9f, pen.cut);
+      pen.line(3.4f, 5.3f, 0, 7.4f, 0.9f, pen.cut);
+      break;
+    case Icon::StampNote:
+      pen.line(-3.4f, 5, 3.4f, 5, 1, pen.ink);
+      pen.line(-3.4f, 6.8f, 3.4f, 6.8f, 1, pen.ink);
+      pen.line(-3.4f, 8.6f, 1, 8.6f, 1, pen.ink);
+      break;
+    case Icon::StampCoin:
+      pen.box(0, 6.8f, 6.6f, 6.6f, 99, pen.ink);
+      pen.box(0, 6.8f, 3.6f, 3.6f, 99, pen.cut);
+      pen.box(0, 6.8f, 1.4f, 1.4f, 99, pen.ink);
+      break;
+    case Icon::StampMusic:
+      pen.box(-1.6f, 8, 3.4f, 3, 99, pen.ink);
+      pen.line(-0.2f, 8, -0.2f, 4.2f, 1, pen.ink);
+      pen.line(-0.2f, 4.2f, 2.8f, 5.4f, 1, pen.ink);
+      break;
+    default: break;  // the plain stamp
+  }
+}
+
+void drawIcon(lv_layer_t* l, Icon icon, float cx, float cy, float k, uint32_t ink, uint32_t cut) {
+  const IconPen pen = {l, cx, cy, k, ink, cut};
   switch (icon) {
     case Icon::Inbox:
-      box_(0, 1, 24, 17, 4, ink);
-      line(-10, -5, 0, 3, 2.4f, cut);
-      line(10, -5, 0, 3, 2.4f, cut);
+      pen.box(0, 1, 24, 17, 4, pen.ink);
+      pen.line(-10, -5, 0, 3, 2.4f, pen.cut);
+      pen.line(10, -5, 0, 3, 2.4f, pen.cut);
       break;
     case Icon::Agents:  // a spark
-      tri(0, -13, -3.5f, -3.5f, 3.5f, -3.5f, ink);
-      tri(0, 13, -3.5f, 3.5f, 3.5f, 3.5f, ink);
-      tri(-13, 0, -3.5f, -3.5f, -3.5f, 3.5f, ink);
-      tri(13, 0, 3.5f, -3.5f, 3.5f, 3.5f, ink);
-      box_(0, 0, 8, 8, 0, ink);
-      box_(9, -9, 4, 4, 99, ink);
+      pen.tri(0, -13, -3.5f, -3.5f, 3.5f, -3.5f, pen.ink);
+      pen.tri(0, 13, -3.5f, 3.5f, 3.5f, 3.5f, pen.ink);
+      pen.tri(-13, 0, -3.5f, -3.5f, -3.5f, 3.5f, pen.ink);
+      pen.tri(13, 0, 3.5f, -3.5f, 3.5f, 3.5f, pen.ink);
+      pen.box(0, 0, 8, 8, 0, pen.ink);
+      pen.box(9, -9, 4, 4, 99, pen.ink);
       break;
     case Icon::Remote:  // previous, play, next
-      tri(-5, -9, -5, 9, 8, 0, ink);
-      box_(11, 0, 3, 18, 1.5f, ink);
-      box_(-11, 0, 3, 18, 1.5f, ink);
+      pen.tri(-5, -9, -5, 9, 8, 0, pen.ink);
+      pen.box(11, 0, 3, 18, 1.5f, pen.ink);
+      pen.box(-11, 0, 3, 18, 1.5f, pen.ink);
       break;
     case Icon::Mic:
-      box_(0, -5, 10, 17, 99, ink);
-      line(-9, -2, -8, 3, 2.4f, ink);
-      line(9, -2, 8, 3, 2.4f, ink);
-      line(-8, 3, 0, 8, 2.4f, ink);
-      line(8, 3, 0, 8, 2.4f, ink);
-      line(0, 8, 0, 12, 2.4f, ink);
-      line(-5, 12, 5, 12, 2.4f, ink);
+      pen.box(0, -5, 10, 17, 99, pen.ink);
+      pen.line(-9, -2, -8, 3, 2.4f, pen.ink);
+      pen.line(9, -2, 8, 3, 2.4f, pen.ink);
+      pen.line(-8, 3, 0, 8, 2.4f, pen.ink);
+      pen.line(8, 3, 0, 8, 2.4f, pen.ink);
+      pen.line(0, 8, 0, 12, 2.4f, pen.ink);
+      pen.line(-5, 12, 5, 12, 2.4f, pen.ink);
       break;
     case Icon::Folder:
-      box_(-5, -7, 12, 6, 2, ink);
-      box_(0, 2, 24, 17, 4, ink);
-      line(-9, -2, 9, -2, 1.6f, cut);
+      pen.box(-5, -7, 12, 6, 2, pen.ink);
+      pen.box(0, 2, 24, 17, 4, pen.ink);
+      pen.line(-9, -2, 9, -2, 1.6f, pen.cut);
       break;
     case Icon::Play:  // game pad
-      box_(0, 1, 28, 17, 8, ink);
-      box_(-7, 0, 9, 3, 1, cut);
-      box_(-7, 0, 3, 9, 1, cut);
-      box_(6, -2, 4, 4, 99, cut);
-      box_(10, 3, 4, 4, 99, cut);
+      pen.box(0, 1, 28, 17, 8, pen.ink);
+      pen.box(-7, 0, 9, 3, 1, pen.cut);
+      pen.box(-7, 0, 3, 9, 1, pen.cut);
+      pen.box(6, -2, 4, 4, 99, pen.cut);
+      pen.box(10, 3, 4, 4, 99, pen.cut);
       break;
     case Icon::Owl:
-      tri(-12, -4, -11, -14, -3, -9, ink);
-      tri(12, -4, 11, -14, 3, -9, ink);
-      box_(0, 1, 24, 24, 11, ink);
-      box_(-5.5f, -2, 9, 9, 99, cut);
-      box_(5.5f, -2, 9, 9, 99, cut);
-      box_(-5.5f, -2, 3.5f, 3.5f, 99, ink);
-      box_(5.5f, -2, 3.5f, 3.5f, 99, ink);
-      tri(-2.5f, 3, 2.5f, 3, 0, 7.5f, cut);
+      pen.tri(-12, -4, -11, -14, -3, -9, pen.ink);
+      pen.tri(12, -4, 11, -14, 3, -9, pen.ink);
+      pen.box(0, 1, 24, 24, 11, pen.ink);
+      pen.box(-5.5f, -2, 9, 9, 99, pen.cut);
+      pen.box(5.5f, -2, 9, 9, 99, pen.cut);
+      pen.box(-5.5f, -2, 3.5f, 3.5f, 99, pen.ink);
+      pen.box(5.5f, -2, 3.5f, 3.5f, 99, pen.ink);
+      pen.tri(-2.5f, 3, 2.5f, 3, 0, 7.5f, pen.cut);
       break;
     case Icon::Settings:
       for (int i = 0; i < 8; i++) {
         float a = i * PI / 4;
-        line(cosf(a) * 7, sinf(a) * 7, cosf(a) * 11.5f, sinf(a) * 11.5f, 5, ink);
+        pen.line(cosf(a) * 7, sinf(a) * 7, cosf(a) * 11.5f, sinf(a) * 11.5f, 5, pen.ink);
       }
-      box_(0, 0, 18, 18, 99, ink);
-      box_(0, 0, 7, 7, 99, cut);
+      pen.box(0, 0, 18, 18, 99, pen.ink);
+      pen.box(0, 0, 7, 7, 99, pen.cut);
       break;
     case Icon::Apps:
       for (int x = -1; x <= 1; x += 2)
-        for (int y = -1; y <= 1; y += 2) box_(x * 6, y * 6, 9, 9, 3, ink);
+        for (int y = -1; y <= 1; y += 2) pen.box(x * 6, y * 6, 9, 9, 3, pen.ink);
       break;
     case Icon::Sun:
-      box_(0, 0, 11, 11, 99, ink);
+      pen.box(0, 0, 11, 11, 99, pen.ink);
       for (int i = 0; i < 8; i++) {
         float a = i * PI / 4;
-        line(cosf(a) * 9, sinf(a) * 9, cosf(a) * 12, sinf(a) * 12, 2.6f, ink);
+        pen.line(cosf(a) * 9, sinf(a) * 9, cosf(a) * 12, sinf(a) * 12, 2.6f, pen.ink);
       }
       break;
     case Icon::Speaker:
-      box_(-8, 0, 6, 10, 1, ink);
-      tri(-7, -4, 2, -11, 2, 11, ink);
-      tri(-7, -4, -7, 4, 2, 11, ink);
-      line(7, -5, 7, 5, 2.4f, ink);
-      line(11, -8, 11, 8, 2.4f, ink);
+      pen.box(-8, 0, 6, 10, 1, pen.ink);
+      pen.tri(-7, -4, 2, -11, 2, 11, pen.ink);
+      pen.tri(-7, -4, -7, 4, 2, 11, pen.ink);
+      pen.line(7, -5, 7, 5, 2.4f, pen.ink);
+      pen.line(11, -8, 11, 8, 2.4f, pen.ink);
       break;
     case Icon::Bell:
-      box_(0, -2, 17, 18, 8, ink);
-      box_(0, 6, 22, 5, 2, ink);
-      box_(0, 11, 7, 5, 99, ink);
-      box_(0, -12, 4, 4, 99, ink);
+      pen.box(0, -2, 17, 18, 8, pen.ink);
+      pen.box(0, 6, 22, 5, 2, pen.ink);
+      pen.box(0, 11, 7, 5, 99, pen.ink);
+      pen.box(0, -12, 4, 4, 99, pen.ink);
       break;
     case Icon::Battery:
-      box_(-1, 0, 24, 14, 4, ink);
-      box_(-1, 0, 19, 9, 2, cut);
-      box_(-4, 0, 11, 5, 1, ink);
-      box_(13, 0, 3, 6, 1, ink);
+      pen.box(-1, 0, 24, 14, 4, pen.ink);
+      pen.box(-1, 0, 19, 9, 2, pen.cut);
+      pen.box(-4, 0, 11, 5, 1, pen.ink);
+      pen.box(13, 0, 3, 6, 1, pen.ink);
       break;
     case Icon::Card:  // memory card
-      box_(1, 2, 18, 22, 3, ink);
-      tri(-8, -9, -2, -12, -2, -5, ink);
-      for (int i = 0; i < 3; i++) box_(-3 + i * 5, -5, 2.4f, 6, 1, cut);
+      pen.box(1, 2, 18, 22, 3, pen.ink);
+      pen.tri(-8, -9, -2, -12, -2, -5, pen.ink);
+      for (int i = 0; i < 3; i++) pen.box(-3 + i * 5, -5, 2.4f, 6, 1, pen.cut);
       break;
     case Icon::Info:
-      box_(0, 0, 24, 24, 99, ink);
-      box_(0, -6, 4, 4, 99, cut);
-      box_(0, 3, 4, 11, 2, cut);
+      pen.box(0, 0, 24, 24, 99, pen.ink);
+      pen.box(0, -6, 4, 4, 99, pen.cut);
+      pen.box(0, 3, 4, 11, 2, pen.cut);
       break;
     case Icon::Bluetooth:
-      line(0, -12, 0, 12, 2.6f, ink);
-      line(0, -12, 7, -6, 2.6f, ink);
-      line(7, -6, -7, 6, 2.6f, ink);
-      line(-7, -6, 7, 6, 2.6f, ink);
-      line(7, 6, 0, 12, 2.6f, ink);
+      pen.line(0, -12, 0, 12, 2.6f, pen.ink);
+      pen.line(0, -12, 7, -6, 2.6f, pen.ink);
+      pen.line(7, -6, -7, 6, 2.6f, pen.ink);
+      pen.line(-7, -6, 7, 6, 2.6f, pen.ink);
+      pen.line(7, 6, 0, 12, 2.6f, pen.ink);
       break;
     case Icon::Check:
-      box_(0, 0, 24, 24, 7, ink);
-      line(-6, 0, -2, 5, 3.4f, cut);
-      line(-2, 5, 7, -5, 3.4f, cut);
+      pen.box(0, 0, 24, 24, 7, pen.ink);
+      pen.line(-6, 0, -2, 5, 3.4f, pen.cut);
+      pen.line(-2, 5, 7, -5, 3.4f, pen.cut);
       break;
     case Icon::Wallet:
-      box_(0, 1, 26, 20, 5, ink);
-      line(-9, -12, 7, -12, 3, ink);  // a note standing out of it
-      box_(7, 2, 12, 9, 3, cut);
-      box_(6, 2, 4, 4, 99, ink);
+      pen.box(0, 1, 26, 20, 5, pen.ink);
+      pen.line(-9, -12, 7, -12, 3, pen.ink);  // a note standing out of it
+      pen.box(7, 2, 12, 9, 3, pen.cut);
+      pen.box(6, 2, 4, 4, 99, pen.ink);
       break;
     case Icon::Text:
-      box_(0, 0, 20, 24, 3, ink);
-      for (int i = 0; i < 4; i++) line(-6, -6 + i * 4.5f, i == 3 ? 1 : 6, -6 + i * 4.5f, 2, cut);
+      pen.box(0, 0, 20, 24, 3, pen.ink);
+      for (int i = 0; i < 4; i++) pen.line(-6, -6 + i * 4.5f, i == 3 ? 1 : 6, -6 + i * 4.5f, 2, pen.cut);
       break;
     case Icon::Calc:
-      box_(0, 0, 22, 26, 5, ink);
-      box_(0, -7, 16, 6, 2, cut);
+      pen.box(0, 0, 22, 26, 5, pen.ink);
+      pen.box(0, -7, 16, 6, 2, pen.cut);
       for (int x = 0; x < 3; x++)
-        for (int y = 0; y < 2; y++) box_(-5.5f + x * 5.5f, 2 + y * 6, 3.6f, 3.6f, 99, cut);
+        for (int y = 0; y < 2; y++) pen.box(-5.5f + x * 5.5f, 2 + y * 6, 3.6f, 3.6f, 99, pen.cut);
       break;
     case Icon::Torch:
-      box_(0, -7, 18, 8, 2, ink);
-      box_(0, 5, 10, 18, 3, ink);
-      box_(0, 2, 3.4f, 6, 2, cut);
+      pen.box(0, -7, 18, 8, 2, pen.ink);
+      pen.box(0, 5, 10, 18, 3, pen.ink);
+      pen.box(0, 2, 3.4f, 6, 2, pen.cut);
       break;
     case Icon::Camera:
-      box_(0, 2, 24, 16, 4, ink);
-      box_(-5, -7, 8, 5, 2, ink);
-      box_(0, 2, 10, 10, 99, cut);
-      box_(0, 2, 5, 5, 99, ink);
+      pen.box(0, 2, 24, 16, 4, pen.ink);
+      pen.box(-5, -7, 8, 5, 2, pen.ink);
+      pen.box(0, 2, 10, 10, 99, pen.cut);
+      pen.box(0, 2, 5, 5, 99, pen.ink);
       break;
     case Icon::Cloud:
     case Icon::Partly:
     case Icon::Fog:
     case Icon::Rain:
     case Icon::Snow:
-    case Icon::Storm: {
-      float up = icon == Icon::Rain || icon == Icon::Snow || icon == Icon::Storm || icon == Icon::Fog ? -4.0f : 1.0f;
-      if (icon == Icon::Partly) {  // the sun behind it, to the upper left
-        box_(-5, -6, 9, 9, 99, ink);
-        for (int i = 0; i < 5; i++) {
-          float a = PI * (0.75f + i * 0.25f);
-          line(-5 + cosf(a) * 7, -6 + sinf(a) * 7, -5 + cosf(a) * 10, -6 + sinf(a) * 10, 2.0f, ink);
-        }
-        box_(3, 4, 16, 9, 4.5f, cut);  // a rim of the background around the cloud
-      }
-      float x = icon == Icon::Partly ? 3.0f : 0.0f, y = icon == Icon::Partly ? 3.0f : up;
-      float s = icon == Icon::Partly ? 0.72f : 1.0f;
-      box_(x - 5.5f * s, y + 2 * s, 9 * s, 9 * s, 99, ink);
-      box_(x, y - 2 * s, 12 * s, 12 * s, 99, ink);
-      box_(x + 6 * s, y + 2 * s, 9 * s, 9 * s, 99, ink);
-      box_(x + 0.5f * s, y + 4 * s, 18 * s, 7 * s, 3.5f * s, ink);
-      if (icon == Icon::Rain) {
-        for (int i = -1; i <= 1; i++) line(i * 6 - 1, 8, i * 6 - 3, 13, 2.2f, ink);
-      } else if (icon == Icon::Snow) {
-        for (int i = -1; i <= 1; i++) box_(i * 6, 11, 3.4f, 3.4f, 99, ink);
-      } else if (icon == Icon::Storm) {
-        tri(1.5f, 6, -3, 12, 1, 12, ink);
-        tri(-1, 10, 4, 10, -1.5f, 17, ink);
-      } else if (icon == Icon::Fog) {
-        line(-9, 9, 9, 9, 2.2f, ink);
-        line(-6, 13, 12, 13, 2.2f, ink);
-      }
-      break;
-    }
+    case Icon::Storm: weatherIcon(pen, icon); break;
     case Icon::Globe:
-      box_(0, 0, 24, 24, 99, ink);
-      box_(0, 0, 14, 24, 99, cut);  // a meridian: the ring that is left is its line
-      box_(0, 0, 11.6f, 24, 99, ink);
-      line(-12, 0, 12, 0, 1.8f, cut);
-      line(-10, -6.5f, 10, -6.5f, 1.6f, cut);
-      line(-10, 6.5f, 10, 6.5f, 1.6f, cut);
-      line(0, -12, 0, 12, 1.8f, cut);
+      pen.box(0, 0, 24, 24, 99, pen.ink);
+      pen.box(0, 0, 14, 24, 99, pen.cut);  // a meridian: the ring that is left is its line
+      pen.box(0, 0, 11.6f, 24, 99, pen.ink);
+      pen.line(-12, 0, 12, 0, 1.8f, pen.cut);
+      pen.line(-10, -6.5f, 10, -6.5f, 1.6f, pen.cut);
+      pen.line(-10, 6.5f, 10, 6.5f, 1.6f, pen.cut);
+      pen.line(0, -12, 0, 12, 1.8f, pen.cut);
       break;
     case Icon::Qr:  // the plain owl stamp: the Cards app
     case Icon::StampTie:
@@ -837,93 +895,44 @@ void drawIcon(lv_layer_t* l, Icon icon, float cx, float cy, float k, uint32_t in
     case Icon::StampMail:
     case Icon::StampNote:
     case Icon::StampCoin:
-    case Icon::StampMusic: {
-      box_(0, 0, 26, 26, 4, ink);  // the stamp, with its edge worn into small notches
-      for (int i = -3; i <= 3; i++) {
-        float p = i * 3.5f;
-        box_(p, -13, 2, 2, 99, cut), box_(p, 13, 2, 2, 99, cut), box_(-13, p, 2, 2, 99, cut), box_(13, p, 2, 2, 99, cut);
-      }
-      box_(0, 0, 21, 21, 3, cut);
-      tri(-8.6f, -9, -4.2f, -8.2f, -8.6f, -4.6f, ink);  // ear tufts
-      tri(8.6f, -9, 4.2f, -8.2f, 8.6f, -4.6f, ink);
-      for (int side = -1; side <= 1; side += 2) {  // eyes: a ring and a pupil
-        box_(side * 4.4f, -3.2f, 8, 8, 99, ink);
-        box_(side * 4.4f, -3.2f, 4.2f, 4.2f, 99, cut);
-        box_(side * 4.4f, -3.2f, 2, 2, 99, ink);
-      }
-      tri(-1.4f, 0.4f, 1.4f, 0.4f, 0, 3.2f, ink);  // beak
-      switch (icon) {
-        case Icon::StampTie:
-          tri(-3.6f, 5, -3.6f, 8.6f, -0.5f, 6.8f, ink);
-          tri(3.6f, 5, 3.6f, 8.6f, 0.5f, 6.8f, ink);
-          box_(0, 6.8f, 1.8f, 1.8f, 0.5f, ink);
-          break;
-        case Icon::StampGlobe:
-          box_(0, 6.8f, 6, 6, 99, ink);
-          box_(0, 6.8f, 3.8f, 3.8f, 99, cut);
-          line(-3, 6.8f, 3, 6.8f, 0.8f, ink);
-          break;
-        case Icon::StampMail:
-          box_(0, 6.8f, 8, 5, 0.8f, ink);
-          line(-3.4f, 5.3f, 0, 7.4f, 0.9f, cut);
-          line(3.4f, 5.3f, 0, 7.4f, 0.9f, cut);
-          break;
-        case Icon::StampNote:
-          line(-3.4f, 5, 3.4f, 5, 1, ink);
-          line(-3.4f, 6.8f, 3.4f, 6.8f, 1, ink);
-          line(-3.4f, 8.6f, 1, 8.6f, 1, ink);
-          break;
-        case Icon::StampCoin:
-          box_(0, 6.8f, 6.6f, 6.6f, 99, ink);
-          box_(0, 6.8f, 3.6f, 3.6f, 99, cut);
-          box_(0, 6.8f, 1.4f, 1.4f, 99, ink);
-          break;
-        case Icon::StampMusic:
-          box_(-1.6f, 8, 3.4f, 3, 99, ink);
-          line(-0.2f, 8, -0.2f, 4.2f, 1, ink);
-          line(-0.2f, 4.2f, 2.8f, 5.4f, 1, ink);
-          break;
-        default: break;  // the plain stamp
-      }
-      break;
-    }
+    case Icon::StampMusic: stampIcon(pen, icon); break;
     case Icon::Chat:
-      box_(0, -1, 26, 18, 7, ink);
-      tri(-8, 6, -1, 6, -9, 13, ink);
-      for (int i = -1; i <= 1; i++) box_(i * 6.5f, -1, 3.2f, 3.2f, 99, cut);
+      pen.box(0, -1, 26, 18, 7, pen.ink);
+      pen.tri(-8, 6, -1, 6, -9, 13, pen.ink);
+      for (int i = -1; i <= 1; i++) pen.box(i * 6.5f, -1, 3.2f, 3.2f, 99, pen.cut);
       break;
     case Icon::Moon:
-      for (float y = -12; y < 12; y += 1.0f / k) {
-        float mid = y + 0.5f / k, half = sqrtf(max(0.0f, 144 - mid * mid));
+      for (float y = -12; y < 12; y += 1.0f / pen.k) {
+        float mid = y + 0.5f / pen.k, half = sqrtf(max(0.0f, 144 - mid * mid));
         float bite = 100 - (mid + 5) * (mid + 5);  // the circle that takes the top right away
         float right = bite > 0 ? min(half, 6 - sqrtf(bite)) : half;
-        if (right > -half) box_((right - half) / 2, mid, right + half, 1.3f / k, 0, ink);
+        if (right > -half) pen.box((right - half) / 2, mid, right + half, 1.3f / pen.k, 0, pen.ink);
       }
       break;
     case Icon::Dice:
-      box_(0, 0, 24, 24, 6, ink);
-      for (int i = -1; i <= 1; i++) box_(i * 6, i * 6, 4.5f, 4.5f, 99, cut);
+      pen.box(0, 0, 24, 24, 6, pen.ink);
+      for (int i = -1; i <= 1; i++) pen.box(i * 6, i * 6, 4.5f, 4.5f, 99, pen.cut);
       break;
     case Icon::Ball:
-      box_(0, 0, 24, 24, 99, ink);
-      box_(-4.5f, -4.5f, 7, 7, 99, cut);
+      pen.box(0, 0, 24, 24, 99, pen.ink);
+      pen.box(-4.5f, -4.5f, 7, 7, 99, pen.cut);
       break;
     case Icon::Pencil:
-      line(-6, 6, 8, -8, 7, ink);
-      tri(-12, 12, -9, 3, -3, 9, ink);
-      line(2.5f, -8, 8, -2.5f, 1.8f, cut);
+      pen.line(-6, 6, 8, -8, 7, pen.ink);
+      pen.tri(-12, 12, -9, 3, -3, 9, pen.ink);
+      pen.line(2.5f, -8, 8, -2.5f, 1.8f, pen.cut);
       break;
     case Icon::Palette:  // a painter's, with its thumb hole
-      box_(0, 0, 28, 24, 12, ink);
-      box_(-7, -1, 4.5f, 4.5f, 99, cut);
-      box_(-1, -6, 4.5f, 4.5f, 99, cut);
-      box_(6, -3, 4.5f, 4.5f, 99, cut);
-      box_(4, 6, 7, 6, 99, cut);
+      pen.box(0, 0, 28, 24, 12, pen.ink);
+      pen.box(-7, -1, 4.5f, 4.5f, 99, pen.cut);
+      pen.box(-1, -6, 4.5f, 4.5f, 99, pen.cut);
+      pen.box(6, -3, 4.5f, 4.5f, 99, pen.cut);
+      pen.box(4, 6, 7, 6, 99, pen.cut);
       break;
     case Icon::Heart:
-      box_(-5.5f, -3, 13, 13, 99, ink);
-      box_(5.5f, -3, 13, 13, 99, ink);
-      tri(-11.6f, -0.5f, 11.6f, -0.5f, 0, 12, ink);
+      pen.box(-5.5f, -3, 13, 13, 99, pen.ink);
+      pen.box(5.5f, -3, 13, 13, 99, pen.ink);
+      pen.tri(-11.6f, -0.5f, 11.6f, -0.5f, 0, 12, pen.ink);
       break;
     case Icon::Star:
       for (int i = 0; i < 5; i++) {
@@ -932,43 +941,43 @@ void drawIcon(lv_layer_t* l, Icon icon, float cx, float cy, float k, uint32_t in
         float lx = cosf(a - side) * inner, ly = sinf(a - side) * inner;
         float rx = cosf(a + side) * inner, ry = sinf(a + side) * inner;
         // each point reaches into the middle, so no seam shows where they meet it
-        tri(tx, ty, tx + (lx - tx) * 1.25f, ty + (ly - ty) * 1.25f, tx + (rx - tx) * 1.25f,
-            ty + (ry - ty) * 1.25f, ink);
+        pen.tri(tx, ty, tx + (lx - tx) * 1.25f, ty + (ly - ty) * 1.25f, tx + (rx - tx) * 1.25f,
+            ty + (ry - ty) * 1.25f, pen.ink);
       }
-      box_(0, 0, 10, 10, 99, ink);
+      pen.box(0, 0, 10, 10, 99, pen.ink);
       break;
     case Icon::Timer:
-      box_(0, 2, 24, 24, 99, ink);
-      box_(0, 2, 17, 17, 99, cut);
-      line(0, 2, 0, -4, 3, ink);
-      line(0, 2, 5, 4, 3, ink);
-      box_(0, -13, 8, 3.5f, 1, ink);
+      pen.box(0, 2, 24, 24, 99, pen.ink);
+      pen.box(0, 2, 17, 17, 99, pen.cut);
+      pen.line(0, 2, 0, -4, 3, pen.ink);
+      pen.line(0, 2, 5, 4, 3, pen.ink);
+      pen.box(0, -13, 8, 3.5f, 1, pen.ink);
       break;
     case Icon::Clock:
-      box_(0, 0, 26, 26, 99, ink);
-      box_(0, 0, 19, 19, 99, cut);
-      line(0, 0, 0, -6, 3, ink);
-      line(0, 0, 5, 0, 3, ink);
+      pen.box(0, 0, 26, 26, 99, pen.ink);
+      pen.box(0, 0, 19, 19, 99, pen.cut);
+      pen.line(0, 0, 0, -6, 3, pen.ink);
+      pen.line(0, 0, 5, 0, 3, pen.ink);
       break;
     case Icon::Code:
-      line(-6, -7, -13, 0, 3.4f, ink);
-      line(-13, 0, -6, 7, 3.4f, ink);
-      line(6, -7, 13, 0, 3.4f, ink);
-      line(13, 0, 6, 7, 3.4f, ink);
-      line(3, -11, -3, 11, 3, ink);
+      pen.line(-6, -7, -13, 0, 3.4f, pen.ink);
+      pen.line(-13, 0, -6, 7, 3.4f, pen.ink);
+      pen.line(6, -7, 13, 0, 3.4f, pen.ink);
+      pen.line(13, 0, 6, 7, 3.4f, pen.ink);
+      pen.line(3, -11, -3, 11, 3, pen.ink);
       break;
     case Icon::Wifi:
       for (int ring = 0; ring < 3; ring++) {
         float r = 7 + ring * 6.5f;
         for (int a = -45; a < 45; a += 15)
-          line(sinf(a * PI / 180) * r, 9 - cosf(a * PI / 180) * r, sinf((a + 15) * PI / 180) * r,
-               9 - cosf((a + 15) * PI / 180) * r, 3.2f, ink);
+          pen.line(sinf(a * PI / 180) * r, 9 - cosf(a * PI / 180) * r, sinf((a + 15) * PI / 180) * r,
+               9 - cosf((a + 15) * PI / 180) * r, 3.2f, pen.ink);
       }
-      box_(0, 9, 5, 5, 99, ink);
+      pen.box(0, 9, 5, 5, 99, pen.ink);
       break;
     case Icon::Wave: {
       static const uint8_t h[] = {8, 16, 24, 13, 19, 9};
-      for (int i = 0; i < 6; i++) box_(-12.5f + i * 5, 0, 3, h[i], 1.5f, ink);
+      for (int i = 0; i < 6; i++) pen.box(-12.5f + i * 5, 0, 3, h[i], 1.5f, pen.ink);
       break;
     }
   }

@@ -87,10 +87,14 @@ static void drawEye(M5Canvas& c, int side, int x, int y, const Eye& eye, float l
   }
 }
 
-void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
-  Mood mood = owlMood();
-  uint32_t age = now - owlMoodAt();
+// How the face is held.
+struct Face {
+  Eye left, right;
+  float lookX, lookY;
+  int y = 76, shake = 0, gape = 0;  // gape: how far the beak is open
+};
 
+static void lookAround(OwlFace& f, uint32_t now, float dt) {
   if ((int32_t)(now - f.aimAt) >= 0) {
     f.aimAt = now + random(900, 3200);
     f.aimX = random(-100, 101) / 100.0f;
@@ -100,13 +104,12 @@ void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
   owlTilt(tiltX, tiltY);
   f.lookX += (constrain(f.aimX * 0.7f + tiltX, -1.0f, 1.0f) - f.lookX) * min(1.0f, dt * 7);
   f.lookY += (constrain(f.aimY * 0.7f + tiltY * 0.5f, -1.0f, 1.0f) - f.lookY) * min(1.0f, dt * 7);
-  if ((int32_t)(now - f.blinkAt) > 160) f.blinkAt = now + random(2000, 6000);
-  float blink = (int32_t)(now - f.blinkAt) >= 0 ? blinkAt(now - f.blinkAt, 0) : 1;
+}
 
-  Eye left, right;
-  left.open = right.open = blink;
-  float lookX = f.lookX, lookY = f.lookY;
-  int y = 76, shake = 0, gape = 0;  // gape: how far the beak is open
+static void holdFace(Face& face, Mood mood, uint32_t age, float blink) {
+  Eye &left = face.left, &right = face.right;
+  float &lookX = face.lookX, &lookY = face.lookY;
+  int &y = face.y, &shake = face.shake, &gape = face.gape;
   switch (mood) {
     case OWL_WINK_LEFT:
     case OWL_WINK_RIGHT: {
@@ -209,10 +212,87 @@ void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
       break;
     default: break;
   }
+}
+
+static void sweat(M5Canvas& c, uint32_t age) {
+  int fall = age / 14 % 46;
+  c.fillSmoothCircle(302, 36 + fall, 7, ink(c, EYE_WHITE));
+  c.fillTriangle(295, 34 + fall, 309, 34 + fall, 302, 18 + fall, ink(c, EYE_WHITE));
+}
+
+static void headphones(M5Canvas& c, uint32_t age, int y, int shake) {  // and notes drifting off
+  uint32_t cups = ink(c, shade(SIGNAL, 0.85f)), band = ink(c, shade(SIGNAL, 0.6f));
+  for (int side = -1; side <= 1; side += 2) {
+    int cx = 160 + side * 148 + shake;
+    c.drawWideLine(cx - side * 2, y - 24, cx - side * 14, -6, 7, band);
+    c.fillRoundRect(cx - 13, y - 26, 26, 64, 11, cups);
+    c.fillRoundRect(cx - 7, y - 18, 14, 48, 7, ink(c, shade(SIGNAL, 0.45f)));
+  }
+  for (int i = 0; i < 2; i++) {
+    float rise = fmodf(age / 2000.0f + i * 0.5f, 1.0f);
+    int nx = 248 + sinf(rise * 7 + i) * 9 + i * 22, ny = 130 - rise * 112;
+    uint32_t colour = ink(c, shade(SIGNAL, 1.0f - rise * 0.7f));
+    c.fillSmoothCircle(nx, ny, 6, colour);
+    c.drawWideLine(nx + 5, ny, nx + 5, ny - 22, 3, colour);
+    c.drawWideLine(nx + 5, ny - 22, nx + 15, ny - 13, 3, colour);
+  }
+}
+
+static void bolt(M5Canvas& c, uint32_t age) {  // it pulses while the owl drinks
+  float k = 1 + 0.12f * sinf(age / 160.0f);
+  int bx = 274, by = 14;
+  uint32_t green = ink(c, GO_GREEN);
+  c.fillTriangle(bx + 10 * k, by, bx - 12 * k, by + 34 * k, bx + 2 * k, by + 34 * k, green);
+  c.fillTriangle(bx + 2 * k, by + 28 * k, bx + 18 * k, by + 28 * k, bx - 4 * k, by + 66 * k, green);
+}
+
+static void emptyBattery(M5Canvas& c, uint32_t age) {  // a sliver left, blinking
+  uint32_t red = ink(c, SIGNAL);
+  c.drawRoundRect(256, 10, 46, 24, 5, red);
+  c.drawRoundRect(257, 11, 44, 22, 4, red);
+  c.fillRect(302, 17, 4, 10, red);
+  if (age / 450 % 2 == 0) c.fillRect(261, 15, 9, 14, red);
+}
+
+static void sparkles(M5Canvas& c, uint32_t age) {
+  for (int i = 0; i < 5; i++) {  // sparkles that come and go
+    int phase = (age / 140 + i * 3) % 12;
+    if (phase > 6) continue;
+    int size = 4 + (phase < 3 ? phase : 6 - phase) * 3;
+    int sx = 30 + i * 62 + (i % 2) * 14, sy = i % 2 ? 150 : 24 + i * 5;
+    uint32_t spark = ink(c, i % 2 ? GO_GREEN : EYE_WHITE);
+    c.drawWideLine(sx - size, sy, sx + size, sy, 2, spark);
+    c.drawWideLine(sx, sy - size, sx, sy + size, 2, spark);
+  }
+}
+
+static void snores(M5Canvas& c, uint32_t age) {
+  for (int i = 0; i < 3; i++) {  // Zs that drift up and away, one after another
+    float rise = fmodf((age - 1400) / 2400.0f + i / 3.0f, 1.0f), size = 12 + rise * 12;
+    int zx = 190 + rise * 90, zy = 46 - rise * 42;
+    uint32_t grey = ink(c, 0x8A8A94);
+    c.drawWideLine(zx, zy, zx + size, zy, 2, grey);
+    c.drawWideLine(zx + size, zy, zx, zy + size, 2, grey);
+    c.drawWideLine(zx, zy + size, zx + size, zy + size, 2, grey);
+  }
+}
+
+void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
+  Mood mood = owlMood();
+  uint32_t age = now - owlMoodAt();
+  lookAround(f, now, dt);
+  if ((int32_t)(now - f.blinkAt) > 160) f.blinkAt = now + random(2000, 6000);
+  float blink = (int32_t)(now - f.blinkAt) >= 0 ? blinkAt(now - f.blinkAt, 0) : 1;
+
+  Face face;
+  face.left.open = face.right.open = blink;
+  face.lookX = f.lookX, face.lookY = f.lookY;
+  holdFace(face, mood, age, blink);
+  const int y = face.y, shake = face.shake, gape = face.gape;
 
   c.fillScreen(TFT_BLACK);
-  drawEye(c, -1, 92 + shake, y, left, lookX, lookY, age);
-  drawEye(c, 1, 228 + shake, y, right, lookX, lookY, age);
+  drawEye(c, -1, 92 + shake, y, face.left, face.lookX, face.lookY, age);
+  drawEye(c, 1, 228 + shake, y, face.right, face.lookX, face.lookY, age);
   uint32_t beak = SIGNAL;
   if (gape > 0) {
     beakShape(c, 160 + shake, y + 16, 30, 38, beak);
@@ -220,61 +300,12 @@ void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
   } else {
     beakShape(c, 160 + shake, y + 16, 30, 48, beak);
   }
-  if (mood == OWL_HOT) {  // a bead of sweat
-    int fall = age / 14 % 46;
-    c.fillSmoothCircle(302, 36 + fall, 7, ink(c, EYE_WHITE));
-    c.fillTriangle(295, 34 + fall, 309, 34 + fall, 302, 18 + fall, ink(c, EYE_WHITE));
-  }
-  if (mood == OWL_GROOVE) {  // headphones, and notes drifting off
-    uint32_t cups = ink(c, shade(SIGNAL, 0.85f)), band = ink(c, shade(SIGNAL, 0.6f));
-    for (int side = -1; side <= 1; side += 2) {
-      int cx = 160 + side * 148 + shake;
-      c.drawWideLine(cx - side * 2, y - 24, cx - side * 14, -6, 7, band);
-      c.fillRoundRect(cx - 13, y - 26, 26, 64, 11, cups);
-      c.fillRoundRect(cx - 7, y - 18, 14, 48, 7, ink(c, shade(SIGNAL, 0.45f)));
-    }
-    for (int i = 0; i < 2; i++) {
-      float rise = fmodf(age / 2000.0f + i * 0.5f, 1.0f);
-      int nx = 248 + sinf(rise * 7 + i) * 9 + i * 22, ny = 130 - rise * 112;
-      uint32_t colour = ink(c, shade(SIGNAL, 1.0f - rise * 0.7f));
-      c.fillSmoothCircle(nx, ny, 6, colour);
-      c.drawWideLine(nx + 5, ny, nx + 5, ny - 22, 3, colour);
-      c.drawWideLine(nx + 5, ny - 22, nx + 15, ny - 13, 3, colour);
-    }
-  }
-  if (mood == OWL_CHARGING) {  // a bolt that pulses while it drinks
-    float k = 1 + 0.12f * sinf(age / 160.0f);
-    int bx = 274, by = 14;
-    uint32_t bolt = ink(c, GO_GREEN);
-    c.fillTriangle(bx + 10 * k, by, bx - 12 * k, by + 34 * k, bx + 2 * k, by + 34 * k, bolt);
-    c.fillTriangle(bx + 2 * k, by + 28 * k, bx + 18 * k, by + 28 * k, bx - 4 * k, by + 66 * k, bolt);
-  }
-  if (mood == OWL_LOW) {  // a battery with a sliver left, blinking
-    uint32_t red = ink(c, SIGNAL);
-    c.drawRoundRect(256, 10, 46, 24, 5, red);
-    c.drawRoundRect(257, 11, 44, 22, 4, red);
-    c.fillRect(302, 17, 4, 10, red);
-    if (age / 450 % 2 == 0) c.fillRect(261, 15, 9, 14, red);
-  }
-  if (mood == OWL_FULL && age < 3600)
-    for (int i = 0; i < 5; i++) {  // sparkles that come and go
-      int phase = (age / 140 + i * 3) % 12;
-      if (phase > 6) continue;
-      int size = 4 + (phase < 3 ? phase : 6 - phase) * 3;
-      int sx = 30 + i * 62 + (i % 2) * 14, sy = i % 2 ? 150 : 24 + i * 5;
-      uint32_t spark = ink(c, i % 2 ? GO_GREEN : EYE_WHITE);
-      c.drawWideLine(sx - size, sy, sx + size, sy, 2, spark);
-      c.drawWideLine(sx, sy - size, sx, sy + size, 2, spark);
-    }
-  if (mood == OWL_ASLEEP && age > 1400)
-    for (int i = 0; i < 3; i++) {  // Zs that drift up and away, one after another
-      float rise = fmodf((age - 1400) / 2400.0f + i / 3.0f, 1.0f), size = 12 + rise * 12;
-      int zx = 190 + rise * 90, zy = 46 - rise * 42;
-      uint32_t grey = ink(c, 0x8A8A94);
-      c.drawWideLine(zx, zy, zx + size, zy, 2, grey);
-      c.drawWideLine(zx + size, zy, zx, zy + size, 2, grey);
-      c.drawWideLine(zx, zy + size, zx + size, zy + size, 2, grey);
-    }
+  if (mood == OWL_HOT) sweat(c, age);
+  if (mood == OWL_GROOVE) headphones(c, age, y, shake);
+  if (mood == OWL_CHARGING) bolt(c, age);
+  if (mood == OWL_LOW) emptyBattery(c, age);
+  if (mood == OWL_FULL && age < 3600) sparkles(c, age);
+  if (mood == OWL_ASLEEP && age > 1400) snores(c, age);
 }
 
 OwlPose owlPose() {

@@ -4,6 +4,7 @@
 """Builds the emulator: Owly's own firmware as a program on this computer, its screen shown in a browser.
 
     python3 firmware/sim/build.py --run        then open http://127.0.0.1:8765
+    python3 firmware/sim/build.py --fuzz       the same firmware for test/fuzz/run.py, with memory checks
 
 Needs a C++ compiler, SDL2 (brew install sdl2, apt install libsdl2-dev) and the firmware's libraries, which
 `pio pkg install -d firmware` fetches. Tried on macOS only.
@@ -36,6 +37,24 @@ REPLACED = {
 }
 
 
+def fuzzer():
+    """How to link libFuzzer. Apple's compiler comes without it, and the memory checks of Homebrew's hang on
+    macOS 27, so on a Mac it is Apple's compiler with Homebrew's library."""
+    if sys.platform != "darwin":
+        return "-fsanitize=fuzzer"
+    for prefix in ("/opt/homebrew/opt/llvm", "/usr/local/opt/llvm"):
+        for library in Path(prefix).glob("lib/clang/*/lib/darwin/libclang_rt.fuzzer_osx.a"):
+            return str(library)
+    sys.exit("libFuzzer is missing: brew install llvm")
+
+
+CHECKS = [
+    "-fsanitize=address,undefined,float-cast-overflow",
+    "-fno-sanitize=alignment,vptr",
+    "-fno-sanitize-recover=undefined",
+]
+
+
 def sources():
     own = [
         p
@@ -52,7 +71,8 @@ def sources():
     return own + libraries + lua + list(SIM.glob("*.cpp"))
 
 
-def main():
+def build(folder, fuzz=False):
+    """Compile what has changed into the folder, and link it. The program made."""
     if not LIBS.exists():
         sys.exit("the libraries are missing: pio pkg install -d firmware")
     if not shutil.which("sdl2-config"):
@@ -81,25 +101,29 @@ def main():
         *sdl,
         *[f"-I{p}" for p in include],
     ]
-    BUILD.mkdir(exist_ok=True)
+    folder.mkdir(exist_ok=True)
+    if fuzz:
+        flags += ["-g", "-DOWLY_FUZZ", *CHECKS]
     # A changed header rebuilds everything: simpler than tracking who includes what.
     headers = max(p.stat().st_mtime for folder in (FIRMWARE / "src", SIM) for p in folder.rglob("*.h"))
 
     def compile_one(source):
-        out = BUILD / (source.relative_to(FIRMWARE).as_posix().replace("/", "_").lstrip("._") + ".o")
+        out = folder / (source.relative_to(FIRMWARE).as_posix().replace("/", "_").lstrip("._") + ".o")
         if out.exists() and out.stat().st_mtime > max(source.stat().st_mtime, headers):
             return out, ""
         ours = ["-include", "Arduino.h", "-include", "bus.h"] if LIBS not in source.parents else []
         command = ["clang", *flags] if source.suffix == ".c" else ["clang++", "-std=c++17", *flags, *ours]
+        if fuzz and LIBS not in source.parents:
+            command.append("-fsanitize=fuzzer-no-link")  # new inputs are kept for what they reach in our own code
         done = subprocess.run([*command, "-c", str(source), "-o", str(out)], capture_output=True, text=True)
         return out, done.stderr
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        results = list(pool.map(compile_one, sources()))
+        results = list(pool.map(compile_one, sources() + (list((SIM / "fuzz").glob("*.cpp")) if fuzz else [])))
     errors = [e for _, e in results if "error" in e]
     if errors:
         sys.exit("\n".join(errors)[:9000])
-    emoji = BUILD / "emoji.s"
+    emoji = folder / "emoji.s"
     start, end = "_binary_assets_emoji_bin_start", "_binary_assets_emoji_bin_end"  # the names the firmware asks for
     emoji.write_text(
         "".join(
@@ -113,16 +137,26 @@ def main():
             ]
         )
     )
-    subprocess.run(["clang", "-c", str(emoji), "-o", str(BUILD / "emoji.o")], check=True)
-    program = BUILD / "owly-sim"
+    subprocess.run(["clang", "-c", str(emoji), "-o", str(folder / "emoji.o")], check=True)
+    program = folder / ("owly-fuzz" if fuzz else "owly-sim")
+    objects = [*[str(o) for o, _ in results], str(folder / "emoji.o")]
+    checks = [fuzzer(), *CHECKS] if fuzz else []
     link = subprocess.run(
-        ["clang++", *[str(o) for o, _ in results], str(BUILD / "emoji.o"), *sdl_libs, "-pthread", "-o", str(program)],
+        ["clang++", *objects, *checks, *sdl_libs, "-pthread", "-o", str(program)],
         capture_output=True,
         text=True,
     )
     if link.returncode:
         sys.exit("\n".join(line for line in link.stderr.splitlines() if not line.startswith("ld: warning"))[:3000])
     print("built", program.relative_to(FIRMWARE.parent))
+    return program
+
+
+def main():
+    if "--fuzz" in sys.argv:
+        build(SIM / "build-fuzz", fuzz=True)
+        return
+    program = build(BUILD)
     if "--run" in sys.argv:
         card = BUILD / "card"
         apps = card / "owly/apps"

@@ -165,70 +165,75 @@ static bool within(const lv_obj_t* child, const lv_obj_t* parent) {
   return false;
 }
 
+static void gatherLabel(lv_obj_t* o, const lv_area_t& a, const lv_area_t& clip, const lv_area_t& seen, std::vector<Placed>& found,
+                        Stream& out, int& problems) {
+  const char* text = lv_label_get_text(o);
+  lv_label_long_mode_t mode = lv_label_get_long_mode(o);
+  if (!*text) return;
+  const lv_font_t* font = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+  int wide = lv_area_get_width(&a), needs = textWidth(text, font);
+  bool scrolls = mode == LV_LABEL_LONG_MODE_SCROLL || mode == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR;
+  bool oneLine = lv_area_get_height(&a) < 2 * lv_font_get_line_height(font);
+  size_t length = strlen(text);
+  bool dotted = length > 3 && !strcmp(text + length - 3, "...");  // LVGL has already cut it
+  if (mode == LV_LABEL_LONG_MODE_DOTS && oneLine && (needs > wide + 1 || dotted)) {
+    out.printf("audit short %d,%d %d<%d \"%s\"\n", (int)a.x1, (int)a.y1, wide, needs, text);
+    problems++;
+  }
+  lv_area_t parent;
+  lv_obj_get_coords(lv_obj_get_parent(o), &parent);
+  if (!scrolls && (a.x1 < parent.x1 || a.x2 > parent.x2 + 1 || a.x1 < clip.x1 || a.x2 > clip.x2 + 1)) {
+    out.printf("audit cut %d..%d in %d..%d \"%s\"\n", (int)a.x1, (int)a.x2, (int)parent.x1, (int)parent.x2, text);
+    problems++;
+  }
+  lv_obj_t* bubble = lv_obj_get_parent(o);
+  int around = lv_area_get_width(&parent);
+  if (oneLine && around < 220 && lv_obj_is_clickable(bubble) && lv_obj_get_style_radius(bubble, LV_PART_MAIN) > 0 &&
+      lv_obj_get_style_bg_opa(bubble, LV_PART_MAIN) > 0 && lv_obj_get_child_count(bubble) == 1 && needs > around - 10) {
+    out.printf("audit tight %d in %d \"%s\"\n", needs, around, text);
+    problems++;
+  }
+  // What the letters themselves cover, which can be much less than the box.
+  lv_area_t ink = seen;
+  if (needs < wide) {
+    lv_text_align_t align = lv_obj_get_style_text_align(o, LV_PART_MAIN);
+    int left = a.x1 + (align == LV_TEXT_ALIGN_CENTER ? (wide - needs) / 2
+                       : align == LV_TEXT_ALIGN_RIGHT ? wide - needs : 0);
+    ink.x1 = max<int>(seen.x1, left), ink.x2 = min<int>(seen.x2, left + needs - 1);
+  }
+  ink.y1 += 2, ink.y2 -= 2;  // the line box is taller than the letters
+  if (ink.x2 > ink.x1 && ink.y2 > ink.y1) found.push_back({o, ink, true});
+}
+
+static void gatherKey(lv_obj_t* o, const lv_area_t& a, const lv_area_t& clip, const lv_area_t& seen, std::vector<Placed>& found,
+                      Stream& out, int& problems) {
+  // A key that sticks out sideways is one you can see part of and can hardly press.
+  lv_area_t parent = clip;
+  if (lv_obj_get_parent(o)) lv_obj_get_coords(lv_obj_get_parent(o), &parent);
+  if (a.x1 < max<int>(0, parent.x1) || a.x2 > min<int>(319, parent.x2)) {
+    out.printf("audit off %d..%d in %d..%d\n", (int)a.x1, (int)a.x2, (int)parent.x1, (int)parent.x2);
+    problems++;
+  }
+  found.push_back({o, seen, false});
+  // A visible key keeps the grid's distance from the edges, unless it scrolls or fills the screen.
+  bool scrolls = false;
+  for (lv_obj_t* up = lv_obj_get_parent(o); up; up = lv_obj_get_parent(up))
+    scrolls |= lv_obj_is_scrollable(up);
+  if (!scrolls && lv_area_get_height(&a) < 160 && !lv_color_eq(lv_obj_get_style_bg_color(o, LV_PART_MAIN), hex(pal->bg)) &&
+      (a.y2 >= BOTTOM || a.x1 < MARGIN - 2 || a.x2 > 320 - MARGIN + 1)) {
+    out.printf("audit edge %d,%d..%d,%d\n", (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2);
+    problems++;
+  }
+}
+
 static void gather(lv_obj_t* o, lv_area_t clip, std::vector<Placed>& found, Stream& out, int& problems) {
   if (lv_obj_is_hidden(o)) return;
   lv_area_t a;
   lv_obj_get_coords(o, &a);
   lv_area_t seen;
   if (!overlap(&seen, &a, &clip)) return;
-  if (lv_obj_check_type(o, &lv_label_class)) {
-    const char* text = lv_label_get_text(o);
-    lv_label_long_mode_t mode = lv_label_get_long_mode(o);
-    if (!*text) return;
-    const lv_font_t* font = lv_obj_get_style_text_font(o, LV_PART_MAIN);
-    int wide = lv_area_get_width(&a), needs = textWidth(text, font);
-    bool scrolls = mode == LV_LABEL_LONG_MODE_SCROLL || mode == LV_LABEL_LONG_MODE_SCROLL_CIRCULAR;
-    bool oneLine = lv_area_get_height(&a) < 2 * lv_font_get_line_height(font);
-    size_t length = strlen(text);
-    bool dotted = length > 3 && !strcmp(text + length - 3, "...");  // LVGL has already cut it
-    if (mode == LV_LABEL_LONG_MODE_DOTS && oneLine && (needs > wide + 1 || dotted)) {
-      out.printf("audit short %d,%d %d<%d \"%s\"\n", (int)a.x1, (int)a.y1, wide, needs, text);
-      problems++;
-    }
-    lv_area_t parent;
-    lv_obj_get_coords(lv_obj_get_parent(o), &parent);
-    if (!scrolls && (a.x1 < parent.x1 || a.x2 > parent.x2 + 1 || a.x1 < clip.x1 || a.x2 > clip.x2 + 1)) {
-      out.printf("audit cut %d..%d in %d..%d \"%s\"\n", (int)a.x1, (int)a.x2, (int)parent.x1, (int)parent.x2, text);
-      problems++;
-    }
-    lv_obj_t* bubble = lv_obj_get_parent(o);
-    int around = lv_area_get_width(&parent);
-    if (oneLine && around < 220 && lv_obj_is_clickable(bubble) && lv_obj_get_style_radius(bubble, LV_PART_MAIN) > 0 &&
-        lv_obj_get_style_bg_opa(bubble, LV_PART_MAIN) > 0 && lv_obj_get_child_count(bubble) == 1 && needs > around - 10) {
-      out.printf("audit tight %d in %d \"%s\"\n", needs, around, text);
-      problems++;
-    }
-    // What the letters themselves cover, which can be much less than the box.
-    lv_area_t ink = seen;
-    if (needs < wide) {
-      lv_text_align_t align = lv_obj_get_style_text_align(o, LV_PART_MAIN);
-      int left = a.x1 + (align == LV_TEXT_ALIGN_CENTER ? (wide - needs) / 2
-                         : align == LV_TEXT_ALIGN_RIGHT ? wide - needs : 0);
-      ink.x1 = max<int>(seen.x1, left), ink.x2 = min<int>(seen.x2, left + needs - 1);
-    }
-    ink.y1 += 2, ink.y2 -= 2;  // the line box is taller than the letters
-    if (ink.x2 > ink.x1 && ink.y2 > ink.y1) found.push_back({o, ink, true});
-    return;
-  }
-  if (lv_obj_is_clickable(o) && lv_obj_get_style_bg_opa(o, LV_PART_MAIN) > 0) {
-    // A key that sticks out sideways is one you can see part of and can hardly press.
-    lv_area_t parent = clip;
-    if (lv_obj_get_parent(o)) lv_obj_get_coords(lv_obj_get_parent(o), &parent);
-    if (a.x1 < max<int>(0, parent.x1) || a.x2 > min<int>(319, parent.x2)) {
-      out.printf("audit off %d..%d in %d..%d\n", (int)a.x1, (int)a.x2, (int)parent.x1, (int)parent.x2);
-      problems++;
-    }
-    found.push_back({o, seen, false});
-    // A visible key keeps the grid's distance from the edges, unless it scrolls or fills the screen.
-    bool scrolls = false;
-    for (lv_obj_t* up = lv_obj_get_parent(o); up; up = lv_obj_get_parent(up))
-      scrolls |= lv_obj_is_scrollable(up);
-    if (!scrolls && lv_area_get_height(&a) < 160 && !lv_color_eq(lv_obj_get_style_bg_color(o, LV_PART_MAIN), hex(pal->bg)) &&
-        (a.y2 >= BOTTOM || a.x1 < MARGIN - 2 || a.x2 > 320 - MARGIN + 1)) {
-      out.printf("audit edge %d,%d..%d,%d\n", (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2);
-      problems++;
-    }
-  }
+  if (lv_obj_check_type(o, &lv_label_class)) return gatherLabel(o, a, clip, seen, found, out, problems);
+  if (lv_obj_is_clickable(o) && lv_obj_get_style_bg_opa(o, LV_PART_MAIN) > 0) gatherKey(o, a, clip, seen, found, out, problems);
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) gather(lv_obj_get_child(o, i), seen, found, out, problems);
 }
 

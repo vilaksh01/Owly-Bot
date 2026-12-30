@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "firmware" / "src"
 APP_SLOT = 0x640000  # see firmware/platformio.ini
 SIZE_LIMIT = APP_SLOT * 9 // 10  # updates need the room, and so does whatever comes next
+MOST_WAYS = 25  # through one function
 AT_ONCE = 4
 
 # What each layer may include (docs/ARCHITECTURE.md).
@@ -96,6 +97,22 @@ def layers():
         for include, other in re.findall(r'#include "(([a-z_]+)/[^"]+)"', path.read_text(encoding="utf-8")):
             if other in MAY_USE and other not in may_use:
                 wrong.append(f"{where} may not include {include}")
+    return wrong
+
+
+def complexity():
+    """No function of the firmware has too many ways through it (a `switch` counts as one). Split it."""
+    import lizard
+
+    analyse = lizard.FileAnalyzer(lizard.get_extensions(["modified"]))
+    wrong = []
+    for path in sorted(SRC.rglob("*.cpp")):
+        if "fonts" in path.parts:
+            continue
+        for function in analyse(str(path)).function_list:
+            ways = function.cyclomatic_complexity
+            if ways > MOST_WAYS:
+                wrong.append(f"{path.relative_to(ROOT)}:{function.start_line} {function.name} has {ways} ways through")
     return wrong
 
 
@@ -289,6 +306,7 @@ QUICK = (
     (headers, "git"),
     (credit, None),
     (python_lint, "ruff"),
+    (complexity, "lizard"),
     (shell_lint, "shellcheck"),
     (fonts, None),
     (design_files, None),
@@ -303,7 +321,7 @@ SLOW = ((firmware, None), (static_analysis, None))
 
 
 def there(need):
-    return need is None or shutil.which(need) or (need == "lupa" and importlib.util.find_spec(need))
+    return need is None or shutil.which(need) or (need in ("lupa", "lizard") and importlib.util.find_spec(need))
 
 
 def carry_out(check, need):

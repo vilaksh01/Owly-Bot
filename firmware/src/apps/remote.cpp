@@ -166,6 +166,79 @@ static bool update() {
   return true;
 }
 
+// Which device the buttons go to, and the extras a computer offers.
+static void deviceRow(lv_obj_t* scr, const Device* target, int count) {
+  bool bridge = target && target->bridge;
+  lv_obj_t* chip = box(scr, 120, 80, bridge ? 64 : 140, 40, pal->card, 20);
+  String who = target ? target->name : String("Choose");
+  if (count > 1) who = String(LV_SYMBOL_REFRESH " ") + who;  // tapping moves on to the next device
+  lv_obj_t* chosen = label(chip, who, &owlyFont12, pal->text, 0, 0, bridge ? 48 : 120);
+  lv_obj_align(chosen, LV_ALIGN_CENTER, 0, 0);
+  pressable(chip, count > 1 ? onNextDevice : onDevices);
+  if (bridge) {
+    round_(scr, 208, 100, 40, LV_SYMBOL_POWER, pal->card, pal->text, onLock);
+    round_(scr, 250, 100, 40, LV_SYMBOL_KEYBOARD, pal->card, pal->text, onSendText);
+  }
+  round_(scr, 292, 100, 40, LV_SYMBOL_MUTE, pal->card, pal->text, onMedia, 0xE2);
+}
+
+// While no progress bar takes the room: what can be opened on a computer.
+static void launchRow(lv_obj_t* scr, bool bridge) {
+  if (!bridge) {  // apps every desktop opens from a media keyboard, with nothing installed
+    static const struct {
+      const char* name;
+      uint16_t usage;  // HID "consumer control": mail, calculator, files, search, browser
+    } launch[] = {{"Mail", 0x18A}, {"Calc", 0x192}, {"Files", 0x194}, {"Search", 0x221}, {"Web", 0x223}};
+    static const int16_t at[] = {6, 64, 122, 184, 260}, wide[] = {54, 54, 58, 72, 54};  // to fit their words
+    for (int i = 0; i < 5; i++)
+      pressable(button(scr, launch[i].name, at[i], 128, wide[i], 36, pal->card, pal->text), onMedia, launch[i].usage);
+  } else {
+    pressable(button(scr, "Shortcuts", 60, 128, 200, 36, pal->card, pal->text),
+              [](lv_event_t*) { agentsOpenDeck(); });
+  }
+}
+
+// `jump`: a computer can go to any second.
+static void progressRow(lv_obj_t* scr, bool jump) {
+  // One row, 44 px high: shuffle, the time so far, the bar, the time left, repeat. Each of the two
+  // buttons is there only when the player will take it.
+  bool shuffle = np.modes && np.canShuffle, repeat = np.modes && np.canRepeat;
+  const int middle = 146, left = shuffle ? 58 : 8, right = repeat ? 254 : 312;
+  bar = lv_slider_create(scr);
+  lv_obj_set_pos(bar, left + 40, middle - 3);
+  lv_obj_set_size(bar, right - left - 80, 6);
+  lv_slider_set_range(bar, 0, 1000);
+  lv_obj_set_style_bg_color(bar, hex(pal->raised), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_bg_color(bar, hex(SIGNAL), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(bar, hex(SIGNAL), LV_PART_KNOB);
+  lv_obj_set_style_pad_all(bar, 4, LV_PART_KNOB);
+  lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, LV_PART_KNOB);  // the dot shows while a finger is on it
+  lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, (uint32_t)LV_PART_KNOB | (uint32_t)LV_STATE_PRESSED);
+  if (jump) {
+    lv_obj_set_ext_click_area(bar, 14);
+    lv_obj_set_gesture_bubble(bar, false);  // dragging is not a swipe
+    lv_obj_add_event_cb(bar, onSeek, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_add_event_cb(bar, onSeek, LV_EVENT_RELEASED, nullptr);
+  } else {
+    lv_obj_set_clickable(bar, false);
+  }
+  gone.on(label(scr, "", &owlyFont12, pal->dim, left, middle - 7), &owlyFont12, "");
+  togo.on(label(scr, "", &owlyFont12, pal->dim, right - 38, middle - 7), &owlyFont12, "");
+  if (!jump) {  // an iPhone: tap the times to skip back or forward
+    for (lv_obj_t* time : {gone.label, togo.label}) {
+      lv_obj_set_ext_click_area(time, 10);
+      pressable(time, onSkip, time == gone.label ? -15 : 15);
+    }
+  }
+  progress();
+  if (shuffle) round_(scr, 30, middle, 44, LV_SYMBOL_SHUFFLE, np.shuffle ? SIGNAL : pal->card, np.shuffle ? PAPER : pal->dim, onMode, 1);
+  if (repeat) {  // lit when on, with a 1 for one song
+    round_(scr, 290, middle, 44, LV_SYMBOL_LOOP, np.repeat ? SIGNAL : pal->card, np.repeat ? PAPER : pal->dim, onMode, 0);
+    if (np.repeat == 1) label(scr, "1", &owlyFont12, PAPER, 299, 131);
+  }
+}
+
 static void build(lv_obj_t* scr) {
   disc = bar = nullptr;
   name = under = gone = togo = playKey = Words();
@@ -190,74 +263,9 @@ static void build(lv_obj_t* scr) {
   name.on(marquee(label(scr, title, &owlyFont20, pal->text, 112, 34, 198)), &owlyFont20, title);
   under.on(marquee(label(scr, line, &owlyFont14, pal->dim, 112, 60, 198)), &owlyFont14, line);
 
-  // which device the buttons go to, and the extras a computer offers
-  bool bridge = target && target->bridge;
-  lv_obj_t* chip = box(scr, 120, 80, bridge ? 64 : 140, 40, pal->card, 20);
-  String who = target ? target->name : String("Choose");
-  if (count > 1) who = String(LV_SYMBOL_REFRESH " ") + who;  // tapping moves on to the next device
-  lv_obj_t* chosen = label(chip, who, &owlyFont12, pal->text, 0, 0, bridge ? 48 : 120);
-  lv_obj_align(chosen, LV_ALIGN_CENTER, 0, 0);
-  pressable(chip, count > 1 ? onNextDevice : onDevices);
-  if (bridge) {
-    round_(scr, 208, 100, 40, LV_SYMBOL_POWER, pal->card, pal->text, onLock);
-    round_(scr, 250, 100, 40, LV_SYMBOL_KEYBOARD, pal->card, pal->text, onSendText);
-  }
-  round_(scr, 292, 100, 40, LV_SYMBOL_MUTE, pal->card, pal->text, onMedia, 0xE2);
-
-  bool room = target && !target->phone && !(known && np.duration > 1);  // no progress bar to show
-  if (room && !bridge) {  // apps every desktop opens from a media keyboard, with nothing installed
-    static const struct {
-      const char* name;
-      uint16_t usage;  // HID "consumer control": mail, calculator, files, search, browser
-    } launch[] = {{"Mail", 0x18A}, {"Calc", 0x192}, {"Files", 0x194}, {"Search", 0x221}, {"Web", 0x223}};
-    static const int16_t at[] = {6, 64, 122, 184, 260}, wide[] = {54, 54, 58, 72, 54};  // to fit their words
-    for (int i = 0; i < 5; i++)
-      pressable(button(scr, launch[i].name, at[i], 128, wide[i], 36, pal->card, pal->text), onMedia, launch[i].usage);
-  } else if (room) {
-    pressable(button(scr, "Shortcuts", 60, 128, 200, 36, pal->card, pal->text),
-              [](lv_event_t*) { agentsOpenDeck(); });
-  }
-
-  if (known && np.duration > 1) {
-    // One row, 44 px high: shuffle, the time so far, the bar, the time left, repeat. Each of the two
-    // buttons is there only when the player will take it.
-    bool jump = target && !target->phone;  // a computer can go to any second
-    bool shuffle = np.modes && np.canShuffle, repeat = np.modes && np.canRepeat;
-    const int middle = 146, left = shuffle ? 58 : 8, right = repeat ? 254 : 312;
-    bar = lv_slider_create(scr);
-    lv_obj_set_pos(bar, left + 40, middle - 3);
-    lv_obj_set_size(bar, right - left - 80, 6);
-    lv_slider_set_range(bar, 0, 1000);
-    lv_obj_set_style_bg_color(bar, hex(pal->raised), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(bar, hex(SIGNAL), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(bar, hex(SIGNAL), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(bar, 4, LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, LV_PART_KNOB);  // the dot shows while a finger is on it
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, (uint32_t)LV_PART_KNOB | (uint32_t)LV_STATE_PRESSED);
-    if (jump) {
-      lv_obj_set_ext_click_area(bar, 14);
-      lv_obj_set_gesture_bubble(bar, false);  // dragging is not a swipe
-      lv_obj_add_event_cb(bar, onSeek, LV_EVENT_VALUE_CHANGED, nullptr);
-      lv_obj_add_event_cb(bar, onSeek, LV_EVENT_RELEASED, nullptr);
-    } else {
-      lv_obj_set_clickable(bar, false);
-    }
-    gone.on(label(scr, "", &owlyFont12, pal->dim, left, middle - 7), &owlyFont12, "");
-    togo.on(label(scr, "", &owlyFont12, pal->dim, right - 38, middle - 7), &owlyFont12, "");
-    if (!jump) {  // an iPhone: tap the times to skip back or forward
-      for (lv_obj_t* time : {gone.label, togo.label}) {
-        lv_obj_set_ext_click_area(time, 10);
-        pressable(time, onSkip, time == gone.label ? -15 : 15);
-      }
-    }
-    progress();
-    if (shuffle) round_(scr, 30, middle, 44, LV_SYMBOL_SHUFFLE, np.shuffle ? SIGNAL : pal->card, np.shuffle ? PAPER : pal->dim, onMode, 1);
-    if (repeat) {  // lit when on, with a 1 for one song
-      round_(scr, 290, middle, 44, LV_SYMBOL_LOOP, np.repeat ? SIGNAL : pal->card, np.repeat ? PAPER : pal->dim, onMode, 0);
-      if (np.repeat == 1) label(scr, "1", &owlyFont12, PAPER, 299, 131);
-    }
-  }
+  deviceRow(scr, target, count);
+  if (known && np.duration > 1) progressRow(scr, target && !target->phone);
+  else if (target && !target->phone) launchRow(scr, target->bridge);
 
   const int row = BOTTOM - 30;  // the middle of the transport keys
   round_(scr, 28, row, 44, LV_SYMBOL_VOLUME_MID, pal->card, pal->text, onMedia, 0xEA);

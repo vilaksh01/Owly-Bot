@@ -55,6 +55,16 @@ Mood owlPlaced(Posture before, Posture now) {
   }
 }
 
+// You are about, and nothing calls for anything in particular.
+static Mood atEase(unsigned turn, const Around& a) {
+  if (a.lowBattery && turn % 2) return OWL_SAD;
+  if (a.working && turn % 2) return OWL_FOCUSED;
+  if (a.unread >= 5 && turn % 3 == 0) return OWL_SIDE_EYE;
+  static const Mood PLAY[] = {OWL_WINK_LEFT, OWL_HAPPY,    OWL_BLINK_TWICE, OWL_CURIOUS, OWL_WINK_RIGHT,
+                              OWL_SIDE_EYE,  OWL_SURPRISED, OWL_LOVE,       OWL_YAWN};
+  return PLAY[turn % (sizeof(PLAY) / sizeof(*PLAY))];
+}
+
 Mood owlNext(Mind& mind, const Around& a) {
   unsigned turn = mind.turn++;
   if (a.hot) return OWL_HOT;
@@ -68,12 +78,7 @@ Mood owlNext(Mind& mind, const Around& a) {
     if (turn % 3 == 0 && a.usualHour) return OWL_LOOKING;  // you are usually here by now
     return turn % 3 == 1 ? OWL_YAWN : OWL_ASLEEP;
   }
-  if (a.lowBattery && turn % 2) return OWL_SAD;
-  if (a.working && turn % 2) return OWL_FOCUSED;
-  if (a.unread >= 5 && turn % 3 == 0) return OWL_SIDE_EYE;
-  static const Mood PLAY[] = {OWL_WINK_LEFT, OWL_HAPPY,    OWL_BLINK_TWICE, OWL_CURIOUS, OWL_WINK_RIGHT,
-                              OWL_SIDE_EYE,  OWL_SURPRISED, OWL_LOVE,       OWL_YAWN};
-  return PLAY[turn % (sizeof(PLAY) / sizeof(*PLAY))];
+  return atEase(turn, a);
 }
 
 Mood owlMoved(Mind& mind, Moved moved, Mood now, bool lateNight, uint32_t ms) {

@@ -41,7 +41,8 @@ Owly starts is the microphone, which only copies samples. A script's end prints
 - **One microphone**: it shares wires with the speaker. The beat listener lets go before the
   speaker starts, before a voice note is recorded or played, and waits 2.5 s after any of them.
 - **Input**: the bridge, the web page and the USB commands are parsed with a length limit and range
-  checks. A test sent 149 malformed commands and a 100 KB line over USB without a restart.
+  checks. `make fuzz` gives the messages of a computer absurd values, thousands a minute, with the memory checks on, and
+  the logic tests do the same with what an iPhone sends. The web page's requests are not fuzzed yet.
 
 ## What has not been proven
 

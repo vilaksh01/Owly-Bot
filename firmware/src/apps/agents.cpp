@@ -205,61 +205,73 @@ static void onForgetAccount(lv_event_t* e) {
   st.dirty = true;
 }
 
+// Limits are only as fresh as the last time the computer sent them. "" while that is recent.
+static String limitsAge(const Usage& u) {
+  if (!u.limitsMs) return "Out of date";
+  uint32_t minutes = (millis() - u.limitsMs) / 60000;
+  if (millis() - u.limitsMs <= 10 * 60000) return "";
+  return "Read " + (minutes < 60 ? String(minutes) + " min" : String(minutes / 60) + " h") + " ago";
+}
+
+// Who is using an account now, in words, and whether an agent is at work with it.
+static String accountUse(const Usage& u, bool& working) {
+  bool open = false;
+  working = false;
+  String where = u.host;
+  for (auto& s : st.sessions) {
+    if (!s.used || s.agent != u.agent || s.account != u.account) continue;
+    open = true;
+    if (s.state == "running" || s.state == "waiting") working = true;
+    if (s.host.length()) where = s.host;
+  }
+  String use = working ? "Working now" : open ? "Open" : u.host.length() ? "Signed in" : "";
+  if (use.length() && where.length()) use += " on " + where;
+  return use;
+}
+
+static void accountCard(lv_obj_t* list, const Usage& u, String status, bool working) {
+  bool known = u.h5 >= 0 || u.d7 >= 0;  // without limits there are no bars to draw
+  int body = known ? 122 : 88;
+  lv_obj_t* c = card(list, body + 38);  // the last row holds how it stands, and Remove for this account
+  lv_obj_t* remove = confirmButton(c, "Remove", "Tap again", 200, body - 2, 96, 34, onForgetAccount, &u - st.usage);
+  lv_obj_set_style_bg_color(remove, hex(pal->raised), 0);
+  lv_obj_set_ext_click_area(remove, 6);
+  lv_obj_set_style_radius(c, 20, 0);
+
+  label(c, u.account.length() ? u.account : u.agent, &owlyFont16, pal->text, 14, 10, 200);
+  String agent = u.agent;
+  agent.toUpperCase();
+  lv_obj_align(label(c, agent, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -14, 13);
+  if (known) {
+    bool over = u.h5Reset && (int32_t)(millis() - u.h5Reset) >= 0;
+    meter(c, 34, "5 HOURS", over ? 0 : u.h5, over ? String("") : timeLeft(u.h5Reset));
+    meter(c, 78, "WEEK", u.d7, timeLeft(u.d7Reset));
+  } else if (u.tokens >= 0) {  // no limits to hand: what it has used is still worth a look
+    String used = u.tokens >= 1000000 ? String(u.tokens / 1e6f, 1) + "M" : String(u.tokens / 1000) + "k";
+    label(c, used, &lv_font_montserrat_32, pal->text, 14, 34);
+    label(c, "tokens in the last 5 hours", &owlyFont12, pal->dim, 14, 72);
+  } else {
+    label(c, "Limits show after a reply in a terminal", &owlyFont12, pal->dim, 14, 46, 276);
+  }
+  String age = known ? limitsAge(u) : String();
+  if (age.length()) status = age;  // a stale figure says so: the row has room for one thing
+  if (!status.length()) return;
+  box(c, 14, body + 11, 8, 8, working ? pal->accent : pal->dim, LV_RADIUS_CIRCLE);
+  label(c, status, &owlyFont12, working ? pal->text : pal->dim, 28, body + 7, 166);
+}
+
 static void limits(lv_obj_t* scr) {
   bool any = false;
   for (auto& u : st.usage) any |= u.used;
   if (!any) return nothing(scr, "No limits yet", "They arrive from the Owly bridge");
   lv_obj_t* list = makeList(scr, 32, 166);
-  for (int pass = 0; pass < 2; pass++)  // the accounts in use come first
-  for (auto& u : st.usage) {
-    if (!u.used) continue;
-    bool working = false, open = false;
-    String where = u.host;
-    for (auto& s : st.sessions) {
-      if (!s.used || s.agent != u.agent || s.account != u.account) continue;
-      open = true;
-      if (s.state == "running" || s.state == "waiting") working = true;
-      if (s.host.length()) where = s.host;
+  for (bool first : {true, false})  // the accounts in use come first
+    for (auto& u : st.usage) {
+      if (!u.used) continue;
+      bool working;
+      String use = accountUse(u, working);
+      if (working == first) accountCard(list, u, use, working);
     }
-    if ((pass == 0) != working) continue;
-    String status = working ? "Working now" : open ? "Open" : u.host.length() ? "Signed in" : "";
-    if (status.length() && where.length()) status += " on " + where;
-    bool known = u.h5 >= 0 || u.d7 >= 0;  // without limits there are no bars to draw
-    int body = known ? 122 : 88;
-    lv_obj_t* c = card(list, body + 38);  // the last row holds how it stands, and Remove for this account
-    lv_obj_t* remove = confirmButton(c, "Remove", "Tap again", 200, body - 2, 96, 34, onForgetAccount, &u - st.usage);
-    lv_obj_set_style_bg_color(remove, hex(pal->raised), 0);
-    lv_obj_set_ext_click_area(remove, 6);
-    lv_obj_set_style_radius(c, 20, 0);
-
-    label(c, u.account.length() ? u.account : u.agent, &owlyFont16, pal->text, 14, 10, 200);
-    String agent = u.agent;
-    agent.toUpperCase();
-    lv_obj_align(label(c, agent, &owlyFont12, pal->dim, 0, 0), LV_ALIGN_TOP_RIGHT, -14, 13);
-    if (known) {
-      bool over = u.h5Reset && (int32_t)(millis() - u.h5Reset) >= 0;
-      meter(c, 34, "5 HOURS", over ? 0 : u.h5, over ? String("") : timeLeft(u.h5Reset));
-      meter(c, 78, "WEEK", u.d7, timeLeft(u.d7Reset));
-    } else if (u.tokens >= 0) {  // no limits to hand: what it has used is still worth a look
-      String used = u.tokens >= 1000000 ? String(u.tokens / 1e6f, 1) + "M" : String(u.tokens / 1000) + "k";
-      label(c, used, &lv_font_montserrat_32, pal->text, 14, 34);
-      label(c, "tokens in the last 5 hours", &owlyFont12, pal->dim, 14, 72);
-    } else {
-      label(c, "Limits show after a reply in a terminal", &owlyFont12, pal->dim, 14, 46, 276);
-    }
-    // Limits are only as fresh as the last time the computer sent them.
-    String age;
-    if (known && !u.limitsMs) age = "Out of date";
-    else if (known && millis() - u.limitsMs > 10 * 60000) {
-      uint32_t minutes = (millis() - u.limitsMs) / 60000;
-      age = "Read " + (minutes < 60 ? String(minutes) + " min" : String(minutes / 60) + " h") + " ago";
-    }
-    if (age.length()) status = age;  // a stale figure says so: the row has room for one thing
-    if (status.length()) {
-      box(c, 14, body + 11, 8, 8, working ? pal->accent : pal->dim, LV_RADIUS_CIRCLE);
-      label(c, status, &owlyFont12, working ? pal->text : pal->dim, 28, body + 7, 166);
-    }
-  }
 }
 
 // ---------------------------------------------------------------- keys

@@ -11,6 +11,9 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
   half the size, and Claude Code waits half as long for each hook
 - An installer that fails or is cut short leaves the bridge you had. Fixed: the Windows installer printed an error as it started
 - Fixed: after a connection Owly could stop announcing itself, so a bridge that lost its link never found it again
+- Messages made up by a program are given to the firmware for a minute on every change (`make fuzz`). Fixed: a computer that sent a
+  song of an absurd length could upset the Music page
+- What an iPhone sends is read by tested code, and no function of the firmware has more than 25 ways through it, which `check.py` holds to
 - The keys of the script editor keep the same distance from the edge as everywhere else
 - Windows: song names work with Python 3.13 and newer, and the installer no longer tries to build a package from source for them
 - The tests are cases of Python's own `unittest`, and one command runs them. `check.py` runs its checks side by side

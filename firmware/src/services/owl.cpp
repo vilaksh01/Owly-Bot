@@ -125,9 +125,21 @@ static Around around(uint32_t now) {
 }
 
 // Things that happen are answered at once, rather than at the next quiet moment.
+// Each battery remark is made once: the next one waits until the battery has gone well the other way.
+static Mood batteryNews(bool in, int percent, bool mayTell) {
+  static bool tellFull = true, tellLow = true, tellVeryLow = true;
+  if (percent < 90 || !in) tellFull = true;
+  if (percent > 30 || in) tellLow = tellVeryLow = true;
+  if (!mayTell) return OWL_AWAKE;
+  if (in && percent >= 100 && tellFull) return tellFull = false, OWL_FULL;
+  if (!in && percent <= 10 && tellVeryLow) return tellVeryLow = tellLow = false, OWL_LOW;
+  if (!in && percent <= 20 && tellLow) return tellLow = false, OWL_LOW;
+  return OWL_AWAKE;
+}
+
 static void notice(uint32_t now) {
   static int wasWaiting = 0, wasRunning = 0;
-  static bool wasIn = true, wasHot = false, wasMusic = false, tellFull = true, tellLow = true, tellVeryLow = true;
+  static bool wasIn = true, wasHot = false, wasMusic = false;
   static uint32_t lastNote = 0;
   static int wasNotes = -1;
   int waiting = st.ask.active, running = 0;
@@ -136,10 +148,6 @@ static void notice(uint32_t now) {
     running += s.used && s.state == "running";
   }
   bool in = cableIn(), music = cfg.vibes && mediaPlaying();
-  int percent = batteryPercent();
-  // Each battery remark is made once: the next one waits until the battery has gone well the other way.
-  if (percent < 90 || !in) tellFull = true;
-  if (percent > 30 || in) tellLow = tellVeryLow = true;
   // Every message that arrives, from any app, makes the owl look: the toast and lights may be quiet, it is not.
   uint32_t newest = st.noteCount ? st.notes[0].uid : 0;
   bool fresh = wasNotes >= 0 && newest && newest != lastNote && st.noteCount >= wasNotes;
@@ -150,10 +158,9 @@ static void notice(uint32_t now) {
   else if (running < wasRunning && waiting == wasWaiting) heard = OWL_LOVE;  // one finished
   else if (in && !wasIn) heard = OWL_CHARGING;
   else if (hot && !wasHot) heard = OWL_HOT;
-  else if (in && percent >= 100 && tellFull) tellFull = false, heard = OWL_FULL;
-  else if (!in && percent <= 10 && tellVeryLow) tellVeryLow = tellLow = false, heard = OWL_LOW;
-  else if (!in && percent <= 20 && tellLow) tellLow = false, heard = OWL_LOW;
-  else if (music && !wasMusic && mood != OWL_ASLEEP) heard = OWL_GROOVE;
+  Mood battery = batteryNews(in, batteryPercent(), heard == OWL_AWAKE);
+  if (battery != OWL_AWAKE) heard = battery;
+  if (heard == OWL_AWAKE && music && !wasMusic && mood != OWL_ASLEEP) heard = OWL_GROOVE;
   if (heard != OWL_AWAKE) become(heard, now, 0);
   if (heard != OWL_AWAKE && heard != OWL_LOOKING) fxReact(heard);  // a message has lights and a buzz of its own
   wasWaiting = waiting, wasRunning = running, wasIn = in, wasHot = hot, wasMusic = music;

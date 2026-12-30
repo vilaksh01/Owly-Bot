@@ -1,5 +1,5 @@
 # Common tasks. Everything real lives in tools/check.py and PlatformIO; this is only shorter to type.
-.PHONY: help check quick test bridge-test build flash design simulate clean
+.PHONY: help check quick test bridge-test build flash design simulate fuzz device clean
 help:
 	@echo "make check        everything a change has to pass (builds the firmware)"
 	@echo "make quick        the same without the firmware build"
@@ -7,6 +7,8 @@ help:
 	@echo "make bridge-test  the computer side and the tools"
 	@echo "make build        the firmware, warnings as errors"
 	@echo "make flash        build and install on a Core2 over USB (the screen freezes for a minute or two)"
+	@echo "make fuzz         a minute of messages no computer would send, given to the firmware"
+	@echo "make device       press every key of the Owly on USB (stop the bridge first; it restarts)"
 	@echo "make design       rewrite design/ from the firmware's own colours and grid"
 	@echo "make simulate APP=examples/03-move.lua"
 check:
@@ -25,5 +27,9 @@ design:
 	python3 tools/design.py
 simulate:
 	python3 tools/simulate.py $(APP)
+fuzz:
+	python3 test/fuzz/run.py
+device:
+	python3 -m unittest discover -v -s test/device
 clean:
 	cd firmware && pio run -e core2 -t clean

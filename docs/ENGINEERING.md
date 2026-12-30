@@ -29,6 +29,7 @@ When someone outside finds a better way, thank them, check it, and add a line he
 | Kept a list of places allowed to break the layer rule, to be fixed later | What stops us fixing it today? | The list got no shorter, and one file on it grew to 2,260 lines. Handing each layer what it needs at the start emptied it |
 | Kept the computer side in one file, because people download one file | Does the source have to look like the download? | It does not: a build step packs a package. The rule had grown to 3,400 lines that few would read. The first review of it only split its long functions, and defended the file. Asked twice by the maintainer |
 | Started announcing Owly again after each connection, once, from the callback | What if that one try fails? | It did, about one time in three when Owly restarted while a computer was connecting, and the bridge then searched for ever. A state that has to hold is checked and restored, not set once. The test on a device found it |
+| Tried 149 broken messages by hand and called bad input handled | Who thinks of the 150th? | A program does. Told to keep each message well formed and put one absurd value in it, it found in under a minute that a song of 1e19 seconds reached the arithmetic of the seek bar. Changing bytes at random had found nothing in 48,000 tries: most of them are refused as broken JSON |
 
 ## Structure
 
@@ -58,11 +59,12 @@ handed out as one file ([decision 3](DECISIONS.md#3-the-computer-side-is-a-packa
 
 | Size | What | Where | When |
 |---|---|---|---|
-| Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations) with the address and undefined-behaviour sanitizers; the bridge's functions | `firmware/test/host_tests.cpp`, `test/` | every change |
-| Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/emulator` | when you change one of them, by hand |
+| Small | The firmware's logic (calculator, owl, cards, colour, text fitting, PNG writer, translations, what an iPhone sends) with the address and undefined-behaviour sanitizers; the bridge's functions | `firmware/test/host_tests.cpp`, `test/` | every change |
+| Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/emulator` | every change, in CI |
+| Medium | Messages no computer would send, made up by libFuzzer and given to the whole firmware in the emulator, with the memory and arithmetic checks on. An input that broke it is kept in `test/fuzz/found` and tried again each time | `make fuzz` | every change for a minute, in CI. Longer after a change to `protocol.cpp` |
 | Medium | The installers, note sync, the real hook command against a daemon with a stand-in link, the Lua examples in the simulator | `test/`, `tools/simulate.py --check` | every change |
-| Static | A `-Werror` build, cppcheck, layer rules, size, fonts, design files, credit, the web page's script, doc links, secrets, ruff and shellcheck | `tools/check.py` | every change, in CI |
-| Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `test/device` | before a release, by hand |
+| Static | A `-Werror` build, cppcheck, layer rules, no function with more than 25 ways through it, size, fonts, design files, credit, the web page's script, doc links, secrets, ruff and shellcheck | `tools/check.py` | every change, in CI |
+| Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `make device` | before a release, by hand |
 
 How we write them:
 

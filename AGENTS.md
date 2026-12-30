@@ -12,8 +12,8 @@ change you are making in the table below before you start. Most of the rules are
 - `bridge/owly_bridge/` is the computer side: `service/` is what keeps running, `agents/` the coding agents, `desk/` keys, music and
   games. `bridge/pack.py` packs it into the one `owly.py` that people download.
 - `firmware/sim/` is the emulator: the same firmware on a computer, with stand-ins for the hardware.
-- `test/` has the Python tests (`python3 -m unittest discover -s test`), `test/emulator` compares pages in the emulator, and
-  `test/device` presses a real device over USB.
+- `test/` has the Python tests (`python3 -m unittest discover -s test`), `test/emulator` compares pages in the emulator, `test/fuzz`
+  gives the firmware messages meant to break it (`make fuzz`), and `test/device` presses a real device over USB (`make device`).
 - `tools/` has `check.py` (the gate), `design.py`, `make_fonts.py`, `make_emoji.py`, `untranslated.py`, `simulate.py`, and `device.py` and
   `emulator.py`, with which a program presses an Owly or the emulator. `tools/pictures/` makes the pictures of the documentation.
 - `design/` holds the colours, grid and type, written from the code by `tools/design.py`. Do not edit it by hand.

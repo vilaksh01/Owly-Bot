@@ -22,6 +22,13 @@
 [install page](https://vilaksh01.github.io/Owly-Bot/install/). It runs after a release and when `docs/` changes on `main`. It needs
 **Settings > Pages > Source** set to **GitHub Actions**, once. Until then the page says where to get the files instead.
 
+## Before every release
+
+    make check     # and look at CI: it fuzzes the firmware and compares its pages in the emulator
+    make device    # the real thing, over USB. It takes several minutes
+
+Stop the bridge for the second one. Both have to pass on the commit you tag.
+
 ## Refreshing a release
 
 If the files on a release are out of date and the version number has not changed, move the tag to the newer commit and push
@@ -73,10 +80,7 @@ looks against the layout audit, the Expenses flow, and a random-tap run.
 
 ## Not yet tested
 
-- Android, Windows, Linux (including both installers)
-- The Windows installer from the release address. The Mac and Linux one was run against the published
-  v1.1.0 (download, checksum, install steps with a stand-in Python), and the Owly-hosted installers were
-  used on a real computer. The Windows one has not been run from the release.
+- Android, Windows and Linux with a real Owly. CI runs the Windows installer from start to end, without one
 - A real incoming and outgoing call
 - The power button, and battery percentage off the cable
 - One unexplained freeze was seen during development; `/owly/crashes.txt` records any repeat

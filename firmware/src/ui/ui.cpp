@@ -658,27 +658,20 @@ static void draw(uint32_t now) {
   second = now, busy = 0;
 }
 
-void uiPoll() {
-  uint32_t now = millis();
-  // A tap sent over USB counts as a finger: nothing is redrawn under it either way.
-  bool touching = touchDown();
-  bool tapped = touchOnSaver();
-  bool pressed = M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed() ||
-                 M5.Touch.getDetail().wasPressed() || tapped;
-  powerButtonPoll();
-  if (pressed && !screenOn) wakeByTouch(now);
-  if (touching && !touchSwallowed()) lastActivity = now, owlTouched();
-  if (screenOn) owlPoll();
-  chooseLights(now);
-  powerViewPoll();
-  // ahead of the screensaver, which a run from the browser has to end
-  if (st.openApp.length() && !splash) {
-    uiWake();
-    apps.runCard(st.openApp);
-    st.openApp = "";
-  }
-  if (pollSaver(pressed)) return;
-  pollSplash();
+static bool keyPressed() {
+  return M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed() || M5.Touch.getDetail().wasPressed();
+}
+static bool circleReleased() { return M5.BtnA.wasReleased() || M5.BtnB.wasReleased() || M5.BtnC.wasReleased(); }
+
+static void openSentApp() {
+  if (!st.openApp.length() || splash) return;
+  uiWake();
+  apps.runCard(st.openApp);
+  st.openApp = "";
+}
+
+// What can lie over a page.
+static void pollCovers(uint32_t now) {
   apps.cardPoll(screenOn && !callOpen() && !askOpen() && !updateOpen());
   passkeyPoll();
   callPoll();
@@ -687,17 +680,9 @@ void uiPoll() {
   updatePoll();
   toastPoll();
   if (st.ask.active || passkeyOpen()) lastActivity = now;  // stay lit while a decision is pending
+}
 
-  if (!screenOn) return;
-  quickPoll();
-  if (st.ask.active && quickShowing()) quickClose();  // a question for you comes first
-  pollCircles();
-  if (!screenOn) return;
-  // Cleared after the buttons are read, so the waking tap's release is ignored too.
-  if (!touching && !M5.BtnA.wasReleased() && !M5.BtnB.wasReleased() && !M5.BtnC.wasReleased()) touchSwallow(false);
-  pollLinks();
-  if (pairingOpen() || typingOpen() || chargeOpen()) lastActivity = now;
-
+static void pollPage(uint32_t now, bool touching) {
   // Redrawing while a finger is down, or before the release has been handled, would delete the
   // thing being tapped: with an agent sending news every second, taps would go missing.
   bool busy = touching || touchHeld() || bubblesMoving();
@@ -719,6 +704,9 @@ void uiPoll() {
     headerRefresh();
   }
   if (!busy) updatePage();
+}
+
+static void drawScreen(uint32_t now, bool touching) {
   pollBrightness();
   pollPager();
   draw(now);
@@ -730,7 +718,9 @@ void uiPoll() {
     lv_refr_now(nullptr);  // anything pending reaches the panel before drawing moves aside
     pagerPrepare(PAGER);
   }
+}
 
+static void restWhenIdle() {
   if (previewStyle && !touchHeld()) {
     lv_refr_now(nullptr);  // the key, let go, is on the panel before the screensaver takes it
     startSaver(previewStyle);
@@ -738,10 +728,41 @@ void uiPoll() {
     previewStyle = 0;
     return;
   }
-  if (!st.ask.active && !passkeyOpen() && uiIdleMs() > screenTimeoutMs()) {
-    if (saverWanted()) startSaver(cfg.saver);
-    else screenSleep();
-  }
+  if (st.ask.active || passkeyOpen() || uiIdleMs() <= screenTimeoutMs()) return;
+  if (saverWanted()) startSaver(cfg.saver);
+  else screenSleep();
+}
+
+void uiPoll() {
+  uint32_t now = millis();
+  // A tap sent over USB counts as a finger: nothing is redrawn under it either way.
+  bool touching = touchDown();
+  bool tapped = touchOnSaver();
+  bool pressed = keyPressed() || tapped;
+  powerButtonPoll();
+  if (pressed && !screenOn) wakeByTouch(now);
+  if (touching && !touchSwallowed()) lastActivity = now, owlTouched();
+  if (screenOn) owlPoll();
+  chooseLights(now);
+  powerViewPoll();
+  openSentApp();  // ahead of the screensaver, which a run from the browser has to end
+  if (pollSaver(pressed)) return;
+  pollSplash();
+  pollCovers(now);
+
+  if (!screenOn) return;
+  quickPoll();
+  if (st.ask.active && quickShowing()) quickClose();  // a question for you comes first
+  pollCircles();
+  if (!screenOn) return;
+  // Cleared after the buttons are read, so the waking tap's release is ignored too.
+  if (!touching && !circleReleased()) touchSwallow(false);
+  pollLinks();
+  if (pairingOpen() || typingOpen() || chargeOpen()) lastActivity = now;
+
+  pollPage(now, touching);
+  drawScreen(now, touching);
+  restWhenIdle();
 }
 
 void uiTrace(bool on, bool all) {

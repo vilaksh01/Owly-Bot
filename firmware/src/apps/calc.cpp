@@ -61,7 +61,42 @@ static void append(const String& t) {
   if (expr.length() < 60) expr += t;
 }
 
+// "( )" is one key: it closes a bracket that is open after something that can end one, and opens one otherwise.
+static const char* bracket() {
+  int open = 0;
+  for (char c : expr) open += c == '(' ? 1 : c == ')' ? -1 : 0;
+  char last = expr.length() ? expr[expr.length() - 1] : 0;
+  return open > 0 && (isdigit(last) || last == ')' || last == 'i' || last == 'e') ? ")" : "(";
+}
+
+static void solve() {
+  double v;
+  if (expr.length() && calcEval(expr.c_str(), degrees, ans, v)) {
+    char text[32];
+    calcFormat(v, text, sizeof(text));
+    ans = v;
+    expr = text;
+  }
+  solved = true;
+}
+
+static const char* typedBy(const String& k) {
+  static const struct {
+    const char *key, *types;
+  } NAMES[] = {{"×", "*"},     {"÷", "/"},   {"−", "-"}, {"π", "pi"},     {"√", "sqrt("}, {"x²", "^2"}, {"xʸ", "^"},
+              {"1/x", "^-1"}, {"n!", "!"}, {"sin", "sin("}, {"cos", "cos("}, {"tan", "tan("}, {"ln", "ln("}, {"log", "log("}};
+  for (auto& key : NAMES)
+    if (k == key.key) return key.types;
+  return k.c_str();  // the key's own name
+}
+
 static void press(const String& k) {
+  if (k == "2nd" || k == "DEG") {
+    bool& flag = k == "2nd" ? science : degrees;
+    flag = !flag;
+    rebuildPage();
+    return;
+  }
   if (k == LV_SYMBOL_BACKSPACE) {
     solved = false;
     erase();
@@ -69,49 +104,9 @@ static void press(const String& k) {
     expr = "";
     solved = false;
   } else if (k == "=") {
-    double v;
-    if (expr.length() && calcEval(expr.c_str(), degrees, ans, v)) {
-      char text[32];
-      calcFormat(v, text, sizeof(text));
-      ans = v;
-      expr = text;
-    }
-    solved = true;
-  } else if (k == "2nd") {
-    science = !science;
-    rebuildPage();
-    return;
-  } else if (k == "DEG") {
-    degrees = !degrees;
-    rebuildPage();
-    return;
-  } else if (k == "( )") {
-    int open = 0;
-    for (char c : expr) open += c == '(' ? 1 : c == ')' ? -1 : 0;
-    char last = expr.length() ? expr[expr.length() - 1] : 0;
-    append(open > 0 && (isdigit(last) || last == ')' || last == 'i' || last == 'e') ? ")" : "(");
-  } else if (k == "×") {
-    append("*");
-  } else if (k == "÷") {
-    append("/");
-  } else if (k == "−") {
-    append("-");
-  } else if (k == "π") {
-    append("pi");
-  } else if (k == "√") {
-    append("sqrt(");
-  } else if (k == "x²") {
-    append("^2");
-  } else if (k == "xʸ") {
-    append("^");
-  } else if (k == "1/x") {
-    append("^-1");
-  } else if (k == "n!") {
-    append("!");
-  } else if (k == "sin" || k == "cos" || k == "tan" || k == "ln" || k == "log") {
-    append(k + "(");
+    solve();
   } else {
-    append(k);
+    append(k == "( )" ? bracket() : typedBy(k));
   }
   show();
 }

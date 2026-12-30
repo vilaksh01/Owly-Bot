@@ -168,7 +168,7 @@ static void onPlaying(uint16_t conn, JsonDocument& d) {
   n.app = plain(d["app"] | "", 16);
   n.duration = d["dur"] | 0.0f;
   n.elapsed = d["pos"] | 0.0f;
-  n.repeat = min(2, d["rep"] | 0);
+  n.repeat = constrain((int)(d["rep"] | 0), 0, 2);
   n.shuffle = (d["shuf"] | 0) != 0;
   n.modes = d["rep"].is<int>() || d["shuf"].is<int>();
   n.atMs = n.changedMs = millis();

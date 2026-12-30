@@ -33,6 +33,40 @@ static void disc(lv_layer_t* l, const Turn& t, float x, float y, float d, uint32
   shape(l, t.x(x, y), t.y(x, y), d, d, colour);
 }
 
+static void drawBoard(lv_layer_t* l, float cx, float cy, const PlayState& s, float since, float kick, bool fresh) {
+  uint32_t ink = pal->text, dim = pal->raised, hot = SIGNAL;
+  float spin = 0, flip = 1, lift = 0;
+  if (fresh) {
+    lift = kick * 30;
+    if (s.flick == Flick::SpinLeft) spin = -since * 2 * PI;
+    if (s.flick == Flick::SpinRight) spin = since * 2 * PI;
+    if (s.flick == Flick::Left || s.flick == Flick::Right) flip = cosf(since * 2 * PI);
+  }
+  float a = s.steer * 0.45f + spin - (s.flick == Flick::Up ? kick * 0.4f : 0);
+  shape(l, cx, cy + 40, 130 - lift, 7, dim, 3);  // shadow
+  Turn t = {cx, cy - lift, sinf(a), cosf(a), 1};
+  line(l, t, -52, 0, 52, 0, max(3, (int)fabsf(26 * flip)), flip < 0 ? hot : ink);
+  if (fabsf(flip) > 0.3f) line(l, t, -34, 0, 34, 0, max(2, (int)fabsf(6 * flip)), flip < 0 ? ink : hot);
+  for (int side = -1; side <= 1; side += 2) {
+    disc(l, t, side * 40, 20 * flip, 14, dim);
+    disc(l, t, side * 40, 20 * flip, 6, ink);
+  }
+}
+
+static void drawRunner(lv_layer_t* l, float cx, float cy, const PlayState& s, float kick, bool fresh) {
+  uint32_t ink = pal->text, dim = pal->raised, hot = SIGNAL;
+  Turn t = {cx, cy, 0, 1, 1};
+  static const Flick ways[] = {Flick::Up, Flick::Right, Flick::Down, Flick::Left};
+  for (int i = 0; i < 4; i++) {
+    float x = i == 1 ? 46 : i == 3 ? -46 : 0, y = i == 0 ? -38 : i == 2 ? 38 : 0;
+    uint32_t c = fresh && s.flick == ways[i] ? hot : dim;
+    disc(l, t, x, y, fresh && s.flick == ways[i] ? 36 + kick * 8 : 34, c);
+    float ux = x ? x / fabsf(x) : 0, uy = y ? y / fabsf(y) : 0;
+    triangle(l, cx + x + ux * 9, cy + y + uy * 9, cx + x - uy * 8 - ux * 4, cy + y - ux * 8 - uy * 4,
+             cx + x + uy * 8 - ux * 4, cy + y + ux * 8 - uy * 4, ink);
+  }
+}
+
 static void drawObject(lv_layer_t* l, PlayObject object, float cx, float cy, const PlayState& s) {
   uint32_t ink = pal->text, dim = pal->raised, hot = SIGNAL, now = millis();
   float since = (now - s.flickAt) / 450.0f;
@@ -53,25 +87,7 @@ static void drawObject(lv_layer_t* l, PlayObject object, float cx, float cy, con
       disc(l, t, 0, -54, 10, hot);
       break;
     }
-    case PlayObject::Board: {
-      float spin = 0, flip = 1, lift = 0;
-      if (fresh) {
-        lift = kick * 30;
-        if (s.flick == Flick::SpinLeft) spin = -since * 2 * PI;
-        if (s.flick == Flick::SpinRight) spin = since * 2 * PI;
-        if (s.flick == Flick::Left || s.flick == Flick::Right) flip = cosf(since * 2 * PI);
-      }
-      float a = s.steer * 0.45f + spin - (s.flick == Flick::Up ? kick * 0.4f : 0);
-      shape(l, cx, cy + 40, 130 - lift, 7, dim, 3);  // shadow
-      Turn t = {cx, cy - lift, sinf(a), cosf(a), 1};
-      line(l, t, -52, 0, 52, 0, max(3, (int)fabsf(26 * flip)), flip < 0 ? hot : ink);
-      if (fabsf(flip) > 0.3f) line(l, t, -34, 0, 34, 0, max(2, (int)fabsf(6 * flip)), flip < 0 ? ink : hot);
-      for (int side = -1; side <= 1; side += 2) {
-        disc(l, t, side * 40, 20 * flip, 14, dim);
-        disc(l, t, side * 40, 20 * flip, 6, ink);
-      }
-      break;
-    }
+    case PlayObject::Board: drawBoard(l, cx, cy, s, since, kick, fresh); break;
     case PlayObject::Paddle: {
       float a = s.steer * 0.9f + kick * 1.5f;
       Turn t = {cx - kick * 26, cy, sinf(a), cosf(a), 1};
@@ -93,19 +109,7 @@ static void drawObject(lv_layer_t* l, PlayObject object, float cx, float cy, con
       shape(l, cx - 60 + 60 * s.power, cy + 52, max(8.0f, 120 * s.power), 8, hot, 4);
       break;
     }
-    case PlayObject::Runner: {
-      Turn t = {cx, cy, 0, 1, 1};
-      static const Flick ways[] = {Flick::Up, Flick::Right, Flick::Down, Flick::Left};
-      for (int i = 0; i < 4; i++) {
-        float x = i == 1 ? 46 : i == 3 ? -46 : 0, y = i == 0 ? -38 : i == 2 ? 38 : 0;
-        uint32_t c = fresh && s.flick == ways[i] ? hot : dim;
-        disc(l, t, x, y, fresh && s.flick == ways[i] ? 36 + kick * 8 : 34, c);
-        float ux = x ? x / fabsf(x) : 0, uy = y ? y / fabsf(y) : 0;
-        triangle(l, cx + x + ux * 9, cy + y + uy * 9, cx + x - uy * 8 - ux * 4, cy + y - ux * 8 - uy * 4,
-                 cx + x + uy * 8 - ux * 4, cy + y + ux * 8 - uy * 4, ink);
-      }
-      break;
-    }
+    case PlayObject::Runner: drawRunner(l, cx, cy, s, kick, fresh); break;
     default: {  // plane
       float a = s.steer * 0.9f + (fresh ? since * 2 * PI : 0);
       Turn t = {cx, cy + s.tilt * -14, sinf(a), cosf(a), 1};

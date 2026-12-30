@@ -42,7 +42,8 @@ letter, and looks for keys that should not be committed. GitHub runs the same co
 - Without a device: `sh firmware/test/run.sh` runs the logic on your computer.
 - With one: `cd firmware && pio run -t upload`. Installing freezes the screen for about a minute.
 - `python3 -m tools.pictures.screenshots` retakes the pictures in `docs/images` with made-up content.
-- `python3 -m unittest discover -s test/device` presses the buttons of a real device over USB. Stop the bridge first and do not
+- `make fuzz` gives the whole firmware messages meant to break it, on your computer, for a minute.
+- `make device` presses the buttons of a real device over USB. Stop the bridge first and do not
   touch the screen while it runs.
 
 ## How a change gets in

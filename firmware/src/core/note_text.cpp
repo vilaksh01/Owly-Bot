@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "core/note_text.h"
 
+#include <stdlib.h>
+
 #include <string.h>
 
 std::string noteFileName(const std::string& text) {
@@ -41,6 +43,13 @@ uint32_t textHash(const std::string& text) {
   return h;
 }
 
+// half: 0 am, 1 pm, -1 neither. -1 when there is no such time.
+static int minutesOf(int hour, int minute, int half) {
+  if (minute > 59 || hour > 23 || (half >= 0 && (hour < 1 || hour > 12))) return -1;
+  if (half >= 0) hour = hour % 12 + half * 12;
+  return hour * 60 + minute;
+}
+
 int parseClock(const std::string& typed) {
   std::string digits;
   int half = -1, before = -1;  // 0 am, 1 pm; `before` = digits ahead of the separator
@@ -54,10 +63,5 @@ int parseClock(const std::string& typed) {
   if (digits.empty() || digits.size() > 4) return -1;
   if (before < 0) before = digits.size() <= 2 ? digits.size() : digits.size() - 2;
   if (before < 1 || before > 2 || digits.size() - before > 2) return -1;
-  int hour = 0, minute = 0;
-  for (int i = 0; i < before; i++) hour = hour * 10 + digits[i] - '0';
-  for (size_t i = before; i < digits.size(); i++) minute = minute * 10 + digits[i] - '0';
-  if (minute > 59 || hour > 23 || (half >= 0 && (hour < 1 || hour > 12))) return -1;
-  if (half >= 0) hour = hour % 12 + half * 12;
-  return hour * 60 + minute;
+  return minutesOf(atoi(digits.substr(0, before).c_str()), atoi(digits.substr(before).c_str()), half);
 }

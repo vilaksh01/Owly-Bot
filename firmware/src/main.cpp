@@ -92,6 +92,35 @@ static void clockFromRtc() {
   setClock(d.date.year, d.date.month, d.date.date, d.time.hours, d.time.minutes, d.time.seconds);
 }
 
+// The character that starts at `i`, and how many bytes it takes. 0 when the text stops in the middle of one.
+static uint32_t characterAt(const String& in, size_t i, int& bytes) {
+  uint8_t c = in[i];
+  bytes = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 1;
+  if (i + bytes > in.length()) return bytes = 0;
+  uint32_t cp = bytes == 1 ? c : c & (0x7F >> bytes);
+  for (int k = 1; k < bytes; k++) cp = cp << 6 | ((uint8_t)in[i + k] & 0x3F);
+  return cp;
+}
+
+// Typographic marks as the ones on a keyboard, or null.
+static const char* plainMark(uint32_t cp) {
+  switch (cp) {
+    case 0x2018: case 0x2019: return "'";
+    case 0x201C: case 0x201D: return "\"";
+    case 0x2013: case 0x2014: return "-";
+    case 0x2026: return "...";
+    case '\n': case '\t': return " ";
+    default: return nullptr;
+  }
+}
+
+static bool drawable(uint32_t cp) {
+  if (cp < 127) return cp >= 32;
+  if (emojiKnown(cp)) return true;
+  lv_font_glyph_dsc_t glyph;
+  return cp >= 0xA0 && cp < 0x10000 && lv_font_get_glyph_dsc(&owlyFont14, &glyph, cp, 0) && !glyph.is_placeholder && glyph.box_w;
+}
+
 // Text from a phone or computer, cut to `maxLen` characters. What the fonts cannot draw (most emoji,
 // direction marks, scripts that need shaping) is left out; the emoji it has pictures for stay.
 String plain(const String& in, size_t maxLen) {
@@ -99,26 +128,11 @@ String plain(const String& in, size_t maxLen) {
   out.reserve(min((size_t)in.length(), maxLen));
   size_t shown = 0;
   for (size_t i = 0; i < in.length() && shown < maxLen;) {
-    uint8_t c = in[i];
-    int n = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 1;
-    if (i + n > in.length()) break;
-    uint32_t cp = n == 1 ? c : c & (0x7F >> n);
-    for (int k = 1; k < n; k++) cp = cp << 6 | ((uint8_t)in[i + k] & 0x3F);
-    const char* simple = cp == 0x2018 || cp == 0x2019 ? "'" : cp == 0x201C || cp == 0x201D ? "\""
-                         : cp == 0x2013 || cp == 0x2014 ? "-" : cp == 0x2026 ? "..." : nullptr;
-    lv_font_glyph_dsc_t glyph;
-    if (simple) {
-      out += simple, shown++;
-    } else if (cp >= 32 && cp < 127) {
-      out += (char)cp, shown++;
-    } else if (cp == '\n' || cp == '\t') {
-      out += ' ', shown++;
-    } else if (emojiKnown(cp)) {
-      out += in.substring(i, i + n), shown++;
-    } else if (cp >= 0xA0 && cp < 0x10000 && lv_font_get_glyph_dsc(&owlyFont14, &glyph, cp, 0) &&
-               !glyph.is_placeholder && glyph.box_w) {
-      out += in.substring(i, i + n), shown++;
-    }
+    int n;
+    uint32_t cp = characterAt(in, i, n);
+    if (!n) break;
+    if (const char* mark = plainMark(cp)) out += mark, shown++;
+    else if (drawable(cp)) out += in.substring(i, i + n), shown++;
     i += n;
   }
   out.trim();

@@ -28,16 +28,23 @@ SimSerial Serial;
 SimEsp ESP;
 SimCard SD;
 
+#ifndef OWLY_FUZZ  // which has a clock of its own (fuzz/messages.cpp)
 static const auto started = std::chrono::steady_clock::now();
 uint32_t simMillis() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
 }
 void simDelay(uint32_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+#endif
 void SimEsp::restart() { exit(0); }
 
 // ---- the console
 static std::mutex gate;
 static std::deque<char> typed;
+void simType(const char* line) {
+  std::lock_guard<std::mutex> held(gate);
+  for (; *line; line++) typed.push_back(*line);
+  typed.push_back('\n');
+}
 int SimSerial::available() {
   std::lock_guard<std::mutex> held(gate);
   return typed.size();
@@ -52,6 +59,11 @@ int SimSerial::read() {
 
 // ---- the card
 static std::string root = "sim-card";
+void simCard(const char* folder) {
+  root = folder;
+  ::mkdir(folder, 0755);
+  ::mkdir((root + "/owly").c_str(), 0755);
+}
 static std::string host(const std::string& p) { return root + p; }
 struct SimFile {
   std::string path, full;
@@ -120,6 +132,7 @@ bool SimCard::remove(const String& p) { return !::unlink(host(p.s).c_str()); }
 bool SimCard::rmdir(const String& p) { return !::rmdir(host(p.s).c_str()); }
 bool SimCard::rename(const String& a, const String& b) { return !::rename(host(a.s).c_str(), host(b.s).c_str()); }
 
+#ifndef OWLY_FUZZ
 // ---- the screen, copied after each turn of the firmware's loop
 static std::vector<uint8_t> frame(320 * 240 * 2);
 static void copyScreen() {
@@ -219,9 +232,8 @@ static void setClock() {
   tm local;
   localtime_r(&now, &local);
   char line[64];
-  snprintf(line, sizeof(line), "{\"time\":[%lld,%ld]}\n", (long long)now, local.tm_gmtoff);
-  std::lock_guard<std::mutex> held(gate);
-  for (const char* c = line; *c; c++) typed.push_back(*c);
+  snprintf(line, sizeof(line), "{\"time\":[%lld,%ld]}", (long long)now, local.tm_gmtoff);
+  simType(line);
 }
 
 static int run(bool* running) {
@@ -239,10 +251,10 @@ int main() {
   setenv("SDL_AUDIODRIVER", "dummy", 0);
   setenv("SDL_NO_SIGNAL_HANDLERS", "1", 0);  // or Ctrl+C is swallowed and it never stops
   signal(SIGPIPE, SIG_IGN);
-  if (const char* card = getenv("OWLY_SIM_CARD")) root = card;
-  ::mkdir(root.c_str(), 0755);
-  ::mkdir(host("/owly").c_str(), 0755);
+  const char* card = getenv("OWLY_SIM_CARD");
+  simCard(card ? card : "sim-card");
   const char* port = getenv("OWLY_SIM_PORT");
   std::thread(serve, port ? atoi(port) : 8765).detach();
   return lgfx::Panel_sdl::main(run, 16);
 }
+#endif
