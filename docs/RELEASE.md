@@ -25,9 +25,11 @@
 ## Before every release
 
     make check     # and look at CI: it fuzzes the firmware and compares its pages in the emulator
-    make device    # the real thing, over USB. It takes several minutes
+    make record    # the real thing, over USB, on the commit you tag. It takes about four and a half hours
 
-Stop the bridge for the second one. Both have to pass on the commit you tag.
+Stop the bridge for the second one. It runs the tests that press the device (`make device` runs only those), restarts it 20 times and
+then uses it for four hours, and writes what it found to [records](records/): the build, how fast it starts, the memory
+at the beginning and the end, and what was not tried. Commit that file, also when something failed.
 
 ## Refreshing a release
 

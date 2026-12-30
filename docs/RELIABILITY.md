@@ -44,6 +44,12 @@ Owly starts is the microphone, which only copies samples. A script's end prints
   checks. `make fuzz` gives the messages of a computer absurd values, thousands a minute, with the memory checks on, and
   the logic tests do the same with what an iPhone sends. The web page's requests are not fuzzed yet.
 
+## Records
+
+`make record` tests a release on a real Owly and writes down the result, one page each time, in [records](records/). A release fails on a
+crash, a restart nobody asked for, a start that takes more than 15 seconds, a computer that is not connected again within a
+minute, more than 4 KB of internal memory gone after four hours, or a task that comes near the end of its stack.
+
 ## What has not been proven
 
 - There is no worst-case execution time analysis. Timing is measured, not proven: a full screen

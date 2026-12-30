@@ -19,7 +19,7 @@ ignore = [
 ]
 
 [lint.isort]
-known-first-party = ["owly_bridge", "tools", "pack"]
+known-first-party = ["owly_bridge", "tools", "pack", "device", "lang_table"]
 
 [lint.mccabe]
 max-complexity = 12

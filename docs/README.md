@@ -22,6 +22,7 @@
 | [Languages](LANGUAGES.md) | You can help translate |
 | [Community](COMMUNITY.md) | You made something, or want to share a program |
 | [Talking about Owly](PITCH.md) | You are showing it in a video, a post or a talk |
+| [Test records](records/README.md) | You want to see what a release was put through on a real device |
 | [Release checklist](RELEASE.md) | You are publishing a version, or checking a download |
 | [Working with a coding agent](../AGENTS.md) | You use Claude Code, Copilot, Cursor or Codex on Owly |
 | [Contributing](../CONTRIBUTING.md), [governance](../GOVERNANCE.md), [support](../SUPPORT.md) | You want to help, or to know how decisions are made |

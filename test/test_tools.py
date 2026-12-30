@@ -17,7 +17,7 @@ import lang_table
 import make_fonts
 import untranslated
 
-from tools import device, emulator
+from tools import device, emulator, record
 
 
 class ToolCase(support.FolderCase):
@@ -156,6 +156,51 @@ class OnTheCable(unittest.TestCase):
             raise KeyError
         owly.restart.assert_called_once()
         self.assertTrue(owly.port.closed)
+
+
+class Recorded(unittest.TestCase):
+    def results(self, free=(84000, 84000), faults=(), stack=1408, **more):
+        seen = record.Seen(list(free), [70000] * len(free), {"loopTask": 3272, "nimble_host": stack}, rounds=len(free))
+        for name, value in more.items():
+            setattr(seen, name, value)
+        return {result.what: result.passed for result in record.judged(seen, list(faults), 3600)}
+
+    def test_what_the_device_prints(self):
+        said = ["saver: off", "mem: internal 83988 free, 73716 largest, psram 3421459 free"]
+        self.assertEqual(record.memory(said), (83988, 73716))
+        self.assertIsNone(record.memory(["saver: off"]))
+        table = [
+            "task         prio core stack left",
+            "loopTask        1    1     3272 B",
+            "ipc0            1    0      432 B",
+        ]
+        self.assertEqual(record.stacks(table), {"loopTask": 3272, "ipc0": 432})
+
+    def test_what_fails_a_release(self):
+        self.assertEqual(set(self.results().values()), {True})
+        leak = [90000 - i * 700 for i in range(12)]
+        self.assertFalse(self.results(free=leak)["Memory"])
+        self.assertTrue(
+            self.results(free=[84000, 60000, 84000, 84000])["Memory"], "a dip that is given back is no leak"
+        )
+        self.assertFalse(self.results(rounds=3)["Memory"], "a round that did not answer")
+        self.assertFalse(self.results(faults=["rst:0xc (SW_CPU_RESET)"])["Use"])
+        self.assertFalse(self.results(stack=200)["Stacks"])
+        self.assertFalse(self.results(stacks={"loopTask": 900})["Stacks"], "our own tasks need more")
+        self.assertFalse(self.results(unlinked=1)["Connection"])
+
+    def test_a_start(self):
+        lines = b"rst:0x1 (POWERON_RESET)\n", b"boot: power on \n", b"boot: slot app0, version 1.1.0\n"
+        lines += b"Community build 84bac2e9\n", b"Owly 3A7F ready\n", b"mem: internal 9 free, 8 largest, psram 7 free\n"
+        owly = device.Device.__new__(device.Device)
+        owly.port, owly.faults = Port(*lines), []
+        why, answered, build = record.restarted(owly)
+        self.assertEqual((why, build, owly.faults), ("power on", "Community build 84bac2e9", []))
+        self.assertIsNotNone(answered)
+
+    def test_a_failure_is_written_down(self):
+        text = record.page("1.1.0", "b", "2026-12-31", "Linux", [record.Result("Use", False, "Guru")])
+        self.assertIn("| Use | **failed** | Guru |", text)
 
 
 class Emulated(unittest.TestCase):
