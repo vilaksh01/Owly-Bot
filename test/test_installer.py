@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import unittest
 
 from support import BRIDGE, FolderCase
@@ -121,8 +122,10 @@ class MacAndLinux(ReleaseCase):
         self.assertEqual(self.installed.read_bytes(), b"beside it")
 
 
-@unittest.skipUnless(os.name == "nt" and os.environ.get("CI"), "installs for real: only on a Windows machine of the CI")
+@unittest.skipUnless(os.name == "nt" and os.environ.get("OWLY_TEST_INSTALL"), "installs for real: a CI job of its own")
 class Windows(ReleaseCase):
+    LIMIT = 150  # seconds, most of them for pip
+
     def test_installs_from_the_release(self):
         script = self.folder / "install-owly.cmd"
         shutil.copy(BRIDGE / "install-windows.cmd", script)
@@ -133,13 +136,27 @@ class Windows(ReleaseCase):
             "APPDATA": str(self.folder / "roaming"),
             "USERPROFILE": str(self.folder),
         }
+        answers = self.folder / "answers.txt"
+        answers.write_bytes(b"NN\r\n")  # no hooks, no start at sign-in
         log = self.folder / "log.txt"
         # Into a file: the bridge it starts keeps the output open.
-        with log.open("wb") as out:
-            subprocess.run(["cmd", "/c", str(script)], input=b"NN\r\n", stdout=out, stderr=out, env=env, timeout=300)
+        with log.open("wb") as out, answers.open("rb") as said:
+            running = subprocess.Popen(["cmd", "/c", str(script)], stdin=said, stdout=out, stderr=out, env=env)
+            try:
+                running.wait(self.LIMIT)
+            except subprocess.TimeoutExpired:
+                self.fail(f"it did not end by itself, after:\n{log.read_text(errors='replace')}")
+            finally:
+                self.stop_what_it_started(running)
         said = log.read_text(errors="replace")
         self.assertIn("Done.", said)
         self.assertEqual((self.folder / "local/Owly/owly.py").read_bytes(), self.program, said)
+
+    def stop_what_it_started(self, running):
+        subprocess.run(["taskkill", "/f", "/t", "/pid", str(running.pid)], capture_output=True)
+        ours = f"Get-Process python | Where-Object Path -like '{self.folder.resolve()}*' | Stop-Process -Force"
+        subprocess.run(["powershell", "-NoProfile", "-Command", ours], capture_output=True)
+        time.sleep(2)  # Windows lets go of the files a moment later
 
 
 class Packed(FolderCase):
