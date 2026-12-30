@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // An alarm, a timer or a reminder is ringing.
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "core/state.h"
+#include "hal/input.h"
 #include "services/alarms.h"
 #include "ui/fonts.h"
 #include "ui/quick.h"
@@ -61,8 +62,8 @@ void ringPoll() {
   }
   lv_obj_move_foreground(ringLayer);
   if (touchSwallowed() || !ringArmed()) return;
-  if (M5.BtnB.wasClicked()) ringLater();
-  else if (M5.BtnA.wasClicked() || M5.BtnC.wasClicked()) ringStop();
+  if (input::clicked(input::MIDDLE)) ringLater();
+  else if (input::clicked(input::LEFT) || input::clicked(input::RIGHT)) ringStop();
 }
 
 bool ringOpen() { return ringLayer; }

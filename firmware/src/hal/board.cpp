@@ -7,6 +7,15 @@
 
 namespace board {
 
+void begin() {
+  auto config = M5.config();
+  config.serial_baudrate = 115200;
+  M5.begin(config);
+}
+
+int speed() { return getCpuFrequencyMhz(); }
+void setSpeed(int mhz) { setCpuFrequencyMhz(mhz); }
+
 const char* unitTag() {
   static char tag[5];
   if (!tag[0]) snprintf(tag, sizeof(tag), "%04X", (unsigned)(uint16_t)(ESP.getEfuseMac() >> 32));

@@ -126,12 +126,12 @@ time_t File::getLastWrite() {
   struct stat st;
   return f && !stat(f->full.c_str(), &st) ? st.st_mtime : 0;
 }
-File SimCard::open(const String& path, const char* mode, bool) { return File(openAt(path.s, mode)); }
-bool SimCard::exists(const String& p) { return !access(host(p.s).c_str(), F_OK); }
-bool SimCard::mkdir(const String& p) { return !::mkdir(host(p.s).c_str(), 0755); }
-bool SimCard::remove(const String& p) { return !::unlink(host(p.s).c_str()); }
-bool SimCard::rmdir(const String& p) { return !::rmdir(host(p.s).c_str()); }
-bool SimCard::rename(const String& a, const String& b) { return !::rename(host(a.s).c_str(), host(b.s).c_str()); }
+File FS::open(const String& path, const char* mode, bool) { return File(openAt(path.s, mode)); }
+bool FS::exists(const String& p) { return !access(host(p.s).c_str(), F_OK); }
+bool FS::mkdir(const String& p) { return !::mkdir(host(p.s).c_str(), 0755); }
+bool FS::remove(const String& p) { return !::unlink(host(p.s).c_str()); }
+bool FS::rmdir(const String& p) { return !::rmdir(host(p.s).c_str()); }
+bool FS::rename(const String& a, const String& b) { return !::rename(host(a.s).c_str(), host(b.s).c_str()); }
 
 #ifndef OWLY_FUZZ
 // ---- the screen, copied after each turn of the firmware's loop

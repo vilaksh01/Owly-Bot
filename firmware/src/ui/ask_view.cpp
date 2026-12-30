@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // An agent wants an answer: hold to approve, or choose one.
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "core/state.h"
+#include "hal/input.h"
 #include "services/protocol.h"
 #include "ui/fonts.h"
 #include "ui/shell.h"
@@ -95,16 +96,16 @@ void askPoll() {
   }
   if (callOpen()) return;  // the circles belong to the call
   if (!askButton) {       // a question: the middle circle leaves it for the computer
-    if (M5.BtnB.wasClicked()) protocolLater();
+    if (input::clicked(input::MIDDLE)) protocolLater();
     return;
   }
-  bool down = lv_obj_has_state(askButton, LV_STATE_PRESSED) || M5.BtnC.isPressed();
+  bool down = lv_obj_has_state(askButton, LV_STATE_PRESSED) || input::isDown(input::RIGHT);
   if (!down && millis() - st.ask.sinceMs > 1000) armed = true;  // ignore a finger already down
-  if (M5.BtnA.wasClicked() && armed) {
+  if (input::clicked(input::LEFT) && armed) {
     protocolDecide(false);
     return;
   }
-  if (M5.BtnB.wasClicked() && armed) {
+  if (input::clicked(input::MIDDLE) && armed) {
     protocolLater();
     return;
   }

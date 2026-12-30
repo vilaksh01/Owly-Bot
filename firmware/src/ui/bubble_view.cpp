@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/bubble_view.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 
+#include "hal/input.h"
+#include "hal/panel.h"
 #include "core/bubbles.h"
 #include "hal/saving.h"
 #include "hal/fx.h"
@@ -156,8 +158,8 @@ void toPicture() {
 
 void toPanel(uint16_t* one, uint16_t* two) {
   place(millis());
-  M5.Display.waitDMA();
-  M5.Display.startWrite();
+  panel::wait();
+  panel::open();
   uint16_t* into = one;
   for (int b = 0; b < BANDS; b++) {
     Reach now = frame.reach[b], was = before[b];
@@ -171,13 +173,13 @@ void toPanel(uint16_t* one, uint16_t* two) {
       const uint16_t* in = into + y * WIDE + from;
       for (int x = 0; x < w; x++) *out++ = __builtin_bswap16(in[x]);
     }
-    M5.Display.waitDMA();
-    M5.Display.pushImageDMA(from, TOP + b * BAND, w, BAND, (const lgfx::swap565_t*)into);
+    panel::wait();
+    panel::send(from, TOP + b * BAND, w, BAND, into);
     if (two) into = into == one ? two : one;
-    else M5.Display.waitDMA();
+    else panel::wait();
   }
-  M5.Display.waitDMA();
-  M5.Display.endWrite();
+  panel::wait();
+  panel::close();
   uiPanelDrawn();
 }
 
@@ -235,9 +237,9 @@ void onFinger(lv_event_t* e) {
 
 void readPinch() {
   if (!finger) return;
-  if (M5.Touch.getCount() < 2) {
-    if (pinching && M5.Touch.getCount() == 1) {  // one finger is left: it drags from where it is
-      auto t = M5.Touch.getDetail(0);
+  if (input::fingers() < 2) {
+    if (pinching && input::fingers() == 1) {  // one finger is left: it drags from where it is
+      input::Finger t = input::finger();
       lastAt = {t.x, t.y};
       lastMs = millis();
       vx = vy = 0;
@@ -245,7 +247,7 @@ void readPinch() {
     }
     return;
   }
-  auto a = M5.Touch.getDetail(0), b = M5.Touch.getDetail(1);
+  input::Finger a = input::finger(0), b = input::finger(1);
   float now = max(20.0f, hypotf(a.x - b.x, a.y - b.y));
   if (pinching) cloud.pinch(now / apart, (a.x + b.x) / 2.0f, (a.y + b.y) / 2.0f - TOP);
   apart = now;

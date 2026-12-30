@@ -4,8 +4,10 @@
 // connections and the player on top, round switches, then the two sliders, on tinted glass.
 #include "ui/quick.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 
+#include "hal/input.h"
+#include "hal/panel.h"
 #include "ui/app.h"
 #include "net/ble.h"
 #include "hal/fx.h"
@@ -19,7 +21,7 @@
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
 
-static lv_obj_t* panel = nullptr;
+static lv_obj_t* sheet = nullptr;
 static bool refill = false;
 static uint32_t seenState = 0;
 static const uint32_t BRIGHT = 0xFFFFFF;
@@ -27,12 +29,12 @@ static const uint32_t BRIGHT = 0xFFFFFF;
 static void fill();
 static void slideTo(void* o, int32_t y) { lv_obj_set_y((lv_obj_t*)o, y); }
 
-bool quickShowing() { return panel; }
+bool quickShowing() { return sheet; }
 
 void quickClose() {
-  if (!panel) return;
-  lv_obj_delete_async(panel);
-  panel = nullptr;
+  if (!sheet) return;
+  lv_obj_delete_async(sheet);
+  sheet = nullptr;
   rebuildPage();
 }
 
@@ -43,7 +45,7 @@ static void onHoldTorch(lv_event_t*) {  // its colour and strength
 
 // ---------------------------------------------------------------- pieces
 static lv_obj_t* glass(int x, int y, int w, int h, int radius) {
-  lv_obj_t* o = box(panel, x, y, w, h, BRIGHT, radius);
+  lv_obj_t* o = box(sheet, x, y, w, h, BRIGHT, radius);
   lv_obj_set_style_bg_opa(o, 30, 0);
   lv_obj_set_style_border_width(o, 1, 0);
   lv_obj_set_style_border_color(o, hex(BRIGHT), 0);
@@ -114,7 +116,7 @@ static void onToggle(lv_event_t* e) {
       return;
   }
   settingsSave();
-  M5.Display.setBrightness(screenBrightness());
+  panel::light(screenBrightness());
   refill = true;
 }
 
@@ -178,7 +180,7 @@ static void onSlider(lv_event_t* e) {
   uint8_t step = (lv_slider_get_value(s) + 5) / 10;
   if (step != *value) {
     *value = step;
-    M5.Display.setBrightness(screenBrightness());
+    panel::light(screenBrightness());
     if (value == &cfg.sound) fxTone(880, 70);
   }
   if (lv_event_get_code(e) == LV_EVENT_RELEASED) settingsSave();
@@ -219,7 +221,7 @@ static uint32_t state() {
 static void fill() {
   refill = false;
   seenState = state();
-  lv_obj_clean(panel);
+  lv_obj_clean(sheet);
 
   int devices = 0;
   String first;
@@ -238,7 +240,7 @@ static void fill() {
   const Icon icons[] = {Icon::Bell, Icon::Wave, Icon::Sun, Icon::Torch, Icon::Battery, Icon::Moon, Icon::Camera};
   const bool lit[] = {cfg.quiet, cfg.buzz != 0, cfg.lights != 0, fxTorchOn(), saving() != 0, false, false};
   for (int i = 0; i < 7; i++) {
-    lv_obj_t* o = orb(panel, 8 + i * 44, 121, 40, icons[i], lit[i]);
+    lv_obj_t* o = orb(sheet, 8 + i * 44, 121, 40, icons[i], lit[i]);
     pressable(o, onToggle, QUIET + i);
     if (QUIET + i == TORCH) holdable(o, onHoldTorch);
   }
@@ -254,20 +256,20 @@ static void onPanelSwipe(lv_event_t*) {
 }
 
 void quickOpen() {
-  if (panel || playModeActive()) return;
-  panel = box(lv_layer_top(), 0, -240, 320, 240, 0x0B0B10, 0);
+  if (sheet || playModeActive()) return;
+  sheet = box(lv_layer_top(), 0, -240, 320, 240, 0x0B0B10, 0);
   // the "wallpaper" behind the glass: the theme colour fading into black
   lv_color_t top = lv_color_mix(hex(SIGNAL), hex(0x101018), 120);
-  lv_obj_set_style_bg_color(panel, top, 0);
-  lv_obj_set_style_bg_grad_color(panel, hex(0x0B0B10), 0);
-  lv_obj_set_style_bg_grad_dir(panel, LV_GRAD_DIR_VER, 0);
-  lv_obj_set_clickable(panel, true);
-  lv_obj_set_gesture_bubble(panel, false);
-  lv_obj_add_event_cb(panel, onPanelSwipe, LV_EVENT_GESTURE, nullptr);
+  lv_obj_set_style_bg_color(sheet, top, 0);
+  lv_obj_set_style_bg_grad_color(sheet, hex(0x0B0B10), 0);
+  lv_obj_set_style_bg_grad_dir(sheet, LV_GRAD_DIR_VER, 0);
+  lv_obj_set_clickable(sheet, true);
+  lv_obj_set_gesture_bubble(sheet, false);
+  lv_obj_add_event_cb(sheet, onPanelSwipe, LV_EVENT_GESTURE, nullptr);
   fill();
   lv_anim_t a;
   lv_anim_init(&a);
-  lv_anim_set_var(&a, panel);
+  lv_anim_set_var(&a, sheet);
   lv_anim_set_exec_cb(&a, slideTo);
   lv_anim_set_values(&a, -240, 0);
   lv_anim_set_duration(&a, 220);
@@ -276,11 +278,11 @@ void quickOpen() {
 }
 
 void quickPoll() {
-  if (!panel) return;
+  if (!sheet) return;
   static uint32_t checked = 0;
   if (millis() - checked > 300) {
     checked = millis();
     if (state() != seenState) refill = true;
   }
-  if (refill && !M5.Touch.getDetail().isPressed()) fill();  // never pull a button from under a finger
+  if (refill && !input::finger().down) fill();  // never pull a button from under a finger
 }

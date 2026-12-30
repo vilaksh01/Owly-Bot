@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Play: the launch page, and the controller screen while you play.
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "apps/apps.h"
+#include "hal/input.h"
 #include "core/pointer.h"
 #include "core/state.h"
 #include "hal/fx.h"
@@ -16,7 +17,7 @@ static lv_obj_t* stage;  // where the object is drawn
 static lv_obj_t *leftKey, *rightKey, *strip, *pullKey, *pad;  // what the screen offers to press
 static lv_obj_t* dot;  // where your finger is on the pad
 
-// M5Unified holds a finger still until it has gone this far. A touchpad wants every pixel; keys do not care.
+// The touch driver holds a finger still until it has gone this far. A touchpad wants every pixel; keys do not care.
 static const int KEY_SLOP = 8, PAD_SLOP = 1, DOT = 36;
 
 // Rotate (x, y) by `a` around the middle of the stage.
@@ -143,7 +144,7 @@ static void onObject(lv_event_t*) {
   rebuildPage();
 }
 static void onExit(lv_event_t*) {
-  M5.Touch.setFlickThresh(KEY_SLOP);
+  input::setSlop(KEY_SLOP);
   playModeSwitch(false);
   rebuildPage();
 }
@@ -167,7 +168,7 @@ static String shown;
 
 static void build(lv_obj_t* scr) {
   stage = leftKey = rightKey = strip = pullKey = pad = dot = nullptr;
-  M5.Touch.setFlickThresh(KEY_SLOP);
+  input::setSlop(KEY_SLOP);
   shown = drawnFrom();
   String name = targetName();
   if (!playModeActive()) {
@@ -199,7 +200,7 @@ static void build(lv_obj_t* scr) {
     dot = box(scr, 0, 0, DOT, DOT, pal->accent, LV_RADIUS_CIRCLE);
     lv_obj_set_style_bg_opa(dot, LV_OPA_60, 0);
     lv_obj_set_hidden(dot, true);
-    M5.Touch.setFlickThresh(PAD_SLOP);
+    input::setSlop(PAD_SLOP);
     return;
   }
   bool cue = playObject() == PlayObject::Cue;
@@ -246,23 +247,23 @@ static void fingers() {
   bool onPad = false;
   int dx = 0, dy = 0, atX = 0, atY = 0;
   static int scrolled = 0;  // pixels on the strip not yet turned into wheel steps
-  for (int i = 0; i < (int)M5.Touch.getCount(); i++) {
-    auto t = M5.Touch.getDetail(i);
-    if (within(pad, t.base_x, t.base_y)) {
-      if (t.isPressed()) dx += t.deltaX(), dy += t.deltaY(), onPad = true, atX = t.x, atY = t.y;
-      if (t.wasReleased() && padTap(t.distanceX(), t.distanceY(), millis() - t.base_msec)) playClick();
-    } else if (!t.isPressed()) {
+  for (int i = 0; i < input::fingers(); i++) {
+    input::Finger t = input::finger(i);
+    if (within(pad, t.startX, t.startY)) {
+      if (t.down) dx += t.movedX, dy += t.movedY, onPad = true, atX = t.x, atY = t.y;
+      if (t.released && padTap(t.x - t.startX, t.y - t.startY, millis() - t.startMs)) playClick();
+    } else if (!t.down) {
       continue;
-    } else if (within(strip, t.base_x, t.base_y)) {
+    } else if (within(strip, t.startX, t.startY)) {
       scrolling = true;
-      scrolled += t.deltaY();
-    } else if (within(leftKey, t.base_x, t.base_y)) {
+      scrolled += t.movedY;
+    } else if (within(leftKey, t.startX, t.startY)) {
       left = true;
-    } else if (within(rightKey, t.base_x, t.base_y)) {
+    } else if (within(rightKey, t.startX, t.startY)) {
       right = true;
-    } else if (within(pullKey, t.base_x, t.base_y)) {
+    } else if (within(pullKey, t.startX, t.startY)) {
       pull = true;
-    } else if (within(stage, t.base_x, t.base_y)) {
+    } else if (within(stage, t.startX, t.startY)) {
       other = true;
     }
   }
@@ -305,11 +306,11 @@ static void tick(uint32_t now) {
   if (!playModeActive()) return;
   stayAwake();
   if (uiCovered()) return;  // the circles and the glass belong to what is on top
-  if (M5.BtnB.wasHold()) {
+  if (input::held(input::MIDDLE)) {
     onExit(nullptr);
     return;
   }
-  if (M5.BtnB.wasClicked()) {
+  if (input::clicked(input::MIDDLE)) {
     playRecentre();
     fxTap();
   }

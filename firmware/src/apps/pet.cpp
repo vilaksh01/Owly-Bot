@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <time.h>
 
 #include "apps/apps.h"
+#include "hal/input.h"
 #include "hal/fx.h"
 #include "hal/power.h"
 #include "services/friends.h"
@@ -153,8 +154,7 @@ static void build(lv_obj_t* scr) {
 static void tick(uint32_t now) {
   if (!stage) return;
   float ax, ay, az;
-  M5.Imu.update();
-  if (M5.Imu.getAccel(&ax, &ay, &az)) {
+  if (input::tilt(ax, ay, az)) {
     lookX += (fmaxf(-1, fminf(1, -ax * 2.2f)) - lookX) * 0.3f;  // eyes roll with the tilt
     lookY += (fmaxf(-1, fminf(1, (az - 0.6f) * 1.6f)) - lookY) * 0.3f;
     lean += (lookX * 9 - lean) * 0.2f;
@@ -163,8 +163,8 @@ static void tick(uint32_t now) {
       fxDecision(false);
     }
   }
-  auto touch = M5.Touch.getDetail();
-  if (M5.Touch.getCount() && touch.y > 30 && touch.y < 198) {  // watches your finger
+  input::Finger touch = input::finger();
+  if (input::fingers() && touch.y > 30 && touch.y < 198) {  // watches your finger
     lookX = fmaxf(-1, fminf(1, (touch.x - 160) / 90.0f));
     lookY = fmaxf(-1, fminf(1, (touch.y - 90) / 70.0f));
     stayAwake();

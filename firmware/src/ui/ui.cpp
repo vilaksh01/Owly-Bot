@@ -11,9 +11,12 @@
 //   approval   Deny              Later                  hold to approve
 #include "ui/ui.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <lvgl.h>
 
+#include "hal/board.h"
+#include "hal/input.h"
+#include "hal/panel.h"
 #include "core/media.h"
 #include "core/settings.h"
 #include "hal/saving.h"
@@ -121,17 +124,17 @@ static void onGesture(lv_event_t*) {
   // swipes on an app's screen or the controller belong to them; so does a dragged icon
   if (page == APPRUN || playModeActive() || appHolding()) return;
   lv_dir_t d = lv_indev_get_gesture_dir(lv_indev_active());
-  int startY = M5.Touch.getDetail().base_y;
+  input::Finger finger = input::finger();
   // Pulled down from the top (anywhere on Home): the right half is controls, the left notifications.
-  bool down = d == LV_DIR_BOTTOM && !playModeActive() && (page == HOME || startY < 96);
-  if (down && M5.Touch.getDetail().base_x >= 160) {
+  bool down = d == LV_DIR_BOTTOM && !playModeActive() && (page == HOME || finger.startY < 96);
+  if (down && finger.startX >= 160) {
     lv_indev_wait_release(lv_indev_active());
     fxPage(1);
     quickOpen();
     return;
   }
   bool pull = down && page != INBOX;
-  bool toApps = page == HOME && (d == LV_DIR_LEFT || (d == LV_DIR_TOP && startY > 150));
+  bool toApps = page == HOME && (d == LV_DIR_LEFT || (d == LV_DIR_TOP && finger.startY > 150));
   bool back = d == LV_DIR_RIGHT && page != HOME;
   const App& here = app(page);
   if (here.swipe && (d == LV_DIR_LEFT || d == LV_DIR_RIGHT) && here.swipe(d == LV_DIR_LEFT ? 1 : -1)) {
@@ -221,13 +224,13 @@ static void show(Page target, int direction, bool animate = true) {
   if (animate) fxPage(direction);
   bool sliding = animate && !saving() && slideBuf && screenOn && !paperTheme();
   bool blink = animate && screenOn && paperTheme();
-  bool inverted = M5.Display.getInvert();
-  if (blink) M5.Display.invertDisplay(!inverted);
+  bool inverted = panel::inverted();
+  if (blink) panel::invert(!inverted);
   lv_screen_load_anim(scr, LV_SCREEN_LOAD_ANIM_NONE, 0, 0, true);
   if (blink) {
     displayNow();
     delay(40);
-    M5.Display.invertDisplay(inverted);
+    panel::invert(inverted);
   }
   if (sliding) {
     displayAside(slideBuf);
@@ -321,7 +324,7 @@ static void startSaver(int style) {
   if (!saverRunning()) return Serial.printf("saver: %d did not start\n", style), void();
   Serial.printf("saver: %d running\n", style);
   // On battery it runs dimmer.
-  M5.Display.setBrightness(brightness = min<int>(screenBrightness(), cableIn() ? 90 : 50));
+  panel::light(brightness = min<int>(screenBrightness(), cableIn() ? 90 : 50));
 }
 
 // True while a screensaver has the screen. A touch, or anything that wants you, ends it.
@@ -350,8 +353,8 @@ void uiWake() {
   if (screenOn) return;
   fxScreen(screenOn = true);
   if (sleptAt && millis() - sleptAt > 5 * 60000 && page != HOME && !playModeActive()) pageRoot(HOME);
-  setCpuFrequencyMhz(saving() ? 80 : 240);
-  M5.Display.wakeup();
+  board::setSpeed(saving() ? 80 : 240);
+  panel::wake();
   displayForget();
   brightness = 0;
   st.dirty = true;
@@ -363,19 +366,19 @@ void screenSleep(bool byButton) {
   locked = byButton;
   endSaver();
   quickClose();
-  M5.Display.setBrightness(0);
-  M5.Display.sleep();
+  panel::light(0);
+  panel::sleep();
   fxScreen(screenOn = false);
   edgeGlowDrop();
   devicesClose();
   chargeClose();
   powerMenuClose();
   sleptAt = millis();
-  setCpuFrequencyMhz(80);  // enough for Bluetooth and recording
+  board::setSpeed(80);  // enough for Bluetooth and recording
 }
 
 bool uiScreenOn() { return screenOn; }
-void screenLight() { M5.Display.setBrightness(brightness = screenBrightness()); }
+void screenLight() { panel::light(brightness = screenBrightness()); }
 
 // The screen and touch, ready for drawing. Called first by the start-up animation, which plays
 // before anything slow (the card, Bluetooth) is begun, and again by uiBegin().
@@ -474,11 +477,10 @@ static bool panelKey(int which) {
 
 static bool panelButtons() {
   if (!devicesOpen() && !pairingOpen() && !chargeOpen() && !quickShowing() && !friendsShowing() && !apps.settingUp()) return false;
-  m5::Button_Class* circles[] = {&M5.BtnA, &M5.BtnB, &M5.BtnC};
-  for (int i = 0; i < 3; i++)
-    if (circles[i]->wasClicked()) {
+  for (input::Button circle : {input::LEFT, input::MIDDLE, input::RIGHT})
+    if (input::clicked(circle)) {
       fxTap();
-      panelKey(i);
+      panelKey(circle);
       break;
     }
   return true;
@@ -508,7 +510,7 @@ void uiButton(int which, bool held) {
 // ---------------------------------------------------------------- loop
 // ---- paging under the finger (ui/pager.h) ----
 static bool pagerTouch(int* x) {
-  M5.update();
+  input::update();
   lv_indev_data_t at = {};
   touchRead(&at);
   if (at.state != LV_INDEV_STATE_PRESSED) return false;
@@ -612,12 +614,11 @@ static void pollCircles() {
   } else if (typingOpen() && !swallowed) {
     typingKeys();
   } else if (!st.ask.active && !swallowed && !panelButtons() && !playModeActive()) {
-    m5::Button_Class* circles[] = {&M5.BtnA, &M5.BtnB, &M5.BtnC};
-    for (int i = 0; i < 3; i++) {
-      bool clicked = circles[i]->wasClicked();
-      if (!clicked && !circles[i]->wasHold()) continue;
+    for (input::Button circle : {input::LEFT, input::MIDDLE, input::RIGHT}) {
+      bool clicked = input::clicked(circle);
+      if (!clicked && !input::held(circle)) continue;
       fxTap();
-      uiButton(i, !clicked);
+      uiButton(circle, !clicked);
     }
   }
 }
@@ -638,10 +639,10 @@ static void pollBrightness() {
   // dim for the last few seconds, so going dark is never a surprise
   int light = screenBrightness();
   if (!powerMenuOpen() && screenTimeoutMs() >= 10000 && uiIdleMs() > screenTimeoutMs() - 4000) light = max(1, light / 3);
-  if (brightness > light) M5.Display.setBrightness(brightness = light);
+  if (brightness > light) panel::light(brightness = light);
   if (brightness < light) {  // fade in on wake
     brightness = min<int>(light, brightness + 20);
-    M5.Display.setBrightness(brightness);
+    panel::light(brightness);
   }
 }
 
@@ -658,10 +659,8 @@ static void draw(uint32_t now) {
   second = now, busy = 0;
 }
 
-static bool keyPressed() {
-  return M5.BtnA.wasPressed() || M5.BtnB.wasPressed() || M5.BtnC.wasPressed() || M5.Touch.getDetail().wasPressed();
-}
-static bool circleReleased() { return M5.BtnA.wasReleased() || M5.BtnB.wasReleased() || M5.BtnC.wasReleased(); }
+static bool keyPressed() { return input::anyCircle(input::pressed) || input::finger().pressed; }
+static bool circleReleased() { return input::anyCircle(input::released); }
 
 static void openSentApp() {
   if (!st.openApp.length() || splash) return;

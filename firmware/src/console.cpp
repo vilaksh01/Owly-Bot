@@ -2,10 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "console.h"
 
-#include <M5Unified.h>
-#include <SD.h>
-#include <SPI.h>
+#include <Arduino.h>
 
+#include "hal/card.h"
 #include "apps/apps.h"
 #include "apps/welcome.h"
 #include "core/cards.h"
@@ -52,11 +51,7 @@ static void showState(const char*) {
                 batteryPercent());
 }
 
-static void showPower(const char*) {
-  Serial.printf("vbus=%d mV bat=%d%% %d mV current=%d mA charging=%d\n", M5.Power.getVBUSVoltage(),
-                (int)M5.Power.getBatteryLevel(), M5.Power.getBatteryVoltage(), (int)M5.Power.getBatteryCurrent(),
-                (int)M5.Power.isCharging());
-}
+static void showPower(const char*) { powerRaw(Serial); }
 
 static void showGauge(const char*) { powerReport(Serial); }
 
@@ -132,7 +127,7 @@ static void shotSave(const char*) {
 
 static void sendFile(const char* path) {
   if (strncmp(path, "/Pictures/Screenshots/", 22) || strstr(path, "..")) return;  // screenshots and nothing else
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!f) {
     Serial.println("file missing");
     return;
@@ -245,8 +240,7 @@ static void beat(const char* words) {
 static void micSwap(const char*) {
   bool was = beatListening();
   fxHoldAudio(true);
-  bool let = !beatListening(), got = M5.Mic.begin();
-  M5.Mic.end();
+  bool let = !beatListening(), got = micAnswers();
   fxHoldAudio(false);
   Serial.printf("micswap: was=%d let=%d got=%d\n", was, let, got);
 }
@@ -285,12 +279,8 @@ static void cardSpeed(const char* words) {
     return;
   }
   int mhz = atoi(words);
-  if (mhz) {
-    SD.end();
-    int cs = M5.getPin(m5::pin_name_t::sd_spi_cs);
-    Serial.printf("sdtest: mount at %d MHz = %d\n", mhz, SD.begin(cs, SPI, mhz * 1000000));
-  }
-  File f = SD.open("/owly/sdtest.bin", FILE_WRITE);
+  if (mhz) Serial.printf("sdtest: mount at %d MHz = %d\n", mhz, cardMount(mhz));
+  File f = disk().open("/owly/sdtest.bin", FILE_WRITE);
   int ok = 0, failed = 0, first = -1;
   uint32_t worst = 0, begin = millis();
   for (int i = 0; f && i < 256 && failed < 4; i++) {
@@ -302,14 +292,14 @@ static void cardSpeed(const char* words) {
       failed++;
       if (first < 0) first = i;
       f.close();
-      f = SD.open("/owly/sdtest.bin", FILE_APPEND);
+      f = disk().open("/owly/sdtest.bin", FILE_APPEND);
     }
     worst = max<uint32_t>(worst, millis() - t);
   }
   f.close();
   Serial.printf("sdtest: ok=%d failed=%d first=%d slowest=%u ms total=%u ms type=%d\n", ok, failed, first,
-                (unsigned)worst, (unsigned)(millis() - begin), (int)SD.cardType());
-  SD.remove("/owly/sdtest.bin");
+                (unsigned)worst, (unsigned)(millis() - begin), cardType());
+  disk().remove("/owly/sdtest.bin");
   free(block);
 }
 

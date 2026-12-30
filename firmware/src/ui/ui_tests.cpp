@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Looking at the screen and measuring it over USB, and opening things that otherwise wait for an event.
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <vector>
 
 #include "core/state.h"
+#include "hal/board.h"
+#include "hal/panel.h"
 #include "hal/fx.h"
 #include "hal/power.h"
 #include "ui/display.h"
@@ -39,7 +41,7 @@ void uiShowDevices() {
 // Time to draw and send a whole screen, which is what limits animation speed.
 void uiBench(Stream& out) {
   uiWake();
-  setCpuFrequencyMhz(240);
+  board::setSpeed(240);
   screenLight();
   uint32_t t = micros();
   for (int i = 0; i < 20; i++) {
@@ -47,11 +49,10 @@ void uiBench(Stream& out) {
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(nullptr);
   }
-  M5.Display.waitDMA();
+  panel::wait();
   float ms = (micros() - t) / 20000.0f;
-  auto bus = static_cast<lgfx::Bus_SPI*>(static_cast<lgfx::Panel_Device*>(M5.Display.getPanel())->getBus());
   out.printf("bench: %.1f ms per full screen (%.0f fps), cpu %u MHz, display bus %u MHz\n", ms, 1000 / ms,
-             getCpuFrequencyMhz(), (unsigned)(bus->config().freq_write / 1000000));
+             (unsigned)board::speed(), (unsigned)(panel::speed() / 1000000));
   fxShowEdge(edge::Look::Work, SIGNAL, 5000);
   uint32_t now = millis();
   t = micros();
@@ -105,7 +106,7 @@ void uiPanelCheck(Stream& out) {
   if (!back) return (void)out.println("panel: no memory");
   displayNow();
   displayAside(wanted);
-  M5.Display.readRect(0, 0, 320, 240, (lgfx::swap565_t*)back);
+  panel::read(0, 0, 320, 240, back);
   int wrong = 0, first = -1, last = -1;
   for (int i = 0; i < 320 * 240; i++)
     if (back[i] != wanted[i]) wrong++, last = i / 320, first = first < 0 ? last : first;
@@ -115,28 +116,24 @@ void uiPanelCheck(Stream& out) {
 
 // Writes random blocks at a bus speed and reads them back from the panel's own memory.
 void uiBusTest(Stream& out, uint32_t mhz) {
-  auto bus = static_cast<lgfx::Bus_SPI*>(static_cast<lgfx::Panel_Device*>(M5.Display.getPanel())->getBus());
   const int w = 320, h = 40, n = w * h;
   uint16_t* sent = (uint16_t*)heap_caps_malloc(n * 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   uint16_t* back = (uint16_t*)ps_malloc(n * 2);
   if (sent && back) {
-    auto c = bus->config();
-    uint32_t before = c.freq_write;
-    c.freq_write = mhz * 1000000;
-    bus->config(c);
+    uint32_t before = panel::speed();
+    panel::setSpeed(mhz * 1000000);
     uint32_t wrong = 0;
     for (int i = 0; i < 30; i++) {
       esp_fill_random(sent, n * 2);
       int y = (i % 6) * 40;
-      M5.Display.startWrite();
-      M5.Display.pushImageDMA(0, y, w, h, (const lgfx::swap565_t*)sent);
-      M5.Display.waitDMA();
-      M5.Display.endWrite();
-      M5.Display.readRect(0, y, w, h, (lgfx::swap565_t*)back);
+      panel::open();
+      panel::send(0, y, w, h, sent);
+      panel::wait();
+      panel::close();
+      panel::read(0, y, w, h, back);
       for (int k = 0; k < n; k++) wrong += sent[k] != back[k];
     }
-    c.freq_write = before;
-    bus->config(c);
+    panel::setSpeed(before);
     displayForget();
     out.printf("bustest: %u MHz, %u of %u pixels wrong\n", mhz, wrong, n * 30);
     lv_obj_invalidate(lv_screen_active());
@@ -309,7 +306,7 @@ void uiTexts(Stream& out) {
 // An RGB565 copy of the screen.
 void uiCapture(uint16_t* copy) {
   if (saverRunning()) {  // it draws on the panel itself, so read the panel back
-    M5.Display.readRect(0, 0, 320, 240, (lgfx::rgb565_t*)copy);
+    panel::readForComputer(0, 0, 320, 240, copy);
     return;
   }
   uiWake();

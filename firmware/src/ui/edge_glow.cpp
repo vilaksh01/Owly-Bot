@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/edge_glow.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 
+#include "hal/panel.h"
 #include "core/edge_light.h"
 #include "hal/fx.h"
 
@@ -70,15 +71,15 @@ void edgeGlowOver(uint16_t* pixels, int x, int y, int w, int h) {
 
 static void send(const uint16_t* ring) {
   auto part = [&](int x, int y, int w, int h) {
-    M5.Display.pushImage(x, y, w, h, (const lgfx::swap565_t*)(ring + place(x, y)));
+    panel::push(x, y, w, h, ring + place(x, y));
   };
-  M5.Display.waitDMA();
-  M5.Display.startWrite();
+  panel::wait();
+  panel::open();
   part(0, 0, W, BAND);
   part(W - BAND, BAND, BAND, SIDES);
   part(0, H - BAND, W, BAND);
   part(0, BAND, BAND, SIDES);
-  M5.Display.endWrite();
+  panel::close();
 }
 
 bool edgeGlowing() { return lit; }

@@ -8,7 +8,7 @@
 #include "core/media.h"
 
 #include <ArduinoJson.h>
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "net/ble.h"
 #include "hal/fx.h"
@@ -383,7 +383,7 @@ static void onStatus(uint16_t conn, JsonDocument&) {
   data["name"] = bleName();
   data["sec"] = true;  // the link characteristics require encryption
   data["bat"]["pct"] = batteryPercent();
-  data["bat"]["usb"] = M5.Power.isCharging() == m5::Power_Class::is_charging;
+  data["bat"]["usb"] = charging();
   data["sys"]["up"] = millis() / 1000;
   data["sys"]["heap"] = ESP.getFreeHeap();
   data["pose"] = owlPosture();

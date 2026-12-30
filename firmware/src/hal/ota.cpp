@@ -3,7 +3,6 @@
 #include "hal/ota.h"
 
 #include <M5Unified.h>
-#include <SD.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <mbedtls/ecdsa.h>
@@ -170,10 +169,10 @@ void updateCancel() {
 
 const String& updateProblem() { return problem; }
 
-bool updateOnCard() { return storeReady() && SD.exists(CARD_FILE); }
+bool updateOnCard() { return storeReady() && disk().exists(CARD_FILE); }
 
 void updateFromCard() {
-  File f = SD.open(CARD_FILE);
+  File f = disk().open(CARD_FILE);
   if (!f) return;
   if (updateStart(f.size())) {
     uint8_t* buffer = (uint8_t*)malloc(2048);  // only while an update is read from the card
@@ -191,8 +190,8 @@ bool updateWaiting() { return waiting; }
 bool updateInstall() {
   if (!waiting || esp_ota_set_boot_partition(staged) != ESP_OK) return false;
   if (fromCard) {  // once is enough
-    SD.remove("/owly/update.installed");
-    SD.rename(CARD_FILE, "/owly/update.installed");
+    disk().remove("/owly/update.installed");
+    disk().rename(CARD_FILE, "/owly/update.installed");
   }
   return true;
 }

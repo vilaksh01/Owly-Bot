@@ -3,7 +3,6 @@
 #include "core/lists.h"
 
 #include <Preferences.h>
-#include <SD.h>
 #include <time.h>
 
 #include "core/settings.h"
@@ -46,8 +45,8 @@ void saveSpends() { keep("spend", spends, spends_ * sizeof(Spend)); }
 // One line in the card's file. A removal is written as a negative amount, so the file adds up.
 void record(const Spend& s, bool removed) {
   if (!storeReady()) return;
-  bool fresh = !SD.exists("/owly/expenses.csv");
-  File f = SD.open("/owly/expenses.csv", FILE_APPEND);
+  bool fresh = !disk().exists("/owly/expenses.csv");
+  File f = disk().open("/owly/expenses.csv", FILE_APPEND);
   if (!f) return;
   if (fresh) f.println("date,time,amount,category,note");
   time_t at = s.at;

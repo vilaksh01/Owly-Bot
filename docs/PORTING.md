@@ -28,30 +28,31 @@ files or voice notes without it), motion sensor, clock chip.
 
 ## Where the hardware is touched
 
-| File | Hardware |
+Only in `src/hal/`. The rest of the firmware asks it through these headers, which name no chip:
+
+| Header | What it gives |
 | --- | --- |
-| `src/hal/board.h`, `src/hal/board.cpp` | LED pin and count, cutting the power. **Start here.** |
-| `src/hal/fx.cpp` | Speaker, vibration, LEDs |
-| `src/ui/display.cpp`, `src/ui/touch.cpp` | Display transfer, touch |
-| `src/ui/ui.cpp` | Sleep, the three circles |
-| `src/hal/power.cpp`, `src/hal/gauge.h` | Battery and cable |
-| `src/hal/recorder.cpp` | Microphone (on Core2 it shares a pin with the speaker) |
-| `src/core/store.cpp` | SD card |
-| `src/services/play.cpp` | Motion sensor, game controller mode |
+| `board.h` | Starting the board, LED pin and count, processor speed, cutting the power. **Start here.** |
+| `panel.h` | Sending pixels to the screen, reading them back, brightness, sleep |
+| `canvas.h` | Shapes, fonts and pictures drawn into memory, by M5GFX. It does not know the board, so a port can keep it |
+| `input.h` | Fingers, the three circles, the power button, the motion sensor |
+| `clock.h` | The clock chip |
+| `card.h` | The drive for files. Without a card slot, give `storeBegin()` another file system, such as the flash inside |
+| `power.h`, `gauge.h` | Battery and cable |
+| `fx.h`, `lamps.h`, `owl_voice.h` | Speaker, vibration, LEDs |
+| `recorder.h`, `beat.h` | Microphone (on Core2 it shares a pin with the speaker) |
+| `ota.h`, `volumes.h` | Updates, and what fills the storage |
 
-`core/calc.cpp` and `hal/gauge.h` have no hardware in them and are tested on a computer.
-
-Our goal is that only `src/hal/` touches the hardware, so that porting means rewriting one folder.
-We are not there yet. Today `ui/`, `apps/`, `services/` and `core/` still call
-M5Unified directly, most of it in `ui/` (screen, touch, the three
-circles). Please do not add more of this in new code.
+`tools/check.py` fails when a file outside `hal/` names M5Unified, a driver or a pin. The radios are in `net/`, and saved settings
+use the ESP32's own storage: both stay as they are on another ESP32 board. The emulator is a small port of its own:
+`sim/hardware.cpp` answers for part of `hal/`, and is a short example.
 
 ## Bring-up order
 
 1. Add an environment to `platformio.ini`. `tools/slim_iram.py` and the PSRAM cache flag are for
    the original ESP32 only.
 2. Display and touch. The USB command `shot` sends back what is on screen.
-3. Navigation. A board without the three circles needs on-screen replacements.
+3. Navigation. A board without the three circles answers "no" in `input.cpp`, and needs keys on the screen instead.
 4. Bluetooth: pair an iPhone and a computer, then check notifications and media keys.
 5. Battery, sleep and power-off.
 6. SD card, card apps and the web page.

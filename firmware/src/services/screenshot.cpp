@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/screenshot.h"
 
-#include <M5Unified.h>
-#include <SD.h>
+#include <Arduino.h>
 #include <string.h>
 #include <time.h>
 #include <vector>
 
+#include "hal/panel.h"
 #include "core/png.h"
 #include "hal/volumes.h"
 #include "core/state.h"
@@ -30,7 +30,7 @@ static void write(const uint8_t* data, size_t n, void* user) {
   for (size_t at = 0; at < n && !s->failed;) {
     size_t part = n - at < BOUNCE ? n - at : BOUNCE;
     memcpy(s->bounce, data + at, part);
-    M5.Display.waitDisplay();  // the card and the screen share one bus: let the last picture finish first
+    panel::settle();  // the card and the screen share one bus: let the last picture finish first
     if (s->file.write(s->bounce, part) != part) s->failed = true;
     s->sent += part, at += part;
   }
@@ -39,8 +39,8 @@ static void write(const uint8_t* data, size_t n, void* user) {
 const char* const SCREENSHOTS = "/Pictures/Screenshots";
 
 static void makeFolder() {
-  if (!SD.exists("/Pictures")) SD.mkdir("/Pictures");
-  if (!SD.exists(SCREENSHOTS)) SD.mkdir(SCREENSHOTS);
+  if (!disk().exists("/Pictures")) disk().mkdir("/Pictures");
+  if (!disk().exists(SCREENSHOTS)) disk().mkdir(SCREENSHOTS);
 }
 
 // Screenshot_20261222-143005.png as on Android, or Screenshot_3.png before the clock is set.
@@ -55,21 +55,21 @@ static String freeName() {
     base += text;
     for (int n = 1; n < 10; n++) {
       String name = base + (n > 1 ? "_" + String(n) : String()) + ".png";
-      if (!SD.exists(String(SCREENSHOTS) + "/" + name)) return name;
+      if (!disk().exists(String(SCREENSHOTS) + "/" + name)) return name;
     }
   }
   for (int n = 1; n < 10000; n++) {
     String name = "Screenshot_" + String(n) + ".png";
-    if (!SD.exists(String(SCREENSHOTS) + "/" + name)) return name;
+    if (!disk().exists(String(SCREENSHOTS) + "/" + name)) return name;
   }
   return "Screenshot_0.png";
 }
 
 // Older builds kept them in owly/shots as owly-*.png.
 void screenshotsTidy() {
-  if (!storeReady() || !SD.exists("/owly/shots")) return;
+  if (!storeReady() || !disk().exists("/owly/shots")) return;
   makeFolder();
-  File dir = SD.open("/owly/shots");
+  File dir = disk().open("/owly/shots");
   std::vector<String> names;
   for (File f = dir ? dir.openNextFile() : File(); f; f = dir.openNextFile()) {
     String name = f.name();
@@ -79,14 +79,14 @@ void screenshotsTidy() {
   dir.close();
   for (const String& name : names) {
     String to = String(SCREENSHOTS) + "/" + (name.startsWith("owly-") ? "Screenshot_" + name.substring(5) : name);
-    if (!SD.exists(to)) SD.rename("/owly/shots/" + name, to);
+    if (!disk().exists(to)) disk().rename("/owly/shots/" + name, to);
   }
-  SD.rmdir("/owly/shots");  // only goes if nothing is left in it
+  disk().rmdir("/owly/shots");  // only goes if nothing is left in it
 }
 
 // What the card holds, read back and checked chunk by chunk: a picture is only "saved" when it is good.
 static bool readsBack(const String& path, size_t expect, uint8_t* piece) {
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!f) return false;
   PngCheck check;
   size_t total = 0;
@@ -115,7 +115,7 @@ String screenshotNow(String& problem) {
   for (int attempt = 1; attempt <= 3 && !good; attempt++) {  // a busy card refuses a write now and then
     Sink sink;
     sink.bounce = bounce;
-    sink.file = SD.open(path, FILE_WRITE);
+    sink.file = disk().open(path, FILE_WRITE);
     if (!sink.file) {
       problem = "The card refused the file";
       delay(40);
@@ -128,7 +128,7 @@ String screenshotNow(String& problem) {
     if (!good) {
       Serial.printf("shot: try %d failed after %u bytes%s, %u KB free\n", attempt, (unsigned)sink.sent,
                     sink.failed ? " (a write was refused)" : " (the file does not read back)", (unsigned)(volumeCard().freeBytes() >> 10));
-      SD.remove(path);
+      disk().remove(path);
       problem = "The card is full or stopped answering";
       delay(40);
     }

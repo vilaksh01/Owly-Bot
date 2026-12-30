@@ -3,11 +3,11 @@
 #include "services/web.h"
 
 #include <ArduinoJson.h>
-#include <M5Unified.h>
-#include <SD.h>
+#include <Arduino.h>
 #include <WebServer.h>
 #include <esp_task_wdt.h>
 
+#include "hal/panel.h"
 #include "core/cards.h"
 #include "core/place.h"
 #include "core/settings.h"
@@ -261,7 +261,7 @@ static void onSettings() {
     }
     settingsSave();
     applyTheme();
-    M5.Display.setBrightness(screenBrightness());
+    panel::light(screenBrightness());
     st.rebuild = true;
     ok();
     return;
@@ -281,7 +281,7 @@ static void onSettings() {
 static void onFiles() {
   if (!allowed() || !card()) return;
   String path = server->arg("path");
-  File dir = cleanPath(path) ? SD.open(path) : File();
+  File dir = cleanPath(path) ? disk().open(path) : File();
   if (!dir || !dir.isDirectory()) return refuse(404, "No such folder");
   JsonDocument d;
   JsonArray list = d.to<JsonArray>();
@@ -298,7 +298,7 @@ static void onFiles() {
 static void onDownload() {
   if (!allowed() || !card()) return;
   String path = server->arg("path");
-  File f = cleanPath(path) ? SD.open(path) : File();
+  File f = cleanPath(path) ? disk().open(path) : File();
   if (!f || f.isDirectory()) return refuse(404, "No such file");
   String lower = path;
   lower.toLowerCase();
@@ -327,7 +327,7 @@ static bool uploadWrite(const uint8_t* data, size_t n) {
   for (int attempt = 0; attempt < 6; attempt++) {
     cardRests(attempt * 3);
     if (attempt == 3) storeRemount();
-    File f = SD.open(draft, FILE_APPEND);
+    File f = disk().open(draft, FILE_APPEND);
     if (!f) continue;
     size_t have = f.size();
     if (have < uploadKept || have > uploadKept + n)
@@ -335,7 +335,7 @@ static bool uploadWrite(const uint8_t* data, size_t n) {
     size_t at = have - uploadKept;
     if (at < n) f.write(data + at, n - at);
     f.close();
-    File check = SD.open(draft);
+    File check = disk().open(draft);
     have = check ? check.size() : 0;
     if (check) check.close();
     if (have == uploadKept + n) return uploadKept += n, true;
@@ -354,7 +354,7 @@ static void uploadBegins(const HTTPUpload& u) {
     uploadTo = (dir.endsWith("/") ? dir : dir + "/") + name;
     for (int attempt = 0; attempt < 4 && !uploading; attempt++) {
       cardRests(attempt * 3);
-      File f = SD.open(uploadTo + ".new", FILE_WRITE);
+      File f = disk().open(uploadTo + ".new", FILE_WRITE);
       uploading = f;
       if (f) f.close();
     }
@@ -365,13 +365,13 @@ static void uploadEnds(const HTTPUpload& u) {
   uploading = false;
   String draft = uploadTo + ".new";
   if (u.status == UPLOAD_FILE_END && !uploadProblem.length()) {
-    File f = SD.open(draft);
+    File f = disk().open(draft);
     bool whole = f && f.size() == u.totalSize;  // a write the card refused leaves it short
     if (f) f.close();
-    if (whole && SD.exists(uploadTo)) SD.remove(uploadTo);
-    if (!whole || !SD.rename(draft, uploadTo)) uploadProblem = "It did not reach the card: send it again";
+    if (whole && disk().exists(uploadTo)) disk().remove(uploadTo);
+    if (!whole || !disk().rename(draft, uploadTo)) uploadProblem = "It did not reach the card: send it again";
   }
-  if (SD.exists(draft)) SD.remove(draft);
+  if (disk().exists(draft)) disk().remove(draft);
 }
 static void onUploadPart() {
   HTTPUpload& u = server->upload();
@@ -418,11 +418,11 @@ static void onUpdateDone() {
 static void onDelete() {
   if (!allowed() || !card()) return;
   String path = server->arg("path");
-  File f = cleanPath(path) && path != "/" ? SD.open(path) : File();
+  File f = cleanPath(path) && path != "/" ? disk().open(path) : File();
   if (!f) return refuse(404, "No such file");
   bool folder = f.isDirectory();
   f.close();
-  if (!(folder ? SD.rmdir(path) : SD.remove(path)))
+  if (!(folder ? disk().rmdir(path) : disk().remove(path)))
     return refuse(500, folder ? "Only an empty folder can be deleted" : "Could not delete");
   st.rebuild = true;
   ok();
@@ -433,8 +433,8 @@ static void onRename() {
   String path = server->arg("path"), name = server->arg("name");
   if (!cleanPath(path) || path == "/" || !cleanName(name)) return refuse(400, "Not a usable name");
   String to = path.substring(0, path.lastIndexOf('/') + 1) + name;
-  if (SD.exists(to)) return refuse(409, "That name is taken");
-  if (!SD.rename(path, to)) return refuse(500, "Could not rename");
+  if (disk().exists(to)) return refuse(409, "That name is taken");
+  if (!disk().rename(path, to)) return refuse(500, "Could not rename");
   st.rebuild = true;
   ok();
 }
@@ -442,11 +442,11 @@ static void onRename() {
 static void onMkdir() {
   if (!allowed() || !card()) return;
   String path = server->arg("path");
-  if (!cleanPath(path) || SD.exists(path)) return refuse(400, "Could not create that folder");
+  if (!cleanPath(path) || disk().exists(path)) return refuse(400, "Could not create that folder");
   bool made = false;
   for (int attempt = 0; attempt < 4 && !made; attempt++) {
     cardRests(attempt * 3);
-    made = SD.mkdir(path);
+    made = disk().mkdir(path);
   }
   if (!made) return refuse(400, "Could not create that folder");
   st.rebuild = true;
@@ -475,14 +475,14 @@ static void onScript() {  // read or save one
   if (server->method() == HTTP_POST) {
     const String& code = server->arg("plain");
     if (code.length() > 32 * 1024) return refuse(413, "Scripts are limited to 32 KB");
-    SD.mkdir(wantsApp() ? "/owly/apps" : "/owly/scripts");
+    disk().mkdir(wantsApp() ? "/owly/apps" : "/owly/scripts");
     if (!storeWrite(path, std::string(code.c_str(), code.length()))) return refuse(500, "Could not save");
     st.rebuild = true;
     // A draft with a mistake is still saved; the reply says what is wrong with it.
     String mistake = scriptCheck(name, code.c_str(), code.length());
     return mistake.length() ? server->send(200, "text/plain", mistake) : ok();
   }
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!f) return refuse(404, "No such script");
   server->streamFile(f, "text/plain");
   f.close();
@@ -492,7 +492,7 @@ static void onRun() {
   if (!allowed() || !card()) return;
   String name = server->arg("name");
   if (wantsApp()) {  // the screen takes it from here, replacing whatever runs
-    if (!cleanName(name) || !SD.exists(codePath(name))) return refuse(404, "No such app");
+    if (!cleanName(name) || !disk().exists(codePath(name))) return refuse(404, "No such app");
     st.openApp = name;
   } else if (!cleanName(name) || !scriptRun(name)) {
     return refuse(409, "Another script is running");
@@ -503,7 +503,7 @@ static void onStartup() {  // the script that runs by itself: read it, or set it
   if (!allowed()) return;
   if (server->method() == HTTP_POST) {
     String name = server->arg("name");
-    if (name.length() && (!cleanName(name) || !SD.exists("/owly/scripts/" + name))) return refuse(404, "No such script");
+    if (name.length() && (!cleanName(name) || !disk().exists("/owly/scripts/" + name))) return refuse(404, "No such script");
     scriptSetStartup(name);
     st.rebuild = true;
     return ok();

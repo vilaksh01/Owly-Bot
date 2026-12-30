@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/sync.h"
 
-#include <SD.h>
 
 #include "ui/app.h"
 #include "core/lists.h"
@@ -68,7 +67,7 @@ static void appPart(uint16_t conn, JsonDocument& d) {
   String problem = scriptCheck(name, app.c_str(), app.size());
   if (problem.length()) return answer(conn, name, problem);  // the last good one stays
   if (!storeReady()) return answer(conn, name, "No SD card in Owly");
-  SD.mkdir("/owly/apps");
+  disk().mkdir("/owly/apps");
   if (!storeWrite("/owly/apps/" + name, app)) return answer(conn, name, "Could not save on the card");
   st.openApp = name;
   answer(conn, name, "");

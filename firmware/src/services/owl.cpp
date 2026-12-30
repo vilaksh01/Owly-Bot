@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/owl.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <Preferences.h>
 #include <time.h>
 
+#include "hal/input.h"
 #include "core/owl_mind.h"
 #include "core/state.h"
 #include "core/theme.h"
@@ -196,15 +197,14 @@ void owlFeel(Moved moved) {
 void owlPoll() {
   uint32_t now = millis();
   static uint32_t sensedAt = 0, warmedAt = 0, fingerAt = 0, liftedAt = 0;
-  if (M5.Touch.getCount()) fingerAt = now, liftedAt = 0;  // a press jolts it, but is not a lift
+  if (input::fingers()) fingerAt = now, liftedAt = 0;  // a press jolts it, but is not a lift
   if (now - sensedAt < 50) return;
   sensedAt = now;
   load();
   float ax, ay, az;
   static uint32_t buzzedAt = 0;
   if (fxBuzzing()) buzzedAt = now;
-  M5.Imu.update();
-  if (M5.Imu.getAccel(&ax, &ay, &az)) {
+  if (input::tilt(ax, ay, az)) {
     Moved moved = motionFeed(body, ax, ay, az, now);
     // Push the device sideways and the eyes lag behind, then swing back: they follow the movement.
     swing = constrain(swing * 0.82f - (ax - body.x) * 2.4f, -0.9f, 0.9f);

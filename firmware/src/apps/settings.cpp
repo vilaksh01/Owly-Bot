@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Settings, grouped the way phones do it: a short list of topics, each with its own page.
-#include <M5Unified.h>
-#include <SD.h>
+#include <Arduino.h>
 #include <esp_mac.h>
 #include <nvs_flash.h>
 #include <lvgl.h>
 
 #include "apps/apps.h"
+#include "hal/panel.h"
 #include "script/library.h"
 #include "script/script.h"
 #include "apps/welcome.h"
@@ -67,7 +67,7 @@ static void themeChanged() {
 }
 static void saverChanged() {
   settingsSave();
-  M5.Display.setBrightness(screenBrightness());
+  panel::light(screenBrightness());
   rebuildPage();
 }
 static void feedbackChanged() {  // play it, so you hear and see the choice
@@ -75,7 +75,7 @@ static void feedbackChanged() {  // play it, so you hear and see the choice
   alert(Alert::Soft);
 }
 static void brightnessSlid(bool done) {
-  M5.Display.setBrightness(screenBrightness());
+  panel::light(screenBrightness());
   if (done) settingsSave();
 }
 static void volumeSlid(bool done) {
@@ -107,16 +107,16 @@ static void onUnpair(lv_event_t*) {
 // False as soon as something will not go, so that it cannot go round for ever.
 static bool removeTree(const String& folder, int depth = 0) {
   for (;;) {
-    File dir = SD.open(folder);
+    File dir = disk().open(folder);
     File entry = dir ? dir.openNextFile() : File();
     if (!entry) break;
     String child = entry.path();
     bool isFolder = entry.isDirectory();
     entry.close();
     dir.close();
-    if (!(isFolder && depth < 8 ? removeTree(child, depth + 1) : SD.remove(child))) return false;
+    if (!(isFolder && depth < 8 ? removeTree(child, depth + 1) : disk().remove(child))) return false;
   }
-  return SD.rmdir(folder);
+  return disk().rmdir(folder);
 }
 
 static void factoryReset() {
@@ -125,8 +125,8 @@ static void factoryReset() {
   if (storeReady()) {
     // What Owly noted down about its owner goes either way; what you made goes only if asked.
     for (const char* name : {"config.json", "names.json", "usage.json", "messages.csv", "approvals.csv"}) {
-      SD.remove(String("/owly/") + name);
-      SD.remove(String("/owly/") + name + ".old");
+      disk().remove(String("/owly/") + name);
+      disk().remove(String("/owly/") + name + ".old");
     }
     if (eraseFiles) removeTree("/owly");
   }
@@ -167,8 +167,8 @@ static void onRemove(lv_event_t* e) {
   bool app = i < appRows, gone;
   if (scriptRunning() && scriptName() == name && scriptIsApp() == app) scriptStop();
   if (app) {
-    gone = SD.remove("/owly/apps/" + name);
-    SD.remove("/owly/apps/" + name.substring(0, name.length() - 4) + ".png");  // its icon, if it has one
+    gone = disk().remove("/owly/apps/" + name);
+    disk().remove("/owly/apps/" + name.substring(0, name.length() - 4) + ".png");  // its icon, if it has one
   } else {
     if (scriptIsStartup(name)) scriptSetStartup("");
     gone = libraryRemove(name);
@@ -447,11 +447,11 @@ static void battery(lv_obj_t* list) {
   static const char* const savers[] = {"Off", "Auto", "On", "Max", ""};
   segmentRow(list, "Battery saver", &cfg.power, savers, saverChanged);
   infoRow(list, "Battery level", String(batteryPercent()) + "%");
-  infoRow(list, "Voltage", String(M5.Power.getBatteryVoltage() / 1000.0f, 2) + " V");
+  infoRow(list, "Voltage", String(batteryMillivolts() / 1000.0f, 2) + " V");
   infoRow(list, "Status", cableIn() ? (batteryPercent() >= 100 ? "Charged" : "Charging") : "On battery");
   if (cableIn()) return;
   // What it is drawing this moment, and roughly how long that would last.
-  int draw = -M5.Power.getBatteryCurrent();
+  int draw = -batteryMilliamps();
   if (draw < 20) return;
   int minutes = batteryPercent() * board::BATTERY_MAH * 60 / 100 / draw;
   infoRow(list, "Current draw", String(draw) + " mA");
@@ -501,7 +501,7 @@ static void about(lv_obj_t* list) {
   infoRow(list, "Bluetooth address", address);
   infoRow(list, "Model", "M5Stack Core2");
   infoRow(list, "Processor", String(ESP.getChipModel()) + ", " + ESP.getChipCores() + " cores");
-  infoRow(list, "Clock speed", String(getCpuFrequencyMhz()) + " MHz");
+  infoRow(list, "Clock speed", String(board::speed()) + " MHz");
   infoRow(list, "Flash", String(ESP.getFlashChipSize() / 1048576) + " MB");
   infoRow(list, "External RAM", String((ESP.getPsramSize() + 524288) / 1048576) + " MB");
   infoRow(list, "Free RAM", String(ESP.getFreeHeap() / 1024) + " KB");

@@ -16,7 +16,7 @@
 #include "core/phone_messages.h"
 
 #include <ArduinoJson.h>
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
 

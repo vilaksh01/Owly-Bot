@@ -3,13 +3,16 @@
 // Owly, a pocket companion for M5Stack Core2: phone notifications, AI agents, media remote.
 // ble.cpp talks to phone and computers, protocol.cpp reads agent messages,
 // ui.cpp draws and takes touch, fx.cpp does sound, vibration and lights.
-#include <M5Unified.h>
-#include <SD.h>
+#include <Arduino.h>
 #include <esp_ota_ops.h>
 #include <sys/time.h>
 #include <time.h>
 
 #include "console.h"
+#include "hal/board.h"
+#include "hal/card.h"
+#include "hal/clock.h"
+#include "hal/input.h"
 #include "apps/apps.h"
 #include "services/pet_life.h"
 #include "services/web.h"
@@ -71,7 +74,7 @@ void setClockEpoch(uint32_t localEpoch) {
   struct tm t;
   time_t s = localEpoch;
   gmtime_r(&s, &t);
-  M5.Rtc.setDateTime(&t);  // survives a restart
+  clockSet(t);  // survives a restart
   st.dirty = true;
 }
 
@@ -87,9 +90,8 @@ void setClock(int year, int month, int day, int hour, int minute, int second) {
 }
 
 static void clockFromRtc() {
-  auto d = M5.Rtc.getDateTime();
-  if (d.date.year < 2025) return;
-  setClock(d.date.year, d.date.month, d.date.date, d.time.hours, d.time.minutes, d.time.seconds);
+  struct tm t;
+  if (clockRead(t)) setClock(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
 }
 
 // The character that starts at `i`, and how many bytes it takes. 0 when the text stops in the middle of one.
@@ -185,7 +187,7 @@ static void noteRestart() {
   Serial.println(OWLY_SIGNATURE);
   Serial.println(OWLY_BUILD);
   if (!storeReady() || (esp_reset_reason() != ESP_RST_PANIC && !strstr(bootReason, "froze"))) return;
-  File f = SD.open("/owly/crashes.txt", FILE_APPEND);
+  File f = disk().open("/owly/crashes.txt", FILE_APPEND);
   if (f) f.printf("%s  %s %s\n", timeNow().c_str(), bootReason, stuck.c_str()), f.close();
 }
 
@@ -194,11 +196,7 @@ static void noteRestart() {
 extern "C" bool verifyRollbackLater() { return true; }
 
 void setup() {
-  auto m5cfg = M5.config();
-#ifdef ARDUINO
-  m5cfg.serial_baudrate = 115200;
-#endif
-  M5.begin(m5cfg);
+  board::begin();
   // Anything over 16 bytes goes to the 8 MB of external RAM unless it asks otherwise: the
   // internal RAM is what Wi-Fi and Bluetooth need, and running out of it froze the device.
   heap_caps_malloc_extmem_enable(16);
@@ -213,7 +211,7 @@ void setup() {
   playModeBoot();  // tidies up pairings after older versions, before any Bluetooth
   clockFromRtc();
   alarmsBegin();
-  storeBegin();
+  storeBegin(CARD);
   volumesWarm();
   screenshotsTidy();
   listsBegin();
@@ -231,7 +229,7 @@ void setup() {
 }
 
 void loop() {
-  M5.update();
+  input::update();
   blePoll();
   consolePoll();
   uiPoll();

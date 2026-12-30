@@ -2,13 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Files: the two storages as on a phone (the inside one only to look at), then the SD card to look around,
 // read text, play sound, delete with a hold.
-#include <M5Unified.h>
-#include <SD.h>
+#include <Arduino.h>
 
 #include <algorithm>
 #include <vector>
 
 #include "apps/apps.h"
+#include "hal/canvas.h"
 #include "core/state.h"
 #include "core/store.h"
 #include "hal/volumes.h"
@@ -54,7 +54,7 @@ static bool isSound(const String& n) {
 
 static void read() {
   entries.clear();
-  File dir = SD.open(folder);
+  File dir = disk().open(folder);
   for (File f = dir ? dir.openNextFile() : File(); f && entries.size() < 80; f = dir.openNextFile()) {
     String name = f.name();
     name = name.substring(name.lastIndexOf('/') + 1);
@@ -96,7 +96,7 @@ static String checked(String name) {
 }
 
 static bool taken(const String& path) {
-  if (!SD.exists(path)) return false;
+  if (!disk().exists(path)) return false;
   toast("Already exists", leaf(path), SIGNAL);
   return true;
 }
@@ -107,7 +107,7 @@ static void newFile(const String& typed) {
   if (name.indexOf('.') < 0) name += ".txt";
   String path = join(folder, name);
   if (taken(path)) return;
-  File f = SD.open(path, FILE_WRITE);
+  File f = disk().open(path, FILE_WRITE);
   if (!f) return toast("Could not create", name, SIGNAL);
   f.close();
   opened = path;
@@ -115,7 +115,7 @@ static void newFile(const String& typed) {
 
 static void newFolder(const String& typed) {
   String name = checked(typed);
-  if (name.length() && !taken(join(folder, name))) SD.mkdir(join(folder, name));
+  if (name.length() && !taken(join(folder, name))) disk().mkdir(join(folder, name));
 }
 
 static void renameTo(const String& typed) {
@@ -123,7 +123,7 @@ static void renameTo(const String& typed) {
   if (!name.length() || name == leaf(opened)) return;
   String path = join(parent(opened), name);
   if (taken(path)) return;
-  if (SD.rename(opened, path)) opened = path;
+  if (disk().rename(opened, path)) opened = path;
   else toast("Could not rename", name, SIGNAL);
 }
 
@@ -154,10 +154,10 @@ static void onEdit(lv_event_t*) {  // the whole file, so only small ones
 }
 
 static void onDelete(lv_event_t*) {
-  File f = SD.open(opened);
+  File f = disk().open(opened);
   bool isFolder = f && f.isDirectory();
   f.close();
-  bool gone = isFolder ? SD.rmdir(opened) : SD.remove(opened);
+  bool gone = isFolder ? disk().rmdir(opened) : disk().remove(opened);
   if (gone) {
     toast("Deleted", leaf(opened), SIGNAL);
     opened = "";
@@ -174,7 +174,7 @@ static void onFolderHold(lv_event_t* e) {
 
 // The first few thousand characters, with line breaks kept.
 static String preview(const String& path) {
-  File f = SD.open(path);
+  File f = disk().open(path);
   String out;
   out.reserve(3000);
   while (f && f.available() && out.length() < 3000) {
@@ -198,18 +198,18 @@ static bool showPicture(lv_obj_t* scr, const String& path, const String& name, u
   if (!size || size > PIC_MAX) return false;
   if (!pictureBuffer) pictureBuffer = (uint16_t*)ps_malloc(PIC_W * PIC_H * 2);
   uint8_t* data = (uint8_t*)ps_malloc(size);
-  File f = SD.open(path);
+  File f = disk().open(path);
   bool ok = pictureBuffer && data && f && f.read(data, size) == size;
   f.close();
   if (ok) {
-    M5Canvas canvas;
+    Canvas canvas;
     canvas.setBuffer(pictureBuffer, PIC_W, PIC_H, 16);
     canvas.fillScreen(TFT_BLACK);
     String lower = name;
     lower.toLowerCase();
     // Zoom 0: scaled to fit, keeping its shape
-    ok = lower.endsWith(".png") ? canvas.drawPng(data, size, 0, 0, PIC_W, PIC_H, 0, 0, 0.0f, 0.0f, lgfx::middle_center)
-                                : canvas.drawJpg(data, size, 0, 0, PIC_W, PIC_H, 0, 0, 0.0f, 0.0f, lgfx::middle_center);
+    ok = lower.endsWith(".png") ? canvas.drawPng(data, size, 0, 0, PIC_W, PIC_H, 0, 0, 0.0f, 0.0f, CENTRE)
+                                : canvas.drawJpg(data, size, 0, 0, PIC_W, PIC_H, 0, 0, 0.0f, 0.0f, CENTRE);
   }
   free(data);
   if (!ok) {
@@ -235,7 +235,7 @@ static bool showPicture(lv_obj_t* scr, const String& path, const String& name, u
 
 static void viewer(lv_obj_t* scr) {
   String name = leaf(opened);
-  File f = SD.open(opened);
+  File f = disk().open(opened);
   bool isFolder = f && f.isDirectory();
   uint32_t size = f && !isFolder ? f.size() : 0;
   f.close();

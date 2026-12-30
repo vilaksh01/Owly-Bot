@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "script/library.h"
 
-#include <SD.h>
 
 #include "core/store.h"
 
@@ -22,13 +21,13 @@ bool librarySave(const String& file, const Lines& lines) {
   if (!storeReady()) return false;
   std::string text = joinLines(lines);
   if (text.size() > LIMIT) return false;
-  SD.mkdir("/owly/scripts");
+  disk().mkdir("/owly/scripts");
   return storeWrite(at(file), text);
 }
 
-bool libraryExists(const String& file) { return storeReady() && SD.exists(at(file)); }
-bool libraryRemove(const String& file) { return storeReady() && SD.remove(at(file)); }
+bool libraryExists(const String& file) { return storeReady() && disk().exists(at(file)); }
+bool libraryRemove(const String& file) { return storeReady() && disk().remove(at(file)); }
 bool libraryRename(const String& file, const String& to) {
-  if (!storeReady() || SD.exists(at(to))) return false;
-  return SD.rename(at(file), at(to));
+  if (!storeReady() || disk().exists(at(to))) return false;
+  return disk().rename(at(file), at(to));
 }

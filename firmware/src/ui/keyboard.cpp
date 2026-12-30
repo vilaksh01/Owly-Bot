@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "core/settings.h"
+#include "hal/input.h"
 #include "core/state.h"
 #include "hal/fx.h"
 #include "ui/emoji.h"
@@ -176,7 +177,7 @@ void typeText(const char* title, const String& initial, int limit, void (*done)(
 bool typingOpen() { return typeLayer; }
 
 void typingKeys() {
-  if (M5.BtnA.wasClicked()) lv_textarea_cursor_left(typeArea);
-  if (M5.BtnC.wasClicked()) lv_textarea_cursor_right(typeArea);
-  if (M5.BtnB.wasClicked()) typingClose(true);
+  if (input::clicked(input::LEFT)) lv_textarea_cursor_left(typeArea);
+  if (input::clicked(input::RIGHT)) lv_textarea_cursor_right(typeArea);
+  if (input::clicked(input::MIDDLE)) typingClose(true);
 }

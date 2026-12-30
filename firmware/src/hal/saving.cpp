@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "hal/saving.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "core/settings.h"
 #include "hal/power.h"
@@ -14,8 +14,7 @@ int saving() {
   if (!checked || millis() - checked > 10000) {  // the reading is a bus transfer
     checked = millis() | 1;
     int battery = batteryPercent();
-    bool charging = M5.Power.isCharging() == m5::Power_Class::is_charging;
-    level = charging || battery > 30 ? 0 : battery > 12 ? 1 : 2;
+    level = charging() || battery > 30 ? 0 : battery > 12 ? 1 : 2;
   }
   return level;
 }

@@ -3,6 +3,7 @@
 // Stand-ins for what needs a radio or a chip. The screen, the owl, the apps and the lights are the
 // firmware's own code; here Bluetooth and Wi-Fi are simply absent, and the battery is full.
 #include <Arduino.h>
+#include <M5Unified.h>
 #include <lvgl.h>
 #include <math.h>
 #include <stdlib.h>
@@ -56,11 +57,18 @@ void powerBegin() {}
 bool powerPoll(bool) { return false; }
 int batteryPercent() { return 100; }
 bool cableIn() { return true; }
+bool charging() { return false; }
+int batteryMillivolts() { return 0; }
+int batteryMilliamps() { return 0; }
 int powerWarning() { return -1; }
 void powerOffNow(bool) {}
 void powerRemember() {}
 void powerReport(Stream&) {}
+void powerRaw(Stream&) {}
 namespace board {
+void begin() { M5.begin(); }
+int speed() { return 240; }
+void setSpeed(int) {}
 const char* unitTag() { return "EMU"; }
 float chipTemperature() { return 35; }
 void powerOff() {}
@@ -92,6 +100,7 @@ void beatBands(float& bass, float& treble, float& loud) {
   loud = 0.7f;
 }
 void beatReport(Print&) {}
+bool micAnswers() { return false; }
 void recorderPoll() {}
 bool recStart() { return false; }
 void recStop() {}

@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/alarms.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <Preferences.h>
 #include <time.h>
 
+#include "hal/clock.h"
 #include "core/lists.h"
 #include "hal/fx.h"
 #include "core/state.h"
@@ -80,8 +81,7 @@ void alarmsBegin() {
     count = bytes / sizeof(Alarm);
   }
   p.end();
-  M5.Rtc.disableIRQ();  // the alarm that may have switched us on has done its job
-  M5.Rtc.clearIRQ();
+  clockWakeClear();  // the alarm that may have switched us on has done its job
 }
 
 void alarmsPoll() {
@@ -199,9 +199,7 @@ void alarmsArmWake() {
   time_t due = wall - t.tm_sec + best * 60;
   struct tm d;
   localtime_r(&due, &d);
-  m5::rtc_date_t date(d.tm_year + 1900, d.tm_mon + 1, d.tm_mday, d.tm_wday);
-  m5::rtc_time_t time_(d.tm_hour, d.tm_min, 0);
-  M5.Rtc.setAlarmIRQ(date, time_);
+  clockWakeAt(d);
 }
 
 bool alarmsDue() {

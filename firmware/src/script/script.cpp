@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "script/script.h"
+#include "hal/input.h"
+#include "hal/panel.h"
 #include "script/examples.h"
 
 #include <HTTPClient.h>
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <esp_system.h>
-#include <SD.h>
 #include <WiFiClientSecure.h>
 #include <atomic>
 
@@ -34,7 +35,7 @@ static SemaphoreHandle_t answered, logLock;
 static size_t used = 0;
 
 // An app's screen and finger. The script draws into `canvas`; flip() hands it over in `front`.
-static M5Canvas* canvas = nullptr;
+static Canvas* canvas = nullptr;
 static uint16_t* front = nullptr;
 static SemaphoreHandle_t frameLock;
 static bool isApp = false;
@@ -114,7 +115,7 @@ void scriptPoll() {
     sampled = millis();
     tiltWanted = false;
     float x = 0, y = 0, z = 1;
-    M5.Imu.getAccel(&x, &y, &z);
+    input::tilt(x, y, z, false);
     tiltX = x, tiltY = y, tiltZ = z;
   }
   if (!job.waiting) return;
@@ -126,7 +127,7 @@ void scriptPoll() {
     case Do::Action: bleAction(job.a.c_str()); break;
     case Do::Battery: job.number = batteryPercent(); break;
     case Do::Read: {
-      File f = storeReady() ? SD.open(dataPath(job.a)) : File();
+      File f = storeReady() ? disk().open(dataPath(job.a)) : File();
       job.number = (bool)f;
       job.b = "";
       while (f && f.available() && job.b.length() < BODY_LIMIT) job.b += (char)f.read();
@@ -134,7 +135,7 @@ void scriptPoll() {
       break;
     }
     case Do::Write: {
-      if (storeReady()) SD.mkdir("/owly/data");
+      if (storeReady()) disk().mkdir("/owly/data");
       job.number = storeReady() && storeWrite(dataPath(job.a), std::string(job.b.c_str(), job.b.length()));
       break;
     }
@@ -288,7 +289,7 @@ static int l_get(lua_State* L) { return web(L, false); }
 static int l_post(lua_State* L) { return web(L, true); }
 
 // ---------------------------------------------------------------- drawing, for apps
-static M5Canvas& screen(lua_State* L) {
+static Canvas& screen(lua_State* L) {
   if (!isApp || !canvas) luaL_error(L, "drawing works in apps: put the file in /owly/apps");
   return *canvas;
 }
@@ -304,32 +305,32 @@ static int l_cls(lua_State* L) {
   return 0;
 }
 static int l_fill(lua_State* L) {
-  M5Canvas& c = screen(L);
+  Canvas& c = screen(L);
   c.fillRoundRect(at(L, 1), at(L, 2), at(L, 3), at(L, 4), constrain(at(L, 6), 0, 100), colour(L, 5));
   return 0;
 }
 static int l_box(lua_State* L) {
-  M5Canvas& c = screen(L);
+  Canvas& c = screen(L);
   c.drawRoundRect(at(L, 1), at(L, 2), at(L, 3), at(L, 4), constrain(at(L, 6), 0, 100), colour(L, 5));
   return 0;
 }
 static int l_disc(lua_State* L) {
-  M5Canvas& c = screen(L);
+  Canvas& c = screen(L);
   c.fillCircle(at(L, 1), at(L, 2), constrain(at(L, 3), 0, 400), colour(L, 4));
   return 0;
 }
 static int l_circle(lua_State* L) {
-  M5Canvas& c = screen(L);
+  Canvas& c = screen(L);
   c.drawCircle(at(L, 1), at(L, 2), constrain(at(L, 3), 0, 400), colour(L, 4));
   return 0;
 }
 static int l_tri(lua_State* L) {  // a filled triangle: three points and a colour
-  M5Canvas& c = screen(L);
+  Canvas& c = screen(L);
   c.fillTriangle(at(L, 1), at(L, 2), at(L, 3), at(L, 4), at(L, 5), at(L, 6), colour(L, 7));
   return 0;
 }
 static int l_line(lua_State* L) {
-  M5Canvas& c = screen(L);
+  Canvas& c = screen(L);
   int x1 = at(L, 1), y1 = at(L, 2), x2 = at(L, 3), y2 = at(L, 4), width = constrain(at(L, 6, 1), 1, 40);
   uint32_t ink = colour(L, 5);
   if (width == 1) {
@@ -349,20 +350,19 @@ static int l_line(lua_State* L) {
   return 0;
 }
 static int l_text(lua_State* L) {  // text(x, y, words, colour, size 1-4, centred)
-  M5Canvas& c = screen(L);
-  static const lgfx::IFont* const fonts[] = {&fonts::DejaVu12, &fonts::DejaVu18, &fonts::DejaVu24, &fonts::DejaVu40};
+  Canvas& c = screen(L);
   const char* text = luaL_checkstring(L, 3);
   int x = at(L, 1), y = at(L, 2), size = constrain(at(L, 5, 2), 1, 4);
   uint32_t ink = colour(L, 4);
   bool centred = lua_toboolean(L, 6);
-  c.setFont(fonts[size - 1]);
+  c.setFont(canvasFont(size));
   c.setTextColor(ink);
-  c.setTextDatum(centred ? middle_center : top_left);
+  c.setTextDatum(centred ? CENTRE : TOP_LEFT);
   c.drawString(String(text).substring(0, 200).c_str(), x, y);
   return 0;
 }
 static int l_flip(lua_State* L) {  // show what was drawn
-  M5Canvas& c = screen(L);
+  Canvas& c = screen(L);
   static uint32_t last = 0;
   while (!stopping && !visible) vTaskDelay(pdMS_TO_TICKS(50));
   while (!stopping && millis() - last < 33) vTaskDelay(1);  // no faster than the screen can show
@@ -521,7 +521,7 @@ bool scriptRun(const String& file) { return start(FOLDER, file, false); }
 bool scriptRunApp(const String& file) {
   if (running && !background) return false;
   if (!canvas) {  // two pictures in external memory, made when the first app is opened
-    canvas = new M5Canvas(&M5.Display);
+    canvas = new Canvas(&panel::surface());
     canvas->setPsram(true);
     canvas->setColorDepth(16);
     front = (uint16_t*)ps_malloc(APP_W * APP_H * 2);
@@ -572,7 +572,7 @@ String scriptLog() {
 
 static int list(const char* folder, String* names, int most) {
   int n = 0;
-  File dir = storeReady() ? SD.open(folder) : File();
+  File dir = storeReady() ? disk().open(folder) : File();
   for (File f = dir ? dir.openNextFile() : File(); f && n < most; f = dir.openNextFile()) {
     String file = f.name();
     if (f.isDirectory() || !file.endsWith(".lua") || file.startsWith(".")) continue;

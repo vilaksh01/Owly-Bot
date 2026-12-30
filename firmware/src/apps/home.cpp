@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Home (a glance, plus three apps you choose) and the app gallery.
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <Preferences.h>
 #include <time.h>
 

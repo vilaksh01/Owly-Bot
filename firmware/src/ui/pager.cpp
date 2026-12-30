@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/pager.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
+
+#include "hal/panel.h"
 
 static const int WIDE = 320, TALL = 240;
 static const int TURN_AT = 80;           // dragged this far, the page turns
@@ -25,10 +27,10 @@ void pagerForget() { prepared = false; }
 bool pagerPrepared() { return prepared; }
 
 static void frame(int offset, int direction, int top, int height) {
-  M5.Display.startWrite();
-  M5.Display.pushImage(offset, top, WIDE, height, (const lgfx::swap565_t*)(here + top * WIDE));
-  M5.Display.pushImage(offset + direction * WIDE, top, WIDE, height, (const lgfx::swap565_t*)(there + top * WIDE));
-  M5.Display.endWrite();
+  panel::open();
+  panel::push(offset, top, WIDE, height, here + top * WIDE);
+  panel::push(offset + direction * WIDE, top, WIDE, height, there + top * WIDE);
+  panel::close();
 }
 
 int pagerRun(const PagerHooks& hooks, int startX, int direction, int top, int height) {

@@ -70,7 +70,7 @@ The checked ones fail `tools/check.py`. A reviewer looks for the rest.
 
 | Standard | What it means here | Where |
 |---|---|---|
-| Layers | Each layer uses only those below it. Logic with no hardware goes in `core/`, and anything that touches a chip goes in `hal/` | `check.py` layers, decision 1 |
+| Layers | Each layer uses only those below it. Logic with no hardware goes in `core/`, and only `hal/` names a chip or the board's library | `check.py` layers and hardware, decision 1 |
 | Tests | Test behaviour, not methods. A bug gets a test before the fix. Logic runs with sanitizers | `firmware/test/run.sh`, `test/` |
 | Build | `-Werror`, cppcheck, and a size under 90% of the update slot | `check.py` |
 | Style | `.clang-format` (Google style, 120 columns), `ruff format` and `ruff check` for Python 3.9 or newer with the standard library first, shellcheck, comments that say why | `.editorconfig`, `.clang-format` |

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The battery and the power button: the charging screen, warnings, the processor's speed and switching off.
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "core/settings.h"
+#include "hal/board.h"
+#include "hal/input.h"
 #include "hal/saving.h"
 #include "core/state.h"
 #include "hal/fx.h"
@@ -70,7 +72,7 @@ void powerViewPoll() {
     // on battery when it is only showing something, slowest when dark or saving.
     bool watching = saverRunning() || uiIdleMs() > 5000;
     int mhz = playModeActive() ? 240 : !uiScreenOn() || saving() ? 80 : !cableIn() && watching ? 160 : 240;
-    if ((int)getCpuFrequencyMhz() != mhz) setCpuFrequencyMhz(mhz);
+    if (board::speed() != mhz) board::setSpeed(mhz);
   }
   if (!chargeLayer) return;
   if (millis() - chargeAt > 2600 || st.ask.active) chargeClose();
@@ -156,7 +158,7 @@ void uiShowPowerMenu() {
 }
 
 void powerButtonPoll() {
-  bool held = M5.BtnPWR.wasHold(), clicked = M5.BtnPWR.wasClicked();
+  bool held = input::held(input::POWER), clicked = input::clicked(input::POWER);
   if (millis() < 3000) return;  // the press that switched it on
   if (held) {
     uiShowPowerMenu();
@@ -182,5 +184,5 @@ void powerButtonPoll() {
 bool chargeOpen() { return chargeLayer; }
 bool powerMenuOpen() { return powerLayer; }
 void powerMenuKeys() {  // the circles leave the power screen
-  if (!powerDue && (M5.BtnA.wasClicked() || M5.BtnB.wasClicked() || M5.BtnC.wasClicked())) powerMenuClose();
+  if (!powerDue && input::anyCircle(input::clicked)) powerMenuClose();
 }

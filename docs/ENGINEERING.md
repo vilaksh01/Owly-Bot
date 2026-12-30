@@ -63,7 +63,7 @@ handed out as one file ([decision 3](DECISIONS.md#3-the-computer-side-is-a-packa
 | Medium | The pages that show news, kept up to date against the same pages built from nothing, in the emulator | `test/emulator` | every change, in CI |
 | Medium | Messages no computer would send, made up by libFuzzer and given to the whole firmware in the emulator, with the memory and arithmetic checks on. An input that broke it is kept in `test/fuzz/found` and tried again each time | `make fuzz` | every change for a minute, in CI. Longer after a change to `protocol.cpp` |
 | Medium | The installers, note sync, the real hook command against a daemon with a stand-in link, the Lua examples in the simulator | `test/`, `tools/simulate.py --check` | every change |
-| Static | A `-Werror` build, cppcheck, layer rules, no function with more than 25 ways through it, size, fonts, design files, credit, the web page's script, doc links, secrets, ruff and shellcheck | `tools/check.py` | every change, in CI |
+| Static | A `-Werror` build, cppcheck, layer rules, no hardware named outside `hal/`, no function with more than 25 ways through it, size, fonts, design files, credit, the web page's script, doc links, secrets, ruff and shellcheck | `tools/check.py` | every change, in CI |
 | Real device | Pressing every screen over USB, checking `audit` for cut-off or overlapping text, reading a screenshot's QR code back, page build times | `make device` | before a release, by hand |
 
 How we write them:

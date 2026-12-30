@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/wallpaper.h"
 
-#include <M5Unified.h>
-#include <SD.h>
+#include <Arduino.h>
 
+#include "hal/canvas.h"
 #include "core/settings.h"
 #include "core/store.h"
 #include "ui/ui_kit.h"
@@ -28,7 +28,7 @@ void scan() {
   scanned = true;
   ownCount = 0;
   if (!storeReady()) return;
-  File folder = SD.open("/owly/wallpapers");
+  File folder = disk().open("/owly/wallpapers");
   if (!folder || !folder.isDirectory()) return;
   for (File f = folder.openNextFile(); f && ownCount < MAX_OWN; f = folder.openNextFile()) {
     String name = f.name(), lower = name;
@@ -45,7 +45,7 @@ void scan() {
 }
 
 // Designs made of the theme's colour and greys, so they follow the theme.
-void drawn(M5Canvas& c, int which) {
+void drawn(Canvas& c, int which) {
   uint32_t night = 0x0A0A0D;
   int r = SIGNAL >> 16 & 255, g = SIGNAL >> 8 & 255, b = SIGNAL & 255;
   auto accent = [&](float k) { return c.color888(10 + (r - 10) * k, 10 + (g - 10) * k, 13 + (b - 13) * k); };
@@ -85,13 +85,13 @@ void drawn(M5Canvas& c, int which) {
   }
 }
 
-bool picture(M5Canvas& c, const uint8_t* data, size_t length) {
+bool picture(Canvas& c, const uint8_t* data, size_t length) {
   // Zoom 0: scaled to fit the screen, keeping its shape.
-  return c.drawJpg(data, length, 0, 0, WALL_WIDTH, WALL_HEIGHT, 0, 0, 0.0f, 0.0f, lgfx::middle_center);
+  return c.drawJpg(data, length, 0, 0, WALL_WIDTH, WALL_HEIGHT, 0, 0, 0.0f, 0.0f, CENTRE);
 }
 
-bool ownPicture(M5Canvas& c, const String& name) {
-  File f = SD.open("/owly/wallpapers/" + name);
+bool ownPicture(Canvas& c, const String& name) {
+  File f = disk().open("/owly/wallpapers/" + name);
   if (!f) return false;
   size_t length = f.size();
   uint8_t* data = length && length <= MAX_FILE ? (uint8_t*)ps_malloc(length) : nullptr;
@@ -158,7 +158,7 @@ bool wallPaint(int choice, uint16_t* out) {
   if (!out) return false;
   memset(out, 0, PIXELS * 2);
   if (choice <= 0 || choice >= wallCount()) return false;
-  M5Canvas canvas;
+  Canvas canvas;
   canvas.setBuffer(out, WALL_WIDTH, WALL_HEIGHT, 16);
   if (choice <= DRAWN_COUNT) {
     drawn(canvas, choice - 1);

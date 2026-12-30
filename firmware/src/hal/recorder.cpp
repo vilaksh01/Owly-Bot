@@ -4,7 +4,6 @@
 
 #include <M5Unified.h>
 #include <atomic>
-#include <SD.h>
 #include <time.h>
 
 #include "hal/fx.h"
@@ -98,7 +97,7 @@ static String newName() {
   for (int i = 1; i < 1000; i++) {
     char s[32];
     snprintf(s, sizeof(s), "/owly/notes/note-%03d.wav", i);
-    if (!SD.exists(s)) return s;
+    if (!disk().exists(s)) return s;
   }
   return "/owly/notes/note.wav";
 }
@@ -115,9 +114,9 @@ bool recStart() {
     error = "Out of memory";
     return false;
   }
-  if (!SD.exists("/owly/notes")) SD.mkdir("/owly/notes");
+  if (!disk().exists("/owly/notes")) disk().mkdir("/owly/notes");
   notePath = newName();
-  file = SD.open(notePath, FILE_WRITE);
+  file = disk().open(notePath, FILE_WRITE);
   if (!file) {
     error = "The card refused the file";
     return false;
@@ -162,7 +161,7 @@ static void drain(int blocks) {
       Serial.printf("rec: card write failed (%u of %u at %u)\n", (unsigned)done, (unsigned)(n * 2), (unsigned)written);
       // A busy card refuses now and then. Reopen where we were; the ring keeps capturing.
       file.close();
-      file = SD.open(notePath, "r+");
+      file = disk().open(notePath, "r+");
       if (file) file.seek(44 + written);
       if (!file || ++failures > 5) {
         error = "The card stopped answering";
@@ -223,7 +222,7 @@ static uint32_t read32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 
 bool playStart(const String& file_) {
   if (running) return false;
   playStop();
-  sound = SD.open(file_);
+  sound = disk().open(file_);
   uint8_t h[12];
   if (!sound || sound.read(h, 12) != 12 || memcmp(h, "RIFF", 4)) return false;
   bool format = false;

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "core/state.h"
+#include "hal/canvas.h"
 #include "ui/app_icons.h"
 
-#include <M5Unified.h>
-#include <SD.h>
+#include <Arduino.h>
 
 #include "core/store.h"
 #include "ui/app_art.h"
@@ -28,7 +28,7 @@ struct Face {
 Face faces[APP_ICON_SLOTS];
 
 void readHeader(const String& path, Face& face) {
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!f) return;
   char line[LINE_LENGTH + 1];
   for (int n = 0; n < HEADER_LINES && f.available(); n++) {
@@ -66,13 +66,13 @@ bool acceptablePng(const uint8_t* data, size_t length) {
 
 // Decodes the picture over the disc colour and cuts it into a circle with a soft edge.
 bool decode(const uint8_t* data, size_t length, uint32_t disc, uint8_t* out) {
-  M5Canvas canvas;
+  Canvas canvas;
   canvas.setPsram(true);
   canvas.setColorDepth(16);
   if (!canvas.createSprite(APP_ICON_SIZE, APP_ICON_SIZE)) return false;
   canvas.fillScreen(canvas.color888(disc >> 16, disc >> 8, disc));
   bool ok = canvas.drawPng(data, length, 0, 0, APP_ICON_SIZE, APP_ICON_SIZE, 0, 0, 0.0f, 0.0f,
-                           lgfx::middle_center);  // zoom 0: fit, keeping the shape
+                           CENTRE);  // zoom 0: fit, keeping the shape
   canvas.releasePngMemory();
   if (ok) {
     const uint16_t* from = (const uint16_t*)canvas.getBuffer();
@@ -93,7 +93,7 @@ bool decode(const uint8_t* data, size_t length, uint32_t disc, uint8_t* out) {
 }
 
 bool readPicture(const String& path, uint32_t disc, Face& face) {
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!f) return false;
   size_t length = f.size();
   uint8_t* data = length && length <= MAX_FILE ? (uint8_t*)ps_malloc(length) : nullptr;
@@ -124,13 +124,13 @@ void load(Face& face, const String& file, uint32_t disc) {
   String base = String("/owly/apps/") + file.substring(0, file.lastIndexOf('.'));
   readHeader(String("/owly/apps/") + file, face);
   uint32_t behind = face.colour >= 0 ? (uint32_t)face.colour : disc;
-  if (SD.exists(base + ".png")) face.picture = readPicture(base + ".png", behind, face);
+  if (disk().exists(base + ".png")) face.picture = readPicture(base + ".png", behind, face);
 }
 
 }  // namespace
 
 String appAuthor(const String& path) {  // "-- by: nightjar" in the comments at the top
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!f) return String();
   char line[LINE_LENGTH + 1];
   String by;

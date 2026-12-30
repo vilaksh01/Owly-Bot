@@ -30,6 +30,9 @@ static void keepDrain() {
 
 int batteryPercent() { return gauge.shown < 0 ? 0 : gauge.shown; }
 bool cableIn() { return plugged; }
+bool charging() { return M5.Power.isCharging() == m5::Power_Class::is_charging; }
+int batteryMillivolts() { return M5.Power.getBatteryVoltage(); }
+int batteryMilliamps() { return M5.Power.getBatteryCurrent(); }
 
 void powerRemember() {
   if (gauge.shown < 0 || gauge.shown == saved) return;
@@ -41,7 +44,7 @@ void powerRemember() {
 
 // The current check keeps the 5 V output for the lights from looking like a charger.
 static bool cableNow(float ma) {
-  return M5.Power.isCharging() == m5::Power_Class::is_charging || (M5.Power.getVBUSVoltage() > 4500 && ma > -20);
+  return charging() || (M5.Power.getVBUSVoltage() > 4500 && ma > -20);
 }
 
 static void sample() {
@@ -94,6 +97,12 @@ int powerWarning() {
   int now = level <= 1 && gauge.rest < 3350 ? 0 : level <= 10 ? 10 : level <= 20 ? 20 : -1;
   if (now < 0 || (warning >= 0 && now >= warning)) return -1;
   return warning = now;
+}
+
+void powerRaw(Stream& out) {
+  out.printf("vbus=%d mV bat=%d%% %d mV current=%d mA charging=%d\n", M5.Power.getVBUSVoltage(),
+             (int)M5.Power.getBatteryLevel(), M5.Power.getBatteryVoltage(), (int)M5.Power.getBatteryCurrent(),
+             (int)M5.Power.isCharging());
 }
 
 void powerReport(Stream& out) {

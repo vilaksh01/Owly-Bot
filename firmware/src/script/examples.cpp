@@ -3,7 +3,6 @@
 #include "script/examples.h"
 
 #include <Arduino.h>
-#include <SD.h>
 
 #include "core/store.h"
 
@@ -243,12 +242,12 @@ static int bundled(const String& firstLine) {
 // Fills a new folder. Later, only replaces a file that still says it is an older bundled one:
 // what you have edited or deleted stays that way.
 static void writeExamples(const char* folder, const char* const examples[][2], int count) {
-  bool made = !SD.exists(folder);
-  if (made) SD.mkdir(folder);
+  bool made = !disk().exists(folder);
+  if (made) disk().mkdir(folder);
   for (int i = 0; i < count; i++) {
     String path = String(folder) + "/" + examples[i][0];
     if (!made) {
-      File old = SD.open(path);
+      File old = disk().open(path);
       if (!old) continue;  // deleted: it stays deleted
       bool empty = !old.size();  // nothing of yours to lose, so it is put back
       int have = empty ? 0 : bundled(old.readStringUntil('\n'));

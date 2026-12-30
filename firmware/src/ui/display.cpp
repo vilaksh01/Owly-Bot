@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "core/sent_rows.h"
+#include "hal/panel.h"
 #include "hal/fx.h"
 #include "ui/display.h"
 #include "ui/edge_glow.h"
@@ -36,23 +37,23 @@ static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
       for (int x = 0; x < w; x++) to[x] = __builtin_bswap16(from[x]);
     }
   // The other buffer may still be on its way, and is drawn into next. Sending would wait for it; skipping must too.
-  M5.Display.waitDMA();
+  panel::wait();
   if (sendingAll) sentRows.forget();
   rowsDrawn += h, secondDrawn += h;
   int first, count;
   for (int from = 0; sentRows.next((const uint16_t*)px, a->x1, a->y1, w, h, from, first, count); from = first + count) {
-    if (M5.Display.getStartCount() == 0) M5.Display.startWrite();
-    M5.Display.pushImageDMA(a->x1, a->y1 + first, w, count, (const lgfx::swap565_t*)px + first * w);
+    if (!panel::isOpen()) panel::open();
+    panel::send(a->x1, a->y1 + first, w, count, (const uint16_t*)px + first * w);
     rowsSent += count, secondSent += count;
   }
-  if (lv_display_flush_is_last(d) && M5.Display.getStartCount()) {  // give the bus back: the SD card shares it
-    M5.Display.waitDMA();
-    M5.Display.endWrite();
+  if (lv_display_flush_is_last(d) && panel::isOpen()) {  // give the bus back: the SD card shares it
+    panel::wait();
+    panel::close();
   }
   lv_display_flush_ready(d);
 }
 
-static void waitFlush(lv_display_t*) { M5.Display.waitDMA(); }
+static void waitFlush(lv_display_t*) { panel::wait(); }
 
 void displayBegin() {
   lv_display_t* d = lv_display_create(320, 240);
@@ -76,7 +77,7 @@ void displaySendAll(bool all) { sendingAll = all; }
 
 void displayNow() {
   lv_refr_now(nullptr);
-  M5.Display.waitDMA();
+  panel::wait();
 }
 
 void displayAside(uint16_t* into) {
@@ -110,14 +111,14 @@ DisplayRows displaySecond() {
 void displaySlide(const uint16_t* picture, int direction) {
   const uint32_t lasts = 160;
   uint32_t start = millis();
-  M5.Display.startWrite();
+  panel::open();
   for (float p = 0; p < 1;) {
     p = min(1.0f, (millis() - start + 12) / (float)lasts);
     float eased = 1 - (1 - p) * (1 - p) * (1 - p);
     int shown = max(1, (int)(eased * 320));
-    M5.Display.pushImage(direction > 0 ? 320 - shown : shown - 320, 0, 320, 240, (const lgfx::swap565_t*)picture);
+    panel::push(direction > 0 ? 320 - shown : shown - 320, 0, 320, 240, picture);
     fxBuzzPoll();
   }
-  M5.Display.endWrite();
+  panel::close();
   sentRows.forget();
 }

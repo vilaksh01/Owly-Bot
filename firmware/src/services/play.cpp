@@ -3,11 +3,11 @@
 #include "services/play.h"
 
 #include <ArduinoJson.h>
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <Preferences.h>
-#include <SD.h>
 #include <nvs.h>
 
+#include "hal/input.h"
 #include "core/pointer.h"
 #include "core/state.h"
 #include "core/store.h"
@@ -103,7 +103,7 @@ String playGame() { return game; }
 static void remember() {
   if (!storeReady() || !game.length()) return;
   JsonDocument d;
-  File f = SD.open("/owly/games.json");
+  File f = disk().open("/owly/games.json");
   if (f) deserializeJson(d, f);
   f.close();
   d[game]["object"] = (int)object;
@@ -119,8 +119,8 @@ void playSetGame(const String& name) {
   game = name;
   game.trim();
   object = playRecognise(game);
-  if (storeReady() && SD.exists("/owly/games.json")) {
-    File f = SD.open("/owly/games.json");
+  if (storeReady() && disk().exists("/owly/games.json")) {
+    File f = disk().open("/owly/games.json");
     JsonDocument d;
     if (f && !deserializeJson(d, f) && d[game].is<JsonObject>())
       object = (PlayObject)((d[game]["object"] | (int)object) % (int)PlayObject::COUNT);
@@ -176,8 +176,7 @@ static void flick(Flick f, uint32_t now) {
 
 static void sense(uint32_t now) {
   float ax, ay, az, gx, gy, gz;
-  M5.Imu.update();
-  if (!M5.Imu.getAccel(&ax, &ay, &az) || !M5.Imu.getGyro(&gx, &gy, &gz)) return;
+  if (!input::tilt(ax, ay, az) || !input::turning(gx, gy, gz)) return;
 
   float pitch = atan2f(az, ay);
   if (!centred) {  // however you are holding it now is "straight ahead"
@@ -375,7 +374,7 @@ void playPoll() {
   static bool paused = false;
   bool away = !uiScreenOn() || uiCovered();
   if (away || paused) {
-    paused = away || M5.Touch.getCount() || M5.BtnA.isPressed() || M5.BtnB.isPressed() || M5.BtnC.isPressed();
+    paused = away || input::fingers() || input::anyCircle(input::isDown);
     release();
     return;
   }
@@ -383,14 +382,14 @@ void playPoll() {
   if (playOutput() != PlayOutput::Mouse)
     sense(now);  // the mouse is all finger: leave the sensor, and its share of the bus, alone
 
-  bool right = M5.BtnC.isPressed(), left = M5.BtnA.isPressed();
+  bool right = input::isDown(input::RIGHT), left = input::isDown(input::LEFT);
   if (object == PlayObject::Cue) {  // hold Pull (or the right circle) to draw back, twist for spin, let go
     if (right || pullHeld) {
       if (!state.drawing) state.power = state.spin = 0;
       state.drawing = true;
       state.power = fminf(1.0f, state.power + 0.009f);
       float gx, gy, gz;
-      if (M5.Imu.getGyro(&gx, &gy, &gz)) state.spin = limit(state.spin - gz * 0.00015f);
+      if (input::turning(gx, gy, gz)) state.spin = limit(state.spin - gz * 0.00015f);
       right = false;
     } else if (state.drawing) {
       state.drawing = false;

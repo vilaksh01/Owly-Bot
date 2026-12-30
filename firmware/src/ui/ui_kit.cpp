@@ -4,7 +4,7 @@
 #include "ui/emoji.h"
 #include "core/lang.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <time.h>
 
 #include "hal/fx.h"

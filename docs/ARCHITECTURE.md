@@ -6,7 +6,7 @@ start at `src`, for example `#include "core/state.h"`.
 | Folder | Holds | May use |
 | --- | --- | --- |
 | `core/` | State, settings, storage (`storeRead`, `storeWrite`), lists, notes, text rules, calculator, translations, the owl's mind, the weather and place, cards, tilt-to-pointer maths, beat detection, PNG writing: no screen, no radio. Whatever needs no hardware lives here so `firmware/test/run.sh` can test it on a computer | `core` |
-| `hal/` | The board: power, speaker, lights, vibration, microphone (and the beat listener), storage volumes, updates. **A port changes this folder and a pin table** ([PORTING.md](PORTING.md)) | `core` |
+| `hal/` | The board: screen, touch, buttons, motion, clock chip, card, power, speaker, lights, vibration, microphone (and the beat listener), updates. Nothing else names a chip or the board's library, so **a port changes this folder** ([PORTING.md](PORTING.md)) | `core` |
 | `net/` | Bluetooth, Wi-Fi and the time | `core`, `hal` |
 | `services/` | Message handling, the web page, alarms and reminders, the owl's life, folder sync, apps sent from a computer, screenshots, Play mode: turns events into changes | `core`, `hal`, `net`, `ui`, `script` |
 | `ui/` | The shell (`ui.cpp`: navigation, the circles, sleep) and a file for each thing that lies over a page; widgets, fonts, header, finger paging, screensaver, wallpaper | `core`, `hal`, `net`, `services` |
@@ -34,7 +34,7 @@ start at `src`, for example `#include "core/state.h"`.
 Colours come from the theme (`pal`, `SIGNAL`): no literal colours in apps, so every theme works.
 Check a new screen with the `audit` serial command; it names text that is cut off or overlaps.
 
-`tools/check.py` enforces the table above, with no exceptions.
+`tools/check.py` enforces the table above, and that only `hal/` uses the board's library, with no exceptions.
 
 ## How a lower layer reaches a higher one
 
@@ -45,6 +45,7 @@ It does not. `main.cpp` hands it what it needs when it starts:
 | `uiBegin(APPS_LIST)` | The apps, and the few things the shell asks of them (`Apps` in `ui/app.h`) |
 | `bleBegin({...})` | What to do with a line from a computer, a lost link and a message |
 | `netBegin(WEB_PAGE)` | The web page, so that Wi-Fi knows nothing about it |
+| `storeBegin(CARD)` | The drive that files are kept on |
 | `scriptBegin(stayAwake)`, `fxBegin(uiWake)` | How to keep the screen on |
 
 ## The computer side
@@ -70,7 +71,7 @@ sound, a Lua program, the panel) get what they need through a queue, an atomic o
 
 ## Weak spots
 
-- `ui/`, `apps/`, `services/` and `core/` still call M5Unified for the screen, touch and clock ([PORTING.md](PORTING.md)).
+- Every screen is laid out for 320 x 240 ([PORTING.md](PORTING.md)).
 
 ## Tests
 

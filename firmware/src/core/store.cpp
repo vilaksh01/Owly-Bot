@@ -3,9 +3,6 @@
 #include "core/store.h"
 
 #include <ArduinoJson.h>
-#include <M5Unified.h>
-#include <SD.h>
-#include <SPI.h>
 #include <time.h>
 
 #include <vector>
@@ -19,6 +16,7 @@ static const size_t SOUND_LIMIT = 300 * 1024;
 static bool ready = false, saveMessages = false, usageDirty = false;
 static uint32_t usageChangedAt = 0;
 static std::vector<String> importantWords, quietApps;
+static const Drive* drive = nullptr;
 static JsonDocument names;  // address -> the name you gave it
 
 static void useDefaults() {
@@ -44,11 +42,11 @@ static void writeConfig() {
 static void loadConfig() {
   const char* path = "/owly/config.json";
   JsonDocument d;
-  if (!SD.exists(path)) {  // write the defaults so there is something to edit
+  if (!disk().exists(path)) {  // write the defaults so there is something to edit
     writeConfig();
     return;
   }
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!deserializeJson(d, f)) {
     readList(d["vip_words"], importantWords);
     readList(d["quiet_apps"], quietApps);
@@ -83,20 +81,20 @@ static String quoted(String s) {
 
 static void append(const String& path, const String& line) {
   if (!ready) return;
-  File f = SD.open(path, FILE_APPEND);
+  File f = disk().open(path, FILE_APPEND);
   if (!f) return;
   f.println(line);
   size_t size = f.size();
   f.close();
   if (size > LOG_LIMIT) {
-    SD.remove(path + ".old");
-    SD.rename(path, path + ".old");
+    disk().remove(path + ".old");
+    disk().rename(path, path + ".old");
   }
 }
 
 static void loadUsage() {
-  if (!SD.exists("/owly/usage.json")) return;
-  File f = SD.open("/owly/usage.json");
+  if (!disk().exists("/owly/usage.json")) return;
+  File f = disk().open("/owly/usage.json");
   if (!f) return;
   JsonDocument d;
   if (deserializeJson(d, f)) { f.close(); return; }
@@ -148,43 +146,46 @@ static void saveUsage() {
 
 void storeRemount() {  // a card stuck busy answers again once it is selected afresh
   if (!ready) return;
-  SD.end();
-  ready = SD.begin(M5.getPin(m5::pin_name_t::sd_spi_cs), SPI, 20000000);
+  ready = drive->mount();
 }
 
-void storeBegin() {
+void storeBegin(const Drive& given) {
   useDefaults();
-  int cs = M5.getPin(m5::pin_name_t::sd_spi_cs);
-  SPI.begin(M5.getPin(m5::pin_name_t::sd_spi_sclk), M5.getPin(m5::pin_name_t::sd_spi_cipo),
-            M5.getPin(m5::pin_name_t::sd_spi_copi), cs);
-  ready = SD.begin(cs, SPI, 20000000);  // never formats
+  drive = &given;
+  ready = drive->mount();
   if (!ready) {
     Serial.println("sd: no card, or not FAT32");
     return;
   }
-  if (SD.exists("/companion") && !SD.exists("/owly")) SD.rename("/companion", "/owly");  // older builds
-  SD.mkdir("/owly");
-  SD.mkdir("/owly/sounds");
-  SD.mkdir("/owly/wallpapers");
+  if (disk().exists("/companion") && !disk().exists("/owly")) disk().rename("/companion", "/owly");  // older builds
+  disk().mkdir("/owly");
+  disk().mkdir("/owly/sounds");
+  disk().mkdir("/owly/wallpapers");
   loadConfig();
   loadUsage();
-  if (SD.exists("/owly/names.json")) {
-    File f = SD.open("/owly/names.json");
+  if (disk().exists("/owly/names.json")) {
+    File f = disk().open("/owly/names.json");
     if (f && deserializeJson(names, f)) names.clear();
     f.close();
   }
   uint32_t counting = millis();
-  (void)SD.usedBytes();  // the first count of the free space reads the card's table; later ones are quick, so it is paid here, once
-  Serial.printf("sd: ready, %llu MB (free space counted in %u ms)\n", SD.cardSize() / (1024 * 1024), (unsigned)(millis() - counting));
+  (void)drive->used();  // the first count of the free space reads the card's table; later ones are quick, so it is paid here, once
+  Serial.printf("sd: ready, %llu MB (free space counted in %u ms)\n", drive->size() / (1024 * 1024), (unsigned)(millis() - counting));
 }
 
+fs::FS& disk() {
+  static fs::FS none{fs::FSImplPtr()};
+  return drive ? drive->files : none;
+}
+uint64_t storeRoom() { return ready ? drive->room() : 0; }
+uint64_t storeUsed() { return ready ? drive->used() : 0; }
 bool storeReady() { return ready; }
 void storePretendNoCard() { ready = false; }
 
 bool storeRead(const String& path, std::string& out, size_t limit) {
   out.clear();
   if (!ready) return false;
-  File f = SD.open(path);
+  File f = disk().open(path);
   if (!f || f.isDirectory() || f.size() > limit) return false;
   size_t want = f.size(), got = 0;
   out.resize(want);
@@ -201,7 +202,7 @@ bool storeWrite(const String& path, const std::string& text) {
   if (!ready) return false;
   String draft = path + ".new";
   for (int attempt = 1; attempt <= 3; attempt++) {
-    File f = SD.open(draft, FILE_WRITE);
+    File f = disk().open(draft, FILE_WRITE);
     if (!f) continue;
     bool whole = f.write((const uint8_t*)text.data(), text.size()) == text.size();
     f.close();  // where a buffered write really happens, and fails without saying so
@@ -210,12 +211,12 @@ bool storeWrite(const String& path, const std::string& text) {
       Serial.printf("sd: %s did not reach the card (attempt %d)\n", path.c_str(), attempt);
       continue;
     }
-    if (SD.exists(path)) SD.remove(path);
+    if (disk().exists(path)) disk().remove(path);
     for (int n = 0; n < 3; n++)
-      if (SD.rename(draft, path)) return true;
+      if (disk().rename(draft, path)) return true;
     return false;  // the draft stays, so the text is not lost
   }
-  SD.remove(draft);
+  disk().remove(draft);
   return false;
 }
 
@@ -232,7 +233,7 @@ void storeFlush() {
 
 String storeSummary() {
   if (!ready) return "No card (or not FAT32)";
-  return String((uint32_t)((SD.cardSize() + 500000000ULL) / 1000000000ULL)) + " GB, folder /owly";
+  return String((uint32_t)((drive->size() + 500000000ULL) / 1000000000ULL)) + " GB, folder /owly";
 }
 
 bool storeImportant(const String& text) {
@@ -301,8 +302,8 @@ void storeSetDeviceName(const String& id, const String& name) {
 const uint8_t* storeSound(const char* name, size_t& length) {
   if (!ready) return nullptr;
   String path = String("/owly/sounds/") + name + ".wav";
-  if (!SD.exists(path)) return nullptr;
-  File f = SD.open(path);
+  if (!disk().exists(path)) return nullptr;
+  File f = disk().open(path);
   if (!f) return nullptr;
   length = f.size();
   uint8_t* data = length && length <= SOUND_LIMIT ? (uint8_t*)ps_malloc(length) : nullptr;

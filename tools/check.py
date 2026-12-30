@@ -40,6 +40,11 @@ MAY_USE = {
     "apps": {"core", "hal", "net", "services", "ui", "apps", "script"},
     "script": {"core", "hal", "net", "script"},
 }
+# What only hal/ may name: the board's library, its drivers and its pins. The radios are in net/.
+HARDWARE = re.compile(
+    r"\bM5\.|\bm5::|\blgfx\b|\bfonts::|\bM5(?:Unified|GFX|Canvas)\b|\bSD\.|<(?:SD|SPI|Wire|driver/\w+)\.h>"
+    r"|\b(?:[gs]etCpuFrequencyMhz|digital(?:Read|Write)|analog(?:Read|Write)|pinMode|esp_(?:light|deep)_sleep\w*)\b"
+)
 SECRETS = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY|sk-ant-[\w-]{20}|AIza[\w-]{30}|gh[pousr]_[A-Za-z0-9]{30}|AKIA[0-9A-Z]{16}"
 )
@@ -97,6 +102,20 @@ def layers():
         for include, other in re.findall(r'#include "(([a-z_]+)/[^"]+)"', path.read_text(encoding="utf-8")):
             if other in MAY_USE and other not in may_use:
                 wrong.append(f"{where} may not include {include}")
+    return wrong
+
+
+def hardware():
+    """Only `hal/` talks to the board and the libraries that drive it, so a port changes one folder. No exceptions."""
+    wrong = []
+    for path in sorted(SRC.rglob("*")):
+        name = path.relative_to(ROOT).as_posix()
+        if path.suffix not in (".cpp", ".h") or path.is_relative_to(SRC / "hal") or name.startswith(GENERATED):
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            found = HARDWARE.search(line.split("//")[0])
+            if found:
+                wrong.append(f"{name}:{number} uses {found[0].strip()}: ask hal/ for it")
     return wrong
 
 
@@ -302,6 +321,7 @@ def static_analysis():
 # Each with the program it cannot run without. CI has them all (OWLY_ALL_CHECKS), and there a missing one is a failure.
 QUICK = (
     (layers, None),
+    (hardware, None),
     (secrets, "git"),
     (headers, "git"),
     (credit, None),

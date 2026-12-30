@@ -16,3 +16,4 @@ float beatPulse(uint32_t now, uint32_t late = 0);
 // What the room sounds like, each 0 to 1 against its own loudest lately; all 0 when nothing is heard.
 void beatBands(float& bass, float& treble, float& loud);
 void beatReport(Print& out);  // for the `beat` test command over USB
+bool micAnswers();            // starts and stops it, for the same tests

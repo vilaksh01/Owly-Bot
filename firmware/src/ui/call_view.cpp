@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // A call on the iPhone. The sound stays there; Owly shows who it is and can answer or end it.
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "core/settings.h"
+#include "hal/input.h"
 #include "hal/saving.h"
 #include "core/state.h"
 #include "hal/fx.h"
@@ -133,12 +134,12 @@ void callPoll() {
   stayAwake();
   // A finger or a circle already down when the call arrived must not answer it.
   if (!callArmed) {
-    callArmed = millis() - callOpened > 700 && !M5.Touch.getCount();
+    callArmed = millis() - callOpened > 700 && !input::fingers();
     return;
   }
-  if (M5.BtnA.wasClicked() && st.call.ringing) onDecline(nullptr);
-  else if (M5.BtnC.wasClicked() && st.call.ringing) onAccept(nullptr);
-  else if (M5.BtnB.wasClicked()) callHidden = true;
+  if (input::clicked(input::LEFT) && st.call.ringing) onDecline(nullptr);
+  else if (input::clicked(input::RIGHT) && st.call.ringing) onAccept(nullptr);
+  else if (input::clicked(input::MIDDLE)) callHidden = true;
 }
 
 bool callOpen() { return callLayer; }

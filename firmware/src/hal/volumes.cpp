@@ -3,7 +3,6 @@
 #include "hal/volumes.h"
 
 #include <Preferences.h>
-#include <SD.h>
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 
@@ -87,7 +86,7 @@ void volumesPoll() {
     for (uint64_t& f : found) f = 0;
   }
   if (!scanning) {
-    scanning = SD.open(FOLDERS[stage]);
+    scanning = disk().open(FOLDERS[stage]);
     if (!scanning || !scanning.isDirectory()) {  // no such folder yet
       scanning = File();
       if (++stage >= FOLDER_COUNT) finishCount();
@@ -118,8 +117,8 @@ Volume volumeCard() {
   cached = Volume();
   if (!ready) return cached;
   cached.present = true;
-  cached.total = SD.totalBytes();
-  uint64_t used = SD.usedBytes();  // the card's own free count: quick once it has been read
+  cached.total = storeRoom();
+  uint64_t used = storeUsed();  // the card's own free count: quick once it has been read
   uint64_t notes = settled[0], apps = settled[1] + settled[2], media = settled[3] + settled[4];
   uint64_t known = notes + apps + media;
   cached.parts[cached.count++] = {"Voice notes", notes};

@@ -22,7 +22,7 @@ static uint32_t shade(uint32_t rgb, float k) {
   return (uint32_t)((rgb >> 16 & 255) * k) << 16 | (uint32_t)((rgb >> 8 & 255) * k) << 8 | (uint32_t)((rgb & 255) * k);
 }
 
-static uint32_t ink(M5Canvas& c, uint32_t rgb) { return c.color888(rgb >> 16, rgb >> 8 & 255, rgb & 255); }
+static uint32_t ink(Canvas& c, uint32_t rgb) { return c.color888(rgb >> 16, rgb >> 8 & 255, rgb & 255); }
 
 // A blink that starts at `from` and takes 160 ms: 1 before and after, 0 half way.
 static float blinkAt(uint32_t age, uint32_t from) {
@@ -31,7 +31,7 @@ static float blinkAt(uint32_t age, uint32_t from) {
 
 // A hooked beak seen from the front: round at the top, sides that draw in to a point, and the
 // right half in shade. Drawn a row at a time so its edges stay smooth.
-static void beakShape(M5Canvas& c, int cx, int top, int wide, int tall, uint32_t colour) {
+static void beakShape(Canvas& c, int cx, int top, int wide, int tall, uint32_t colour) {
   for (int row = 0; row < tall; row++) {
     float t = (row + 0.5f) / tall, half = wide / 2.0f;
     if (t < 0.22f) half *= sqrtf(1 - (0.22f - t) * (0.22f - t) / 0.0484f);
@@ -46,7 +46,7 @@ static void beakShape(M5Canvas& c, int cx, int top, int wide, int tall, uint32_t
   }
 }
 
-static void drawEye(M5Canvas& c, int side, int x, int y, const Eye& eye, float lookX, float lookY, uint32_t age) {
+static void drawEye(Canvas& c, int side, int x, int y, const Eye& eye, float lookX, float lookY, uint32_t age) {
   if (eye.open < 0.25f) {  // shut: a curved lid, so it still reads as an eye
     if (eye.shut > 0) c.fillArc(x, y + 20, 42, 50, 220, 320, ink(c, EYE_WHITE));
     else c.fillArc(x, y - 20, 42, 50, 40, 140, ink(c, EYE_WHITE));
@@ -214,13 +214,13 @@ static void holdFace(Face& face, Mood mood, uint32_t age, float blink) {
   }
 }
 
-static void sweat(M5Canvas& c, uint32_t age) {
+static void sweat(Canvas& c, uint32_t age) {
   int fall = age / 14 % 46;
   c.fillSmoothCircle(302, 36 + fall, 7, ink(c, EYE_WHITE));
   c.fillTriangle(295, 34 + fall, 309, 34 + fall, 302, 18 + fall, ink(c, EYE_WHITE));
 }
 
-static void headphones(M5Canvas& c, uint32_t age, int y, int shake) {  // and notes drifting off
+static void headphones(Canvas& c, uint32_t age, int y, int shake) {  // and notes drifting off
   uint32_t cups = ink(c, shade(SIGNAL, 0.85f)), band = ink(c, shade(SIGNAL, 0.6f));
   for (int side = -1; side <= 1; side += 2) {
     int cx = 160 + side * 148 + shake;
@@ -238,7 +238,7 @@ static void headphones(M5Canvas& c, uint32_t age, int y, int shake) {  // and no
   }
 }
 
-static void bolt(M5Canvas& c, uint32_t age) {  // it pulses while the owl drinks
+static void bolt(Canvas& c, uint32_t age) {  // it pulses while the owl drinks
   float k = 1 + 0.12f * sinf(age / 160.0f);
   int bx = 274, by = 14;
   uint32_t green = ink(c, GO_GREEN);
@@ -246,7 +246,7 @@ static void bolt(M5Canvas& c, uint32_t age) {  // it pulses while the owl drinks
   c.fillTriangle(bx + 2 * k, by + 28 * k, bx + 18 * k, by + 28 * k, bx - 4 * k, by + 66 * k, green);
 }
 
-static void emptyBattery(M5Canvas& c, uint32_t age) {  // a sliver left, blinking
+static void emptyBattery(Canvas& c, uint32_t age) {  // a sliver left, blinking
   uint32_t red = ink(c, SIGNAL);
   c.drawRoundRect(256, 10, 46, 24, 5, red);
   c.drawRoundRect(257, 11, 44, 22, 4, red);
@@ -254,7 +254,7 @@ static void emptyBattery(M5Canvas& c, uint32_t age) {  // a sliver left, blinkin
   if (age / 450 % 2 == 0) c.fillRect(261, 15, 9, 14, red);
 }
 
-static void sparkles(M5Canvas& c, uint32_t age) {
+static void sparkles(Canvas& c, uint32_t age) {
   for (int i = 0; i < 5; i++) {  // sparkles that come and go
     int phase = (age / 140 + i * 3) % 12;
     if (phase > 6) continue;
@@ -266,7 +266,7 @@ static void sparkles(M5Canvas& c, uint32_t age) {
   }
 }
 
-static void snores(M5Canvas& c, uint32_t age) {
+static void snores(Canvas& c, uint32_t age) {
   for (int i = 0; i < 3; i++) {  // Zs that drift up and away, one after another
     float rise = fmodf((age - 1400) / 2400.0f + i / 3.0f, 1.0f), size = 12 + rise * 12;
     int zx = 190 + rise * 90, zy = 46 - rise * 42;
@@ -277,7 +277,7 @@ static void snores(M5Canvas& c, uint32_t age) {
   }
 }
 
-void owlFaceDraw(OwlFace& f, M5Canvas& c, uint32_t now, float dt) {
+void owlFaceDraw(OwlFace& f, Canvas& c, uint32_t now, float dt) {
   Mood mood = owlMood();
   uint32_t age = now - owlMoodAt();
   lookAround(f, now, dt);

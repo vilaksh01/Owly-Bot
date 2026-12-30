@@ -5,7 +5,7 @@
 
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>

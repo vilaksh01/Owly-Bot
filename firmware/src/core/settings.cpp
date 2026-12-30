@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "core/settings.h"
 
-#include <M5Unified.h>
+#include <Arduino.h>
 #include <Preferences.h>
 #include "core/friend_card.h"
 

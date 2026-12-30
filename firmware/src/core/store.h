@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #pragma once
 #include <Arduino.h>
+#include <FS.h>
 
 #include <string>
 
-// The microSD card. Everything lives in /owly; nothing else on the card is touched,
+// The microSD card, or whatever drive the board has. Everything lives in /owly; nothing else on the card is touched,
 // and the card is never formatted. The device works without one.
 //
 //   config.json     yours to edit: important words, apps that never buzz, message history
@@ -15,7 +16,17 @@
 //   messages.csv    message history, only if "save_messages" is true
 //   sounds/x.wav    replaces a built-in tone (names are in fx.cpp)
 
-void storeBegin();
+struct Drive {
+  fs::FS& files;
+  bool (*mount)();  // and again, when it has stopped answering
+  uint64_t (*size)();
+  uint64_t (*room)();  // of that, for files
+  uint64_t (*used)();
+};
+void storeBegin(const Drive& drive);
+fs::FS& disk();  // the drive's files. Without one it is empty, and takes nothing
+uint64_t storeRoom();
+uint64_t storeUsed();
 void storePoll();
 void storeFlush();  // write what is waiting, before switching off
 String storeSummary();  // for the Settings screen

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Voice notes: record, list, listen, delete.
-#include <SD.h>
 
 #include <algorithm>
 #include <vector>
@@ -72,7 +71,7 @@ static void onPlayPause(lv_event_t*) {
 
 static void onDelete(lv_event_t*) {
   playStop();
-  SD.remove(chosen);
+  disk().remove(chosen);
   listening = false;
   toast("Deleted", title(chosen), SIGNAL);
   rebuildPage();
@@ -110,7 +109,7 @@ static void recording(lv_obj_t* scr) {
 
 static void player(lv_obj_t* scr) {
   label(scr, title(chosen), &owlyFont20, pal->text, 16, 40, 290);
-  File f = SD.open(chosen);
+  File f = disk().open(chosen);
   uint32_t total = f ? wavMillis(f.size()) : 0;
   f.close();
   label(scr, clockOf(total), &owlyFont12, pal->dim, 16, 68);
@@ -135,7 +134,7 @@ static void overview(lv_obj_t* scr) {
   notes.clear();
   std::vector<uint32_t> sizes;
   if (storeReady()) {
-    File dir = SD.open("/owly/notes");
+    File dir = disk().open("/owly/notes");
     std::vector<std::pair<String, uint32_t>> found;
     for (File f = dir ? dir.openNextFile() : File(); f && found.size() < 200; f = dir.openNextFile()) {
       String name = f.name();

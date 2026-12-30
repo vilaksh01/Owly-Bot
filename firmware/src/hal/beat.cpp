@@ -80,3 +80,9 @@ void beatReport(Print& out) {
   out.printf("beat: listening=%d level=%d bpm=%.0f pulse=%.2f wanted=%d wait=%dms refused=%u\n", open, finder.level(), tempo,
              beatPulse(millis()), wantedLast, wait > 0 ? (int)wait : 0, (unsigned)refused);
 }
+
+bool micAnswers() {
+  bool started = M5.Mic.begin();
+  M5.Mic.end();
+  return started;
+}

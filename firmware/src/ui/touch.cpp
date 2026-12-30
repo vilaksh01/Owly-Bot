@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-#include <M5Unified.h>
+#include <Arduino.h>
 
 #include "ui/saver.h"
+#include "hal/input.h"
 #include "ui/touch.h"
 #include "ui/ui.h"
 
-static lv_indev_t* input = nullptr;
+static lv_indev_t* pointer = nullptr;
 static bool swallow = false, onSaver = false;
 
 static lv_point_t fakeAt, fakeFrom, fakeTo;
@@ -40,8 +41,8 @@ void touchRead(lv_indev_data_t* data) {
     data->state = LV_INDEV_STATE_PRESSED;
     return;
   }
-  auto t = M5.Touch.getDetail();
-  bool down = M5.Touch.getCount() && t.y < 240;
+  input::Finger t = input::finger();
+  bool down = input::fingers() && t.y < 240;
   data->state = down && !swallow ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
   if (down) {
     data->point.x = t.x;
@@ -58,18 +59,18 @@ static void readTouch(lv_indev_t*, lv_indev_data_t* data) {
 }
 
 void touchBegin() {
-  input = lv_indev_create();
-  lv_indev_set_type(input, LV_INDEV_TYPE_POINTER);
-  lv_indev_set_read_cb(input, readTouch);
-  lv_indev_set_long_press_time(input, 500);
-  lv_timer_set_period(lv_indev_get_read_timer(input), 10);  // touch is read more often than drawn
+  pointer = lv_indev_create();
+  lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+  lv_indev_set_read_cb(pointer, readTouch);
+  lv_indev_set_long_press_time(pointer, 500);
+  lv_timer_set_period(lv_indev_get_read_timer(pointer), 10);  // touch is read more often than drawn
 }
 
 bool touchHeld() { return held; }
-bool touchDown() { return M5.Touch.getCount() || (fakeUntil && (int32_t)(fakeUntil - millis()) > 0); }
+bool touchDown() { return input::fingers() || (fakeUntil && (int32_t)(fakeUntil - millis()) > 0); }
 void touchSwallow(bool on) { swallow = on; }
 bool touchSwallowed() { return swallow; }
-void touchDrop() { lv_indev_wait_release(input); }
+void touchDrop() { lv_indev_wait_release(pointer); }
 bool touchOnSaver() {
   bool was = onSaver;
   onSaver = false;
