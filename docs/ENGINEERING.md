@@ -28,6 +28,7 @@ When someone outside finds a better way, thank them, check it, and add a line he
 | Added each test command as one more `else if`, until there were over 70 | What does the next one cost whoever reads it? | `call on` never ran, because an earlier test for `call NAME` took it, and nobody could see that in 310 lines. A table with one line for each, and a test for how names are matched. Pointed out by a reader |
 | Kept a list of places allowed to break the layer rule, to be fixed later | What stops us fixing it today? | The list got no shorter, and one file on it grew to 2,260 lines. Handing each layer what it needs at the start emptied it |
 | Kept the computer side in one file, because people download one file | Does the source have to look like the download? | It does not: a build step packs a package. The rule had grown to 3,400 lines that few would read. The first review of it only split its long functions, and defended the file. Asked twice by the maintainer |
+| Started announcing Owly again after each connection, once, from the callback | What if that one try fails? | It did, about one time in three when Owly restarted while a computer was connecting, and the bridge then searched for ever. A state that has to hold is checked and restored, not set once. The test on a device found it |
 
 ## Structure
 

@@ -754,6 +754,16 @@ static void startAdvertising() {
   a->start();
 }
 
+// Each connection ends the advertisement, and starting it again from the callback can fail. Without this
+// Owly then stays out of sight: a bridge that lost its link would never find it.
+static void stayVisible(uint32_t now) {
+  static uint32_t lookedAt = 0;
+  if (now - lookedAt < 1000) return;
+  lookedAt = now;
+  if (!radioOn || bleFull() || NimBLEDevice::getAdvertising()->isAdvertising()) return;
+  Serial.printf("ble: visible again=%d\n", NimBLEDevice::startAdvertising());
+}
+
 // ---------------------------------------------------------------- other Owlys
 // The advertisement phones look for has no room to spare, so the card takes its place for
 // SHOW_MS in every SHOW_EVERY. Listening lasts longer than that gap, so two Owlys always
@@ -898,6 +908,7 @@ static void tellBattery() {
 void blePoll() {
   pollPairing(millis());
   tellBattery();
+  stayVisible(millis());
   pollCards();
   static Event e;
   while (xQueueReceive(events, &e, 0) == pdTRUE) {

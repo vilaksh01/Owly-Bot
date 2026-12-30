@@ -10,6 +10,8 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 - The computer side is a package of small modules, where it was one file of 3,400 lines. You still download one `owly.py`, less than
   half the size, and Claude Code waits half as long for each hook
 - An installer that fails or is cut short leaves the bridge you had. Fixed: the Windows installer printed an error as it started
+- Fixed: after a connection Owly could stop announcing itself, so a bridge that lost its link never found it again
+- The keys of the script editor keep the same distance from the edge as everywhere else
 - Windows: song names work with Python 3.13 and newer, and the installer no longer tries to build a package from source for them
 - The tests are cases of Python's own `unittest`, and one command runs them. `check.py` runs its checks side by side
 - The test commands typed over USB are a table in `console.cpp`, where they were one long `if`. `help` lists them. Messages from a

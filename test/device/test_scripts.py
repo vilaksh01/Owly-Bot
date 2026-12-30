@@ -19,7 +19,7 @@ SCRIPTS = 12  # the page
 KEY_H, KEY_I, KEY_OK = (195, 118), (240, 70), (295, 214)
 PAREN, CODE_OK = (19, 66), (295, 220)
 DONE = (160, 215)
-PEN, STOP = "\uf00d", "\uf04d  Stop"  # what the keyboard and a running script show
+STOP = "\uf04d  Stop"  # what a running script shows
 LOOP = "for i = 1, 5 do"
 
 
@@ -39,6 +39,7 @@ class Scripts(unittest.TestCase):
         self.owly.touch(*KEY_OK, 2)
         self.assertIn("-- hi", self.code(), "the new script is not open, so nothing further is pressed")
         self.addCleanup(self.owly.page, 0)
+        self.addCleanup(self.owly.say, "tap 0")  # back: a keyboard left open would take the next test's touches
 
     def tearDown(self):
         self.assertEqual(self.owly.faults, [])
@@ -63,6 +64,10 @@ class Scripts(unittest.TestCase):
         rows = sorted(self.owly.texts(), key=lambda row: row[1])
         return [words for _, y, words in rows if 50 < y < 190 and not words.isdigit()]
 
+    def typing(self, line):
+        """Whether the keyboard is open on this line, which it shows at the top."""
+        return any(words == line and y < 30 for _, y, words in self.owly.texts())
+
     def check_layout(self):
         # Long lines of code end in "..." until they are selected.
         self.assertEqual([line for line in self.owly.audit() if not line.startswith("audit short")], [])
@@ -82,20 +87,20 @@ class Scripts(unittest.TestCase):
         self.owly.tap("Add")
         self.assertTrue(self.owly.shows("Type a line", "Beep", "Repeat"))
         self.check_layout()
-        self.owly.tap("Beep", wait=1.5)
-        self.assertEqual(self.code()[-1], "owly.tone(880, 200)")
-        self.add("Repeat")
+        self.owly.tap("Repeat", wait=1.5)
         self.add("Print")
+        self.assertEqual(self.code()[-3:], [LOOP, 'print("Hello")', "end"], "the next line goes inside the loop")
+        self.add("Beep")
         code = self.code()
-        at = code.index(LOOP)
-        self.assertEqual(code[at + 1 : at + 3], ['print("Hello")', "end"], "the next line goes inside the loop")
+        self.assertEqual(code[code.index(LOOP) + 1 :][:2], ['print("Hello")', "owly.tone(880, 200)"], "below the last")
 
     def test_a_mistake_is_reported_and_undone(self):
         self.add("Repeat")
-        at = self.owly.find(LOOP)
-        self.owly.touch(*at, 0.8)
-        self.owly.touch(*at, 1.5)
-        self.assertTrue(self.owly.find(PEN), "tapping the selected line opens it to type")
+        self.owly.tap('print("Hello")')
+        self.owly.tap(LOOP)
+        self.assertFalse(self.typing(LOOP), "the first tap only selects")
+        self.owly.tap(LOOP, wait=1.5)
+        self.assertTrue(self.typing(LOOP), "tapping the selected line opens it to type")
         self.owly.touch(*PAREN)
         self.owly.touch(*CODE_OK, 2)
         self.assertTrue(self.owly.shows("Line "), "the mistake is reported with its line")

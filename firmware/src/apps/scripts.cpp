@@ -205,7 +205,8 @@ void onRow(lv_event_t* e) {
 }
 
 void tool(lv_obj_t* scr, int slot, const char* name, bool usable, uint32_t fill, uint32_t ink, lv_event_cb_t pressed) {
-  lv_obj_t* b = box(scr, 4 + slot * 63, BOTTOM - 41, 60, 41, fill, 20);
+  const int LEFT[] = {MARGIN, 68, 128, 196, 256, 320 - MARGIN + 4};  // the middle one is wider, for "Delete"
+  lv_obj_t* b = box(scr, LEFT[slot], BOTTOM - 41, LEFT[slot + 1] - LEFT[slot] - 4, 41, fill, 20);
   if (paperTheme()) {
     lv_obj_set_style_border_width(b, 1, 0);
     lv_obj_set_style_border_color(b, hex(pal->text), 0);
@@ -295,7 +296,7 @@ lv_obj_t* tile(lv_obj_t* scr, int i, int y, int h, const char* name, uint32_t in
 
 void adder(lv_obj_t* scr) {
   for (int i = 0; i < (int)(sizeof(SNIPPETS) / sizeof(*SNIPPETS)); i++)
-    pressable(tile(scr, i, 32 + (i / 2) * 41, 38, SNIPPETS[i].name, i ? pal->text : pal->accent), onSnippet, i);
+    pressable(tile(scr, i, 32 + (i / 2) * 40, 37, SNIPPETS[i].name, i ? pal->text : pal->accent), onSnippet, i);
 }
 
 // ---------------------------------------------------------------- the rest

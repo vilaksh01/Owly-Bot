@@ -12,6 +12,7 @@ alone. Needs an Owly on USB that is paired with this Mac, no other bridge runnin
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -110,6 +111,9 @@ class Hook:
 class AgentCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        with socket.socket() as knock:  # it would get these messages, and act on them with your clipboard
+            if knock.connect_ex(("127.0.0.1", 47800)) == 0:
+                raise RuntimeError("Another bridge is running. Stop it first.")
         folder = tempfile.TemporaryDirectory(prefix="owly-e2e-")
         cls.addClassCleanup(folder.cleanup)
         cls.project = Project(folder.name)
@@ -216,8 +220,8 @@ class Screens(AgentCase):
         before = self.clock()
         self.owly.frame()  # Bluetooth makes way for a screenshot
         self.assertTrue(self.owly.linked())
-        time.sleep(5)
-        self.assertTrue(self.owly.find("Actions"), "still in the session")
+        # Usually at once. When the first try to connect fails, the bridge waits 5 seconds before the next.
+        self.assertTrue(self.owly.wait_for("Actions", 15), f"no longer in the session: {self.owly.words()}")
         self.assertGreater(self.clock(), before)
 
 
