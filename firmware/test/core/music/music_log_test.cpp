@@ -69,7 +69,10 @@ TEST(songsHeardAlikeAreOrderedByPlays) {
 
 TEST(damagedSongsFromStorageAreMadeSafe) {
   TrackStat saved[2];
-  memset(saved, 'x', sizeof saved);  // no text has an end
+  for (TrackStat& song : saved) {  // no text has an end
+    memset(song.title, 'x', sizeof song.title);
+    memset(song.artist, 'x', sizeof song.artist);
+  }
   MusicLog log;
   log.restore(saved, 2);
   TrackStat top[2];

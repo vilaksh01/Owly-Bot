@@ -61,14 +61,14 @@ def run_add(args):
         if source.startswith("https://"):
             with urllib.request.urlopen(source, timeout=15) as reply:
                 data = reply.read(APP_LIMIT + 1)
+            name = urllib.parse.unquote(source.split("?")[0].rstrip("/").rsplit("/", 1)[-1])
         elif "://" in source:
             sys.exit("Only https:// addresses or files on this computer")
         else:
-            data = Path(source).read_bytes()[: APP_LIMIT + 1]
+            data, name = Path(source).read_bytes()[: APP_LIMIT + 1], Path(source).name
         text = data.decode("utf-8")
     except (OSError, ValueError) as error:
         sys.exit(f"Could not read it: {error}")
-    name = urllib.parse.unquote(source.split("?")[0].rstrip("/").rsplit("/", 1)[-1])
     if not re.fullmatch(r"[\w][\w \-]{0,40}\.lua", name):
         sys.exit("The file name must be letters and numbers, ending in .lua")
     if len(data) > APP_LIMIT:
