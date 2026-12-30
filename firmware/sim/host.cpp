@@ -7,8 +7,8 @@
 #include <SD.h>
 #include <arpa/inet.h>
 #include <dirent.h>
-#include <signal.h>
 #include <netinet/in.h>
+#include <signal.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>

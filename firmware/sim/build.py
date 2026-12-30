@@ -7,7 +7,7 @@
     python3 firmware/sim/build.py --fuzz       the same firmware for test/fuzz/run.py, with memory checks
 
 Needs a C++ compiler, SDL2 (brew install sdl2, apt install libsdl2-dev) and the firmware's libraries, which
-`pio run -d firmware -t envdump` fetches. Tried on macOS only.
+`pio run -d firmware -t envdump` fetches. Built on macOS and Linux.
 """
 
 import os

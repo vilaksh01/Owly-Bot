@@ -16,7 +16,7 @@ Without a device, `python3 tools/simulate.py my-app.lua` runs a program against 
 ## The emulator
 
 `python3 firmware/sim/build.py --run` builds the firmware for your computer and serves it at `http://127.0.0.1:8765`. It
-needs a C++ compiler, SDL2 and the libraries (`pio run -d firmware -t envdump`). Only macOS has been tried.
+needs a C++ compiler, SDL2 and the libraries (`pio run -d firmware -t envdump`). It builds on macOS and Linux.
 
 | Works | Not there yet |
 |---|---|
