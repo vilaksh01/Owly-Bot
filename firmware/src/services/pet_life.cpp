@@ -7,7 +7,7 @@
 #include <math.h>
 #include <time.h>
 
-#include "core/pet_rules.h"
+#include "core/owl/pet_rules.h"
 #include "core/state.h"
 
 static struct Life {

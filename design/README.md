@@ -17,7 +17,7 @@ These three are **written by a program from the firmware's own source**, so they
     python3 tools/design.py            # rewrite
     python3 tools/design.py --check    # fail if out of date (part of tools/check.py)
 
-Change a colour in `firmware/src/core/theme.cpp`, run the program, commit both. The rules for changing the
+Change a colour in `firmware/src/core/look/theme.cpp`, run the program, commit both. The rules for changing the
 look are in [DESIGN.md](../docs/DESIGN.md).
 
 <!-- owly:footer -->

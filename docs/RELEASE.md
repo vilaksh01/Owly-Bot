@@ -43,13 +43,13 @@ Only do this before people depend on the files. After that, change the version.
 The release workflow signs `firmware.bin` (ECDSA P-256 over SHA-256, 72 bytes on the end of the file) and an official release refuses an
 update without a good signature. The private key is the secret `OWLY_SIGNING_KEY` in the repository's `release` environment, which only
 builds of a `v*` tag can read. Keep a copy somewhere safe and offline: without it no new update can be installed over Wi-Fi, only
-over USB. If it leaks, publish a release with a new key in `core/release_key.h`, signed with the old one, and say so.
+over USB. If it leaks, publish a release with a new key in `core/update/release_key.h`, signed with the old one, and say so.
 
     python3 tools/sign_firmware.py --check firmware.bin    # is this file really signed?
 
 `sealcheck` over USB asks a device to try a right, a forged and a changed signature.
 
-A fork that publishes its own releases makes its own key, puts the public half in `core/release_key.h`, and signs with the same tool:
+A fork that publishes its own releases makes its own key, puts the public half in `core/update/release_key.h`, and signs with the same tool:
 
     openssl ecparam -name prime256v1 -genkey -noout -out key.pem
     OWLY_SIGNING_KEY=key.pem python3 tools/sign_firmware.py --public

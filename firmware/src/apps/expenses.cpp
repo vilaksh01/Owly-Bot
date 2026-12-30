@@ -4,8 +4,8 @@
 #include <time.h>
 
 #include "apps/apps.h"
-#include "core/clock_text.h"
-#include "core/lists.h"
+#include "core/text/clock_text.h"
+#include "core/data/lists.h"
 #include "core/state.h"
 #include "ui/fonts.h"
 #include "ui/ui_kit.h"

@@ -20,9 +20,9 @@ Lua programs, a few lines each, which run on a device or with `python3 tools/sim
 habit counter, a metronome with the side lights, a torch with a choice of colours, a pomodoro timer with the owl's moods.
 Put it in `examples/`, keep it short, and `tools/check.py` will run it.
 
-Small firmware changes: a screensaver (`firmware/src/ui/saver.cpp`), a theme (`firmware/src/core/theme.cpp`), an owl mood
-(`core/owl_mind.*`, `ui/owl_face.cpp`), more emoji (`tools/make_emoji.py`), something for the owl to wear
-(`core/pet_rules.h`).
+Small firmware changes: a screensaver (`firmware/src/ui/views/saver.cpp`), a theme (`firmware/src/core/look/theme.cpp`), an owl mood
+(`core/owl/owl_mind.*`, `ui/owl_face.cpp`), more emoji (`tools/make_emoji.py`), something for the owl to wear
+(`core/owl/pet_rules.h`).
 
 Bigger, and worth talking about first: the simulator and the other items in the [roadmap](docs/ROADMAP.md), or
 [another board](docs/PORTING.md). If you are not sure where something belongs, read
@@ -86,7 +86,7 @@ choices are in [docs/DECISIONS.md](docs/DECISIONS.md); read the one you want to 
 | Change a word, or add a language | `firmware/src/core/lang.cpp`, [docs/LANGUAGES.md](docs/LANGUAGES.md) |
 | Add an app or a driver | [docs/EXTENDING.md](docs/EXTENDING.md) |
 | Understand the layers | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Change what the owl feels | `firmware/src/core/owl_mind.*`, tested in `firmware/test/host_tests.cpp`; [docs/OWL.md](docs/OWL.md) |
+| Change what the owl feels | `firmware/src/core/owl/owl_mind.*`, tested in `firmware/test/host_tests.cpp`; [docs/OWL.md](docs/OWL.md) |
 | Talk to the device from a program | [docs/PROTOCOL.md](docs/PROTOCOL.md) |
 | Bring it to another board | [docs/PORTING.md](docs/PORTING.md), [docs/HARDWARE.md](docs/HARDWARE.md) |
 

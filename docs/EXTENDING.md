@@ -34,12 +34,12 @@ You need to build the firmware once ([README](../README.md#install)).
 
 | To add | Where |
 |---|---|
-| A theme | A line in the table in `firmware/src/core/theme.cpp`: one accent and neutrals. Run `python3 tools/design.py` afterwards |
-| An owl mood | Name it in `firmware/src/core/owl_mind.h`, draw it in `firmware/src/ui/owl_face.cpp`. The rules are tested in `firmware/test/host_tests.cpp`. [OWL.md](OWL.md) lists the existing ones |
+| A theme | A line in the table in `firmware/src/core/look/theme.cpp`: one accent and neutrals. Run `python3 tools/design.py` afterwards |
+| An owl mood | Name it in `firmware/src/core/owl/owl_mind.h`, draw it in `firmware/src/ui/owl_face.cpp`. The rules are tested in `firmware/test/host_tests.cpp`. [OWL.md](OWL.md) lists the existing ones |
 | A voice | The hoots are in `firmware/src/hal/owl_voice.cpp` |
 | A wallpaper | A picture in `firmware/assets/walls` |
-| Something for the owl to wear | `firmware/src/core/pet_rules.h` and `drawWear` in `firmware/src/ui/ui_kit.cpp` |
-| A screensaver | `firmware/src/ui/saver.cpp`: copy one of the five |
+| Something for the owl to wear | `firmware/src/core/owl/pet_rules.h` and `drawWear` in `firmware/src/ui/kit/owl_drawing.cpp` |
+| A screensaver | `firmware/src/ui/views/saver.cpp`: copy one of the five |
 | Emoji | `tools/make_emoji.py` |
 
 ## An app in the firmware

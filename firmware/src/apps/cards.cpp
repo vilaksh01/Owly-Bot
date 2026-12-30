@@ -2,17 +2,17 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Cards: QR codes to hold up for someone to scan. Your business card, a website, an address, a note, what your
 // agents have used, your owl. Start from a template, then change anything: the layout, the design, the colours,
-// the decoration and every word. The code is always kept readable (core/cards.h). The numbers on the Tokens and
+// the decoration and every word. The code is always kept readable (core/data/cards.h). The numbers on the Tokens and
 // Owl cards are the real ones, never made up.
 #include <math.h>
 
 #include "apps/apps.h"
 #include "services/pet_life.h"
-#include "core/plain_text.h"
-#include "core/cards.h"
+#include "core/text/plain_text.h"
+#include "core/data/cards.h"
 #include "core/built_from.h"
-#include "core/music_log.h"
-#include "core/text_fit.h"
+#include "core/music/music_log.h"
+#include "core/text/text_fit.h"
 #include "core/settings.h"
 #include "hal/saving.h"
 #include "core/state.h"
@@ -97,7 +97,7 @@ uint32_t blend(uint32_t a, uint32_t b, int percentOfB) {
 }
 
 // ---- words that fit. A phone number, an address or a name is put in the largest of the sizes that holds it in
-// the lines allowed, broken only where a person would (core/text_fit.h), and never scrolled or cut in the middle.
+// the lines allowed, broken only where a person would (core/text/text_fit.h), and never scrolled or cut in the middle.
 struct Fonts {
   const lv_font_t* list[4];
   int count;

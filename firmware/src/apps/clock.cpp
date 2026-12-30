@@ -6,7 +6,7 @@
 #include "services/alarms.h"
 #include "apps/apps.h"
 #include "ui/fonts.h"
-#include "core/clock_text.h"
+#include "core/text/clock_text.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "ui/ui_kit.h"

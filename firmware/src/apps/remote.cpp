@@ -5,7 +5,7 @@
 #include "apps/apps.h"
 #include "core/built_from.h"
 #include "net/ble.h"
-#include "core/media.h"
+#include "core/music/media.h"
 #include "core/settings.h"
 #include "hal/saving.h"
 #include "core/state.h"

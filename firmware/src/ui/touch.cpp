@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include <Arduino.h>
 
-#include "ui/saver.h"
+#include "ui/views/saver.h"
 #include "hal/input.h"
 #include "ui/touch.h"
 #include "ui/ui.h"

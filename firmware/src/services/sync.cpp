@@ -3,8 +3,8 @@
 #include "services/sync.h"
 
 
-#include "core/lists.h"
-#include "core/notes.h"
+#include "core/data/lists.h"
+#include "core/data/notes.h"
 #include "core/state.h"
 #include "core/store.h"
 #include "net/ble.h"

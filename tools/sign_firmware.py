@@ -4,8 +4,8 @@
 """Puts the seal on an update, so an Owly running an official release accepts it. Needs the openssl command.
 
 python3 tools/sign_firmware.py firmware.bin            the key is the text in OWLY_SIGNING_KEY, or the file it names
-python3 tools/sign_firmware.py --check firmware.bin    is it sealed with the key in core/release_key.h?
-python3 tools/sign_firmware.py --public                prints the public half of your key, for core/release_key.h
+python3 tools/sign_firmware.py --check firmware.bin    is it sealed with the key in core/update/release_key.h?
+python3 tools/sign_firmware.py --public                prints the public half of your key, for core/update/release_key.h
 """
 
 import os
@@ -15,9 +15,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-MARK = b"OWLYSIG1"  # firmware/src/core/update_seal.cpp
+MARK = b"OWLYSIG1"  # firmware/src/core/update/update_seal.cpp
 SIZE = len(MARK) + 64
-KEY = Path(__file__).resolve().parent.parent / "firmware" / "src" / "core" / "release_key.h"
+KEY = Path(__file__).resolve().parent.parent / "firmware" / "src/core/update/release_key.h"
 # How a P-256 public key begins in the form openssl reads.
 HEAD = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
 
@@ -119,7 +119,7 @@ def main(args):
     elif len(args) == 1 and not args[0].startswith("-"):
         key, path = private_key(), Path(args[0])
         if public_of(key) != release_key():
-            sys.exit("that key does not belong to firmware/src/core/release_key.h: no Owly would accept the update")
+            sys.exit("that key does not belong to core/update/release_key.h: no Owly would accept the update")
         image = seal(path.read_bytes(), key)
         if not sealed_by(image, release_key()):
             sys.exit("the seal does not check out")

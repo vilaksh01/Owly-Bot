@@ -5,7 +5,7 @@
 
 #include "apps/apps.h"
 #include "hal/input.h"
-#include "core/pointer.h"
+#include "core/play/pointer.h"
 #include "core/state.h"
 #include "hal/fx.h"
 #include "services/play.h"

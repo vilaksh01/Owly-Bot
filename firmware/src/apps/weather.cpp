@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The weather where you are, and a map to scan with your phone. The place and the readings come from
-// the web page or the computer's bridge (see core/place.h); tap the temperature for °C or °F.
+// the web page or the computer's bridge (see core/data/place.h); tap the temperature for °C or °F.
 #include <ArduinoJson.h>
 #include <math.h>
 
 #include "apps/apps.h"
-#include "core/plain_text.h"
+#include "core/text/plain_text.h"
 #include "core/built_from.h"
 #include "core/settings.h"
 #include "net/ble.h"
 #include "core/state.h"
-#include "core/place.h"
+#include "core/data/place.h"
 #include "ui/fonts.h"
 #include "ui/ui_kit.h"
 

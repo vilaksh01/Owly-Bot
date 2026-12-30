@@ -8,7 +8,7 @@ idle faces.
 
 ## Every mood
 
-The number is the mood's place in `Mood` in [`core/owl_mind.h`](../firmware/src/core/owl_mind.h), and what the `owl N` command
+The number is the mood's place in `Mood` in [`core/owl/owl_mind.h`](../firmware/src/core/owl/owl_mind.h), and what the `owl N` command
 on the USB console shows.
 
 | # | Mood | What brings it out |
@@ -54,7 +54,7 @@ With Owly on USB, `owl 0` to `owl 22` shows each one for thirty seconds. The pic
 
 ## Add a mood
 
-Name it in `core/owl_mind.h`, give it a time in `owlMoodMs`, decide what brings it out in `owlNext` or `owlMoved`, and draw
+Name it in `core/owl/owl_mind.h`, give it a time in `owlMoodMs`, decide what brings it out in `owlNext` or `owlMoved`, and draw
 its eyes in `ui/owl_face.cpp`. The rules are plain C++ with no hardware, so a test in `firmware/test/host_tests.cpp` can check
 them on your computer. [EXTENDING.md](EXTENDING.md) lists the rest of what you can change.
 

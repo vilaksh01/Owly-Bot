@@ -4,7 +4,7 @@
 #pragma once
 #include <Arduino.h>
 
-#include "core/script_text.h"
+#include "core/text/script_text.h"
 
 bool libraryLoad(const String& file, Lines& lines);
 bool librarySave(const String& file, const Lines& lines);  // the old copy stays until the new one is written

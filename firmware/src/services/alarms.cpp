@@ -7,11 +7,11 @@
 #include <time.h>
 
 #include "hal/clock.h"
-#include "core/lists.h"
+#include "core/data/lists.h"
 #include "hal/fx.h"
 #include "core/state.h"
-#include "core/clock_text.h"
-#include "core/theme.h"
+#include "core/text/clock_text.h"
+#include "core/look/theme.h"
 #include "core/lang.h"
 #include "core/settings.h"
 

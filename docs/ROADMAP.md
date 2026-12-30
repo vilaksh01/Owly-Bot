@@ -60,12 +60,12 @@ phones and computers: [TESTING.md](TESTING.md).
 |---|---|
 | A first programming screen for children: blocks, a pencil that draws, a robot to steer | Blockly in the web page, writing the [Lua](USER_GUIDE.md#scripts-and-apps) Owly already runs. The [seven sketches](learn/README.md) are the first lessons |
 | Robots: wheels, a turret, a car that drives to you when an agent needs you | A driver per motor board in `hal/`, a few calls in Lua (`owly.motor`, `owly.servo`) and a steering screen like Play |
-| Legs, a turning head, a nod when you approve | Servo boards on the Grove or Qwiic port, and a `Body` layer in `core/` that turns a mood into movement (the moods are in `core/owl_mind.h`) |
+| Legs, a turning head, a nod when you approve | Servo boards on the Grove or Qwiic port, and a `Body` layer in `core/` that turns a mood into movement (the moods are in `core/owl/owl_mind.h`) |
 | Modules other people can share: sensors, a GPS, a display, a thermal camera | A plain-text description of each module (pins, bus, what it reads) beside its driver, so Owly can list what is attached |
 | Machine learning | TensorFlow Lite Micro for small models, a second board on the Grove port for bigger ones, or the bridge running them on your computer |
 | Many Owlys, each with a job | Owlys already meet over Bluetooth. Add a shared message on top of [PROTOCOL.md](PROTOCOL.md) |
 | A torch, a small projector, a ring of lights | The side lights and the torch exist. A driver for the new light, and a place in the control panel |
-| A Muse headband or other Bluetooth sensors | Owly would be the Bluetooth client. It is a peripheral today, so `net/ble.cpp` needs a tested change |
+| A Muse headband or other Bluetooth sensors | Owly would be the Bluetooth client. It is a peripheral today, so `net/ble/` needs a tested change |
 | Voice notes to anywhere | Transcribe with Whisper on a computer, then send the text on. The bridge needs a way to fetch a recording |
 | Agents other than Claude Code | Any program can report with `owly.py send` or `owly.py wrap` ([USER_GUIDE](USER_GUIDE.md#agents)). A first-class entry needs a small adapter |
 

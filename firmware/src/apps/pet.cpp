@@ -10,7 +10,7 @@
 #include "services/friends.h"
 #include "services/owl.h"
 #include "services/pet_life.h"
-#include "core/pet_rules.h"
+#include "core/owl/pet_rules.h"
 #include "core/settings.h"
 #include "hal/recorder.h"
 #include "core/state.h"

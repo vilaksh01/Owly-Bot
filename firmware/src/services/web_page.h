@@ -135,7 +135,7 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefine
 function btn(text,cls,fn){const b=el("button",text,cls);b.onclick=safe(fn);return b}
 const size=n=>n>1e6?(n/1e6).toFixed(1)+" MB":Math.ceil(n/1024)+" KB",join=(a,b)=>(a.endsWith("/")?a:a+"/")+b;
 
-// ---- the owl, drawn as on the device. Moods are numbered as in core/owl_mind.h.
+// ---- the owl, drawn as on the device. Moods are numbered as in core/owl/owl_mind.h.
 const MOODS=["awake","winkl","happy","blink","surprised","winkr","asleep","angry","sad","focused","side","dizzy","love","yawn","curious","looking","playful","grumpy","hot"];
 const SAYS={asleep:"Asleep",angry:"Cross",sad:"A bit low",focused:"Reading along",dizzy:"Dizzy",love:"Delighted",playful:"Playful",grumpy:"Grumpy",hot:"Too warm",yawn:"Sleepy",surprised:"Needs you?",curious:"Curious"};
 const eye=(x,side)=>`<g class="eye e${side}"><circle cx="${x}" cy="60" r="44" fill="#17171c"/><g class="open"><circle cx="${x}" cy="60" r="38" fill="#f4f2ec"/>

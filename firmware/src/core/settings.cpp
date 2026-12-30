@@ -4,7 +4,7 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
-#include "core/friend_card.h"
+#include "core/owl/friend_card.h"
 
 Settings cfg;
 

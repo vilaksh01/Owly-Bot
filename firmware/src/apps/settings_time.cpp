@@ -6,7 +6,7 @@
 #include <time.h>
 
 #include "apps/apps.h"
-#include "core/clock_text.h"
+#include "core/text/clock_text.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "net/net.h"

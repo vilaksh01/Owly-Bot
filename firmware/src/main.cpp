@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // Owly, a pocket companion for M5Stack Core2: phone notifications, AI agents, media remote.
-// ble.cpp talks to phone and computers, protocol.cpp reads agent messages,
+// net/ talks to phone and computers, protocol.cpp reads agent messages,
 // ui.cpp draws and takes touch, fx.cpp does sound, vibration and lights.
 #include <Arduino.h>
 #include <esp_ota_ops.h>
@@ -19,16 +19,16 @@
 #include "services/friends.h"
 #include "services/screenshot.h"
 #include "apps/welcome.h"
-#include "core/plain_text.h"
-#include "core/clock_text.h"
-#include "core/lists.h"
+#include "core/text/plain_text.h"
+#include "core/text/clock_text.h"
+#include "core/data/lists.h"
 #include "net/ble.h"
 #include "services/play.h"
 #include "hal/recorder.h"
 #include "apps/focus.h"
-#include "core/place.h"
-#include "core/cards.h"
-#include "core/music_log.h"
+#include "core/data/place.h"
+#include "core/data/cards.h"
+#include "core/music/music_log.h"
 #include "services/listening.h"
 #include "hal/fx.h"
 #include "net/net.h"
@@ -38,7 +38,7 @@
 #include "core/settings.h"
 #include "core/state.h"
 #include "core/store.h"
-#include "ui/bubble_view.h"
+#include "ui/views/bubble_view.h"
 #include "ui/emoji.h"
 #include "ui/ui.h"
 #include "ui/ui_kit.h"

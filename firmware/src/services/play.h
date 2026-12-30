@@ -5,7 +5,7 @@
 #pragma once
 #include <Arduino.h>
 
-#include "core/controller.h"
+#include "core/play/controller.h"
 
 const char* playObjectName(PlayObject o);
 PlayObject playRecognise(const String& called);  // what a game is played with, from its name

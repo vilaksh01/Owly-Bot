@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/protocol.h"
-#include "core/inbox.h"
-#include "core/plain_text.h"
-#include "core/place.h"
+#include "core/data/inbox.h"
+#include "core/text/plain_text.h"
+#include "core/data/place.h"
 #include "core/settings.h"
 #include "services/sync.h"
 #include "net/net.h"
-#include "core/media.h"
+#include "core/music/media.h"
 
 #include <ArduinoJson.h>
 #include <Arduino.h>
@@ -20,7 +20,7 @@
 #include "core/state.h"
 #include "core/store.h"
 #include "hal/power.h"
-#include "core/theme.h"
+#include "core/look/theme.h"
 #include "services/play.h"
 
 static const uint32_t SESSION_TTL_MS = 30UL * 60 * 1000;

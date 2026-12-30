@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 // The microphone, used only to feel the beat of music playing in the room. Only a level is kept:
-// the samples are dropped as soon as they have been looked at (see core/beat.h).
+// the samples are dropped as soon as they have been looked at (see core/music/beat.h).
 #pragma once
 #include <Arduino.h>
 

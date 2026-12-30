@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """Owly's handwriting as SVG, for headings: the single round stroke of the boot animation, carried to a whole alphabet.
 
-O, w, l and y are the boot animation's own strokes (firmware/src/ui/splash.cpp). The rest follow them: one weight, round
+O, w, l and y are the boot animation's own strokes (ui/views/splash.cpp). The rest follow them: one weight, round
 ends, open bowls. Measures: baseline 0, small letters 32 high, capitals 52, ascenders 60, descenders -24.
 """
 

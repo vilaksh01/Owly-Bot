@@ -7,18 +7,30 @@ start at `src`, for example `#include "core/state.h"`.
 | --- | --- | --- |
 | `core/` | State, settings, storage (`storeRead`, `storeWrite`), lists, notes, text rules, calculator, translations, the owl's mind, the weather and place, cards, tilt-to-pointer maths, beat detection, PNG writing: no screen, no radio. Whatever needs no hardware lives here so `firmware/test/run.sh` can test it on a computer | `core` |
 | `hal/` | The board: screen, touch, buttons, motion, clock chip, card, power, speaker, lights, vibration, microphone (and the beat listener), updates. Nothing else names a chip or the board's library, so **a port changes this folder** ([PORTING.md](PORTING.md)) | `core` |
-| `net/` | Bluetooth, Wi-Fi and the time | `core`, `hal` |
+| `net/` | Bluetooth, Wi-Fi and the time. Everything else uses `net/ble.h`; what is behind it is in `net/ble/` | `core`, `hal` |
 | `services/` | Message handling, the web page, alarms and reminders, the owl's life, folder sync, apps sent from a computer, screenshots, Play mode: turns events into changes. It never uses the screen: `ui/` looks at what it says | `core`, `hal`, `net`, `script` |
 | `ui/` | The shell (`ui.cpp`: navigation, the circles, sleep) and a file for each thing that lies over a page; widgets, fonts, header, finger paging, screensaver, wallpaper | `core`, `hal`, `net`, `services` |
 | `apps/` | One file per app, named after it | everything above |
 | `script/` | Lua and what scripts may reach | `core`, `hal`, `net` |
+
+The two largest are grouped by topic. What everything uses stays at the top of `core/`: `state.h`, `settings.h`, `store.h` and `lang.h`.
+
+| In `core/` | | In `ui/` | |
+| --- | --- | --- | --- |
+| `data/` | What you keep on Owly: messages, lists, notes, cards, the place and its weather | `kit/` | The design system in parts. Screens include `ui/ui_kit.h`, which has all of them |
+| `look/` | Themes, colour, light, and the maths of what is drawn | `views/` | What lies over a page: pop-ups, panels, the screensaver, the keyboard |
+| `music/` | What is playing, the history, the beat | `fonts/` | The fonts, made by `tools/make_fonts.py` |
+| `owl/` | Its mind, its rules, and meeting other owls | | |
+| `play/` | The mouse and the game pad | | |
+| `text/` | Text that is made to fit, read or tidied | | |
+| `update/` | The seal on an update | | |
 
 `main.cpp` only starts things and runs the loop. `console.cpp` holds the test commands typed over USB, one line each in a table.
 
 ## Adding a feature, in order
 
 1. The rules and the words that need no hardware go in `core/`, with a test in `firmware/test/host_tests.cpp`
-   (see `core/cards.cpp` and its tests for an example).
+   (see `core/data/cards.cpp` and its tests for an example).
 2. Anything that touches a pin or a chip goes in `hal/`, as plain functions.
 3. The screen goes in `apps/` (an app) or `ui/` (a shared part), using `pal` and the grid in `ui/ui_kit.h`
    ([DESIGN.md](DESIGN.md)).

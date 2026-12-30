@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include <Arduino.h>
 
-#include "core/sent_rows.h"
+#include "core/look/sent_rows.h"
 #include "hal/panel.h"
 #include "hal/fx.h"
 #include "ui/display.h"

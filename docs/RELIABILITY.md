@@ -77,7 +77,7 @@ only ever reads the last complete count.
 
 Drawing goes to a small buffer and then down a wire to the panel. The wire takes about 31 ms for a full screen, and it cannot
 go faster: at the next speed up, 80 MHz, the panel gets almost every pixel wrong (`bustest 80`). So Owly remembers a number
-for each row it has sent (`core/sent_rows.cpp`) and leaves out the rows that come out the same. A change that redraws a page
+for each row it has sent (`core/look/sent_rows.cpp`) and leaves out the rows that come out the same. A change that redraws a page
 used to send all 240 rows; on most pages it now sends only the ones that changed.
 
 | Redrawing a page after a change | Sending every row | Sending what changed |

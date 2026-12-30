@@ -7,14 +7,14 @@
 #include <time.h>
 
 #include "hal/input.h"
-#include "core/owl_mind.h"
+#include "core/owl/owl_mind.h"
 #include "core/state.h"
-#include "core/theme.h"
+#include "core/look/theme.h"
 #include "hal/beat.h"
 #include "hal/board.h"
 #include "hal/fx.h"
 #include "core/lang.h"
-#include "core/media.h"
+#include "core/music/media.h"
 #include "core/settings.h"
 #include "hal/power.h"
 

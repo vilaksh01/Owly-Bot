@@ -13,7 +13,7 @@
 
 #include "core/settings.h"
 #include "core/state.h"
-#include "core/theme.h"
+#include "core/look/theme.h"
 #include "hal/power.h"
 
 static const uint32_t IDLE_OFF_MS = 15 * 60000, JOIN_MS = 20000;

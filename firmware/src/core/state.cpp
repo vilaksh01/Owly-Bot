@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "core/state.h"
 
-#include "core/plain_text.h"
+#include "core/text/plain_text.h"
 
 State st;
 

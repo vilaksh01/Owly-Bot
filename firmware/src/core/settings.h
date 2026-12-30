@@ -15,7 +15,7 @@ struct Settings {
   bool hide = false;   // show who wrote, not what, until you open it
   uint8_t power = 1;   // full, auto, saver, max
   uint8_t glow = 0;    // side lights while the screen is on: auto (not when saving), on, off
-  uint8_t skin = 2;    // colour theme (see ui_kit.cpp); a new Owly is Ocean
+  uint8_t skin = 2;    // colour theme (see core/look/theme.cpp); a new Owly is Ocean
   uint8_t dock[3] = {0, 1, 8};  // the three apps on Home (see apps/home.cpp)
   // New choices go at the end: what was saved before them is then still read.
   uint8_t wall = 1;       // wallpaper on Home and Apps (see wallpaper.h)

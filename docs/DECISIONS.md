@@ -79,7 +79,7 @@ found. The cost is some visual restraint, which [DESIGN.md](DESIGN.md) turns int
 
 A list of hand-picked hex codes drifts. Some palettes are dull, some are hard to read, and every new one is an argument.
 
-A card's palette is a hue at fixed lightness and chroma steps in OKLCH (`core/colour.cpp`), in a light and a dark tone. The tests
+A card's palette is a hue at fixed lightness and chroma steps in OKLCH (`core/look/colour.cpp`), in a light and a dark tone. The tests
 require 7:1 contrast for words on paper and 4.5:1 for marks. The screen's themes keep one accent and neutrals.
 
 Nine hues in two tones look alike and always read. A new palette is a hue, not an opinion. The cost is that a colour we like but

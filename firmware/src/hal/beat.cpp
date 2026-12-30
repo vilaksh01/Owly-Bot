@@ -4,7 +4,7 @@
 
 #include <M5Unified.h>
 
-#include "core/beat.h"
+#include "core/music/beat.h"
 
 static const size_t CHUNK = 512;  // 32 ms; two are queued while a third is looked at
 static BeatFinder finder;

@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/app_art.h"
 
-#include "core/app_tone.h"
-#include "core/colour.h"
+#include "core/look/app_tone.h"
+#include "core/look/colour.h"
 
 namespace {
 

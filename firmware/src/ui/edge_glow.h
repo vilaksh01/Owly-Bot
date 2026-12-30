@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-// Draws the ring of light (core/edge_light.h) round whatever is on the screen. It keeps a copy of the pixels under
+// Draws the ring of light (core/look/edge_light.h) round whatever is on the screen. It keeps a copy of the pixels under
 // the ring, so a frame is only the ring, a sixth of the screen, and the page is not drawn again.
 #pragma once
 #include <stdint.h>

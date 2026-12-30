@@ -5,7 +5,7 @@
 #include <Arduino.h>
 
 #include "hal/panel.h"
-#include "core/edge_light.h"
+#include "core/look/edge_light.h"
 #include "hal/fx.h"
 
 using namespace edge;

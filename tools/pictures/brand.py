@@ -32,7 +32,7 @@ THEMES = [
 PAPER, INK, DIM = "#F5F5F7", "#1D1D1F", "#6E6E73"
 
 
-# The word as the boot animation writes it: the same points as firmware/src/ui/splash.cpp, one stroke weight.
+# The word as the boot animation writes it: the same points as firmware/src/ui/views/splash.cpp, one stroke weight.
 # Each letter with when it starts and how long it takes to draw, in seconds.
 LETTERS = (
     ("M88 85a26 26 0 1 1 -.1 0", 0.0, 0.7),

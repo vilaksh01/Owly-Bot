@@ -27,10 +27,10 @@
 #include "hal/ota.h"
 #include "hal/volumes.h"
 #include "ui/fonts.h"
-#include "ui/saver.h"
-#include "core/music_log.h"
+#include "ui/views/saver.h"
+#include "core/music/music_log.h"
 #include "ui/app_icons.h"
-#include "ui/storage_view.h"
+#include "ui/views/storage_view.h"
 #include "ui/ui.h"
 #include "ui/wallpaper.h"
 

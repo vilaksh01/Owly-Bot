@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 set -- test/host_tests.cpp
-for source in src/core/*.cpp; do
+for source in src/core/*.cpp src/core/*/*.cpp; do
   if ! grep -Eqs '<(Arduino|Preferences).h>' "$source" "${source%.cpp}.h"; then
     set -- "$@" "$source"
   fi

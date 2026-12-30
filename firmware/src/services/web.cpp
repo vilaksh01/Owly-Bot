@@ -9,15 +9,15 @@
 
 #include "hal/clock.h"
 #include "hal/panel.h"
-#include "core/inbox.h"
-#include "core/plain_text.h"
-#include "core/cards.h"
-#include "core/place.h"
+#include "core/data/inbox.h"
+#include "core/text/plain_text.h"
+#include "core/data/cards.h"
+#include "core/data/place.h"
 #include "core/settings.h"
 #include "hal/saving.h"
 #include "core/state.h"
 #include "core/store.h"
-#include "core/theme.h"
+#include "core/look/theme.h"
 #include "core/version.h"
 #include "hal/board.h"
 #include "hal/fx.h"
@@ -133,7 +133,7 @@ static void onPlace() {  // from the page's search; "off=1" forgets it
   }
 }
 
-static void onWeather() {  // a reading the open page looked up, in the units of core/weather.h
+static void onWeather() {  // a reading the open page looked up, in the units of core/data/weather.h
   if (!allowed()) return;
   Weather w;
   w.valid = true;

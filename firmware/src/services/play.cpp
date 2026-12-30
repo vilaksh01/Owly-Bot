@@ -8,7 +8,7 @@
 #include <nvs.h>
 
 #include "hal/input.h"
-#include "core/pointer.h"
+#include "core/play/pointer.h"
 #include "core/state.h"
 #include "core/store.h"
 #include "hal/fx.h"

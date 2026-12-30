@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 from tools.device import WIDTH, Device
 from tools.pictures import IMAGES, font, wrote
 
-# The names are in the order of `Mood` in core/owl_mind.h, which is also what `owl N` takes.
+# The names are in the order of `Mood` in core/owl/owl_mind.h, which is also what `owl N` takes.
 NAMES = [
     "Awake",
     "Wink (left)",

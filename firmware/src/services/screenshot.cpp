@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "hal/panel.h"
-#include "core/png.h"
+#include "core/look/png.h"
 #include "hal/volumes.h"
 #include "core/state.h"
 #include "core/store.h"
-#include "core/theme.h"
+#include "core/look/theme.h"
 
 // The card is written from a copy in internal RAM, as the recorder does: a transfer straight from
 // external RAM can be refused when something else is using the flash.

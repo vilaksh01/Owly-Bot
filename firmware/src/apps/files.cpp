@@ -12,7 +12,7 @@
 #include "core/state.h"
 #include "core/store.h"
 #include "hal/volumes.h"
-#include "ui/storage_view.h"
+#include "ui/views/storage_view.h"
 #include "ui/ui_kit.h"
 #include "ui/fonts.h"
 

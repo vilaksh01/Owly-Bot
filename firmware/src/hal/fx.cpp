@@ -8,12 +8,12 @@
 #include <M5Unified.h>
 #include <esp_system.h>
 
-#include "core/colour.h"
-#include "core/media.h"
-#include "core/owl_mind.h"
+#include "core/look/colour.h"
+#include "core/music/media.h"
+#include "core/owl/owl_mind.h"
 #include "core/settings.h"
 #include "hal/saving.h"
-#include "core/theme.h"
+#include "core/look/theme.h"
 #include "hal/power.h"
 #include "core/store.h"
 

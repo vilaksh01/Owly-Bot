@@ -3,7 +3,7 @@
 #pragma once
 #include <Arduino.h>
 
-#include "core/edge_light.h"
+#include "core/look/edge_light.h"
 #include "hal/owl_voice.h"
 
 // Sound, vibration and side lights. Call fxPoll() from loop(). Only a tap's tick blocks, briefly.
@@ -40,7 +40,7 @@ void fxProgress(float done);              // how far Ambient::Focus has filled t
 
 enum class Ambient { None, Working, Waiting, Unread, LowBattery, Recording, Focus, Music };
 // How the lights and the motor answer something the owl feels: a short glow, and at most a tick.
-void fxReact(int mood);  // a Mood from core/owl_mind.h
+void fxReact(int mood);  // a Mood from core/owl/owl_mind.h
 // What the ring of light on the screen shows, so that it says the same as the side lights: its colours and when it began.
 edge::Look fxEdge(edge::Hues& hues, uint32_t& since);
 edge::Sound fxSound();  // what the microphone hears now, as a level and a beat

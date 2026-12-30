@@ -33,19 +33,19 @@ shows each theme's colours.
 
 The theme has one accent and neutrals. Anything with colours of its own, such as a card, makes them from a hue at fixed
 lightness and chroma steps in OKLCH, not from a list of hex codes
-([`core/colour.h`](../firmware/src/core/colour.h)), so the nine hues look alike in a light or a dark tone. Words on paper are at least 7:1, small marks and the accent at least 4.5:1, and every
+([`core/look/colour.h`](../firmware/src/core/look/colour.h)), so the nine hues look alike in a light or a dark tone. Words on paper are at least 7:1, small marks and the accent at least 4.5:1, and every
 palette is checked in the tests. A new palette changes the hue only.
 
 ### App icons
 
 An app is found by its colour before its name is read, so each has a hue of its own on a round disc, with one object in white and
-at most two details in another colour. The hues share their lightness and chroma ([`core/app_tone.h`](../firmware/src/core/app_tone.h)),
+at most two details in another colour. The hues share their lightness and chroma ([`core/look/app_tone.h`](../firmware/src/core/look/app_tone.h)),
 so they look like one set, and the object is at least 3:1 on its disc for every hue (tested). A new app picks a hue its
 neighbours do not have, in [`ui/app_art.cpp`](../firmware/src/ui/app_art.cpp). A Lua app that names no colour gets one from its icon
 or its name. On e-paper the icons are plain, and inside an app they stay in the theme's colours.
 
 As bubbles, the apps lie on a honeycomb. They are full size around the middle and shrink towards the edges, closing up as
-they do, so none overlap. The sums are in [`core/bubbles.cpp`](../firmware/src/core/bubbles.cpp). Each icon is drawn once
+they do, so none overlap. The sums are in [`core/look/bubbles.cpp`](../firmware/src/core/look/bubbles.cpp). Each icon is drawn once
 and then copied at its size, about 30 frames a second on a Core2. Most of a frame is the wire to the panel.
 
 ## Drawing for a small screen
@@ -58,7 +58,7 @@ The screen is drawn by a small processor, so what is cheap to draw is part of th
   (`ui: page N took M ms to build`). A long list is grouped, or filtered by a search, not drawn whole.
 - Redraw only what moves. An animation invalidates its own corner, not the screen.
 - Make words fit. A number or an address is never scrolled or cut in the middle: it is set in the largest size
-  that holds it, broken only at a space, an @ or a slash ([`core/text_fit.h`](../firmware/src/core/text_fit.h)).
+  that holds it, broken only at a space, an @ or a slash ([`core/text/text_fit.h`](../firmware/src/core/text/text_fit.h)).
 - Do not explain what the screen already shows. No notes under a switch that explain what the switch is called.
 
 ## Words
@@ -78,7 +78,7 @@ on other screens.
 ### The light
 
 Owly has one light: a ring that runs round the edge of the screen and on through the side lights, so that both show the same
-moment ([`core/edge_light.h`](../firmware/src/core/edge_light.h)). It is the one place where colours blend, and it always means
+moment ([`core/look/edge_light.h`](../firmware/src/core/look/edge_light.h)). It is the one place where colours blend, and it always means
 something. Its colours are the theme's accent and its neighbours, or those of the song:
 
 | Light | Means |
@@ -94,13 +94,13 @@ something. Its colours are the theme's accent and its neighbours, or those of th
 
 A frame takes 12.6 ms on a Core2 and only the edge is sent, so it runs at about 35 frames a second. Either battery saver turns it off, and so does
 **Lights with screen on**. The side lights are drawn by a task of their own, 125 times a second, with steps finer than an LED has
-([`core/lamp_light.h`](../firmware/src/core/lamp_light.h)), so a slow breath stays smooth while a page is being built. On battery, a light that would go on fades after eight seconds. E-paper has none. To see one, send
+([`core/look/lamp_light.h`](../firmware/src/core/look/lamp_light.h)), so a slow breath stays smooth while a page is being built. On battery, a light that would go on fades after eight seconds. E-paper has none. To see one, send
 `edge work` over USB (or `ask`, `yes`, `no`, `news`, `voice`, `music`, `calm`), and `owl 7` for a mood.
 
 ## Codes people scan
 
 A card's code is always **dark on light**, at least 4.5:1 contrast, drawn in whole pixels per module and
-never inverted, whatever look or theme is chosen ([`core/cards.h`](../firmware/src/core/cards.h),
+never inverted, whatever look or theme is chosen ([`core/data/cards.h`](../firmware/src/core/data/cards.h),
 tested). A new look must pass the same test.
 
 ## Changing it

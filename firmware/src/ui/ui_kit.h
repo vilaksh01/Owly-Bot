@@ -14,13 +14,13 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
-#include "core/theme.h"
-#include "ui/dots.h"
-#include "ui/draw.h"
-#include "ui/icons.h"
-#include "ui/owl_drawing.h"
-#include "ui/paper.h"
-#include "ui/rows.h"
+#include "core/look/theme.h"
+#include "ui/kit/dots.h"
+#include "ui/kit/draw.h"
+#include "ui/kit/icons.h"
+#include "ui/kit/owl_drawing.h"
+#include "ui/kit/paper.h"
+#include "ui/kit/rows.h"
 
 // ---- the grid ----
 // The screen's grid, on a 320x240 panel. Everything keeps clear of the edges by the same amounts.

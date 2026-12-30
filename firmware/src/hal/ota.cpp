@@ -8,9 +8,9 @@
 #include <mbedtls/ecdsa.h>
 #include <mbedtls/sha256.h>
 
-#include "core/release_key.h"
+#include "core/update/release_key.h"
 #include "core/store.h"
-#include "core/update_seal.h"
+#include "core/update/update_seal.h"
 #include "core/version.h"
 
 // Every Owly build contains this, so another project's firmware is refused.

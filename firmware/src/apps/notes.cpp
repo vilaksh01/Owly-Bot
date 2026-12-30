@@ -4,9 +4,9 @@
 #include <time.h>
 
 #include "apps/apps.h"
-#include "core/clock_text.h"
-#include "core/notes.h"
-#include "core/script_text.h"
+#include "core/text/clock_text.h"
+#include "core/data/notes.h"
+#include "core/text/script_text.h"
 #include "core/state.h"
 #include "core/store.h"
 #include "ui/fonts.h"

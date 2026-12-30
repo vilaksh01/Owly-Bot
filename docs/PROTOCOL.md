@@ -43,7 +43,7 @@ When meeting is turned on, each Owly sends a second advertisement for 0.4 s in e
 for 2.5 s in every 15 s. It is one 128-bit service UUID that carries, in order: `OWL`, the colour
 theme and a count of waves (4 bits each), a number for the unit, what the owl wears, and its name
 (10 bytes, ASCII, zero padded). See
-`core/friend_card.h`.
+`core/owl/friend_card.h`.
 
 ## Computer to device
 

@@ -4,8 +4,8 @@
 
 #include <Arduino.h>
 
-#include "core/media.h"
-#include "core/music_log.h"
+#include "core/music/media.h"
+#include "core/music/music_log.h"
 #include "core/settings.h"
 
 void listeningPoll() {
