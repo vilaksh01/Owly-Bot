@@ -973,7 +973,7 @@ void blePoll() {
 
 // ---------------------------------------------------------------- commands
 void bleSend(uint16_t conn, const String& line) {
-  if (conn == 0xFFFE) {  // the USB cable (see serviceSerial)
+  if (conn == 0xFFFE) {  // the USB cable (see console.cpp)
     Serial.println(line);
     return;
   }

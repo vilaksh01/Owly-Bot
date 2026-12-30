@@ -254,6 +254,14 @@ Owly doesn't need an account. What it knows about you stays on your own devices.
 see [Hardware](docs/HARDWARE.md), [reliability](docs/RELIABILITY.md) and
 [moving Owly to another board](docs/PORTING.md).
 
+## Built with
+
+The firmware is C++ on [Arduino-ESP32](https://github.com/espressif/arduino-esp32), which brings ESP-IDF and FreeRTOS, and it is
+built with [PlatformIO](https://platformio.org). [LVGL](https://lvgl.io) draws the screens,
+[M5Unified and M5GFX](https://github.com/m5stack/M5Unified) drive the board,
+[NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) does Bluetooth and [Lua](https://www.lua.org) runs the small apps.
+Every library and its licence is in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
+
 <p align="center"><img src="docs/images/brand/divider.svg" width="100%" alt=""></p>
 
 ## Build on it

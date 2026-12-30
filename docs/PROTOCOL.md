@@ -19,7 +19,7 @@ USB serial at 115200 baud, which is handy for testing.
 Each line must be shorter than 6000 bytes, or the device ignores it. Send text as plain UTF-8,
 because `\u` escapes can make it several times longer.
 
-Over USB the device also takes plain-text test commands: `texts` (every word on screen and where it
+Over USB the device also takes plain-text test commands. `help` lists them all. Among them: `texts` (every word on screen and where it
 is), `audit` (cut off or overlapping text), `shot` (a screenshot), `touch X Y`, `press X Y MS`,
 `look APPEARANCE COLOUR` (try a theme without saving it), `demo` (your own content off the screen
 until a restart), `welcome` (setup again), `friend NAME WAVES` (as if that Owly were heard), `wear N` (try something on), `meet 0|1`, `friends forget`, `owl N`, `owl lift`, `owl shake`, `name TEXT` (name the computer in use;

@@ -13,7 +13,7 @@ start at `src`, for example `#include "core/state.h"`.
 | `apps/` | One file per app, named after it | everything above |
 | `script/` | Lua and what scripts may reach | `core`, `hal`, `net` |
 
-`main.cpp` only starts things and runs the loop (plus the USB test console).
+`main.cpp` only starts things and runs the loop. `console.cpp` holds the test commands typed over USB, one line each in a table.
 
 ## Adding a feature, in order
 

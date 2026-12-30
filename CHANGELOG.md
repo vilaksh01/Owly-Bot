@@ -5,6 +5,8 @@
 The first public version of Owly, a desk pet for the M5Stack Core2.
 
 ### Latest
+- The test commands typed over USB are a table in `console.cpp`, where they were one long `if`. `help` lists them. Messages from a
+  computer each have a function of their own too. Fixed: `call on` now shows an answered call
 - Every page that shows news changes only what differs. A new song on Playing takes 19 ms, where it took 132, and news that is not on
   the page 1 to 2 ms. On the Agents page a new step takes 14 to 80 ms, where it took 221 to 335
 - Fixed: with battery saver on and **Lights with screen on** set to On, music put the side lights out and silence brought them back

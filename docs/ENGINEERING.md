@@ -25,6 +25,7 @@ When someone outside finds a better way, thank them, check it, and add a line he
 | Skipped sending rows that had not changed | Why were they drawn again at all? | Pages were rebuilt whole on any news. LVGL already tracks what changed, if widgets are updated in place. Asked by readers of r/esp32 |
 | Sped the touchpad up by the distance moved since the last look | Does it depend on how often we look? | It did, so looking more often made the pointer slower. Speed is distance over time |
 | Changed a page in place and tested it with random news | What did building it again also do? | It set the evening colours and the music icon. The test missed both: when only the picture differed it looked again, at a page already built again. Plant a bug of each kind and see the test fail |
+| Added each test command as one more `else if`, until there were over 70 | What does the next one cost whoever reads it? | `call on` never ran, because an earlier test for `call NAME` took it, and nobody could see that in 310 lines. A table with one line for each, and a test for how names are matched. Pointed out by a reader |
 
 ## Structure
 
