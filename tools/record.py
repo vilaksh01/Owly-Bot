@@ -7,8 +7,9 @@
     python3 tools/record.py --starts 2 --hours 0.02  a short one, to try this program
 
 It needs an Owly on USB that is paired with this computer, and pyserial. Stop the bridge first: a bridge of this commit
-is run instead. Leave the cable in: without it there is no record. The hours go by turns: ten minutes of opening pages, then ten minutes left alone, so that it also falls
-asleep and wakes. A record is written when something failed too, and the program then ends with an error.
+is run instead. Leave the cable in: without it there is no record. The hours go by turns: ten minutes of opening pages,
+then ten minutes left alone, so that it also falls asleep and wakes. A record is written when something failed too, and
+the program then ends with an error.
 """
 
 import argparse
