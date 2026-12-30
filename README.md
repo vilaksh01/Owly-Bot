@@ -274,7 +274,7 @@ Don't have the board yet? You can try Owly on your computer. The same program ru
 browser:
 
 ```sh
-pio pkg install -d firmware            # once: fetches the libraries
+pio run -d firmware -t envdump         # once: fetches the libraries
 python3 firmware/sim/build.py --run    # then open http://127.0.0.1:8765
 ```
 

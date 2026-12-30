@@ -7,7 +7,7 @@
     python3 firmware/sim/build.py --fuzz       the same firmware for test/fuzz/run.py, with memory checks
 
 Needs a C++ compiler, SDL2 (brew install sdl2, apt install libsdl2-dev) and the firmware's libraries, which
-`pio pkg install -d firmware` fetches. Tried on macOS only.
+`pio run -d firmware -t envdump` fetches. Tried on macOS only.
 """
 
 import os
@@ -73,8 +73,8 @@ def sources():
 
 def build(folder, fuzz=False):
     """Compile what has changed into the folder, and link it. The program made."""
-    if not LIBS.exists():
-        sys.exit("the libraries are missing: pio pkg install -d firmware")
+    if not LIBS.exists() or not (FIRMWARE / "src/ui/walls_data.h").exists():
+        sys.exit("the libraries and the files made from assets are missing: pio run -d firmware -t envdump")
     if not shutil.which("sdl2-config"):
         sys.exit("SDL2 is missing")
     sdl = subprocess.check_output(["sdl2-config", "--cflags"], text=True).split()
