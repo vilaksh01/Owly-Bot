@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 from tools.device import Device
 
 AGENTS = 3  # the page
+PORT = 47801  # not the usual one: an agent you are using meanwhile would talk to this bridge, and ask in its turn
 PROGRAM = ROOT / "bridge/owly.py"
 PYTHON = next((str(path) for path in [ROOT / "bridge/.venv/bin/python"] if path.exists()), sys.executable)
 PROMPT = "Add a dark mode toggle to the settings screen and remember the choice after a restart"
@@ -87,7 +88,7 @@ class Hook:
             "transcript_path": str(project.folder / "transcript.jsonl"),
             **data,
         }
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project.path)}
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project.path), "OWLY_PORT": str(PORT)}
         env.pop("CLAUDE_CONFIG_DIR", None)
         command = [PYTHON, str(PROGRAM), "hook", "claude", "--account", "e2e"] + (["--wait", str(wait)] if wait else [])
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
@@ -111,7 +112,7 @@ class Hook:
 class AgentCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with socket.socket() as knock:  # it would get these messages, and act on them with your clipboard
+        with socket.socket() as knock:  # it would hold the link to the device
             if knock.connect_ex(("127.0.0.1", 47800)) == 0:
                 raise RuntimeError("Another bridge is running. Stop it first.")
         folder = tempfile.TemporaryDirectory(prefix="owly-e2e-")
@@ -125,7 +126,10 @@ class AgentCase(unittest.TestCase):
         log = (cls.project.folder / "bridge.log").open("w")
         cls.addClassCleanup(log.close)
         bridge = subprocess.Popen(
-            [PYTHON, "-u", str(PROGRAM), "run"], stdout=log, stderr=log, env={**os.environ, "PATH": path}
+            [PYTHON, "-u", str(PROGRAM), "run"],
+            stdout=log,
+            stderr=log,
+            env={**os.environ, "PATH": path, "OWLY_PORT": str(PORT)},
         )
         cls.addClassCleanup(bridge.wait)
         cls.addClassCleanup(bridge.terminate)

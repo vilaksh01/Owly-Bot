@@ -49,6 +49,7 @@ PAGES = (
     19,
     20,
     21,
+    22,
 )  # not Wi-Fi and Recorder: they switch things on
 TURN = 600  # seconds of use, then as many of rest
 ANSWERS_IN, LINKS_IN = 15, 60  # seconds after a start
@@ -110,7 +111,8 @@ def bridge():
     venv = ROOT / "bridge/.venv/bin/python"
     program = [str(venv if venv.exists() else sys.executable), "-u", str(ROOT / "bridge/owly.py"), "run"]
     with tempfile.TemporaryFile() as log:
-        running = subprocess.Popen(program, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        env = {**os.environ, "OWLY_PORT": "47801"}  # so that the agents in use here do not reach it
+        running = subprocess.Popen(program, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env)
         try:
             time.sleep(2)
             if running.poll() is not None:
