@@ -10,7 +10,8 @@
 #include "core/lists.h"
 #include "hal/fx.h"
 #include "core/state.h"
-#include "ui/ui_kit.h"
+#include "core/clock_text.h"
+#include "core/theme.h"
 #include "core/lang.h"
 #include "core/settings.h"
 

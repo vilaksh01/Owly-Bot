@@ -27,7 +27,6 @@
 #include "net/ble.h"
 #include "net/net.h"
 #include "services/alarms.h"
-#include "services/friends.h"
 #include "services/owl.h"
 #include "services/play.h"
 #include "ui/bubble_view.h"
@@ -247,6 +246,8 @@ void pageRoot(Page target) {  // no animation: at start-up, on sleep and for tes
 
 // Pages that show news change in place where they can.
 static void updatePage() {
+  if (st.listsSynced && (page == TODO || page == NOTES)) st.rebuild = true;
+  st.listsSynced = false;
   if (st.rebuild || (st.dirty && app(page).live)) {
     if (tracing) displayNow();  // what was already waiting is not this update's
     uint32_t t = micros();
@@ -312,7 +313,7 @@ static void endSaver() {
 static bool saverWanted() {
   return cfg.saver && saving() < 2 && (cableIn() || cfg.saverAlways) && !playModeActive() && !powerMenuOpen() &&
          !callOpen() && !updateOpen() && !typingOpen() && !recActive() &&
-         !apps.settingUp() && !friendsShowing();
+         !apps.settingUp() && !friendsOpen();
 }
 
 static void startSaver(int style) {
@@ -451,7 +452,7 @@ static void toggleVoiceNote() {
 // Home, right is the screen's main action (on Devices, "Pair new"). True if a panel had it.
 static bool panelKey(int which) {
   if (!devicesOpen() && !pairingOpen() && !chargeOpen() && !quickShowing()) {
-    if (friendsShowing()) return friendsKey(which), true;
+    if (friendsOpen()) return friendsKey(which), true;
     if (apps.settingUp()) return apps.setUpKey(which), true;
     return false;
   }
@@ -476,7 +477,7 @@ static bool panelKey(int which) {
 }
 
 static bool panelButtons() {
-  if (!devicesOpen() && !pairingOpen() && !chargeOpen() && !quickShowing() && !friendsShowing() && !apps.settingUp()) return false;
+  if (!devicesOpen() && !pairingOpen() && !chargeOpen() && !quickShowing() && !friendsOpen() && !apps.settingUp()) return false;
   for (input::Button circle : {input::LEFT, input::MIDDLE, input::RIGHT})
     if (input::clicked(circle)) {
       fxTap();
@@ -745,6 +746,7 @@ void uiPoll() {
   chooseLights(now);
   powerViewPoll();
   openSentApp();  // ahead of the screensaver, which a run from the browser has to end
+  friendsViewPoll();
   if (pollSaver(pressed)) return;
   pollSplash();
   pollCovers(now);

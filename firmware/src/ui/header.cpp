@@ -3,6 +3,7 @@
 // What runs along the top of every screen: Back and the title, or the time, and the pill with the links and the battery.
 #include <time.h>
 
+#include "core/clock_text.h"
 #include "core/media.h"
 #include "core/settings.h"
 #include "hal/saving.h"

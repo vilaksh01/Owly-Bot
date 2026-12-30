@@ -3,7 +3,6 @@
 #include "services/sync.h"
 
 
-#include "ui/app.h"
 #include "core/lists.h"
 #include "core/notes.h"
 #include "core/state.h"
@@ -77,7 +76,7 @@ static void appPart(uint16_t conn, JsonDocument& d) {
 static void settled() {
   seenTasks = todoVersion();
   seenNotes = notesVersion();
-  if (currentPage() == TODO || currentPage() == NOTES) rebuildPage();
+  st.listsSynced = true;
 }
 
 bool syncLine(uint16_t conn, const String& cmd, JsonDocument& d) {

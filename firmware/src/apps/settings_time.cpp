@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "apps/settings_time.h"
+#include "hal/clock.h"
 
 #include <time.h>
 
 #include "apps/apps.h"
+#include "core/clock_text.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "net/net.h"

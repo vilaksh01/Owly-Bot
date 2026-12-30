@@ -48,4 +48,5 @@ void stayAwake();  // call while something is worth watching
 void toggleQuiet();
 void showDevices();
 void showPairing();
+void showFriends();  // looks for other owls nearby
 void typeText(const char* title, const String& initial, int limit, void (*done)(const String&), bool code = false);

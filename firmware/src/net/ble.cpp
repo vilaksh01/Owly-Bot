@@ -10,7 +10,10 @@
 // Calls that wait for the other end (discovery, reads, writes) run in the worker task,
 // so a slow phone can never freeze the screen.
 #include "net/ble.h"
+#include "core/inbox.h"
+#include "core/plain_text.h"
 #include "core/settings.h"
+#include "hal/clock.h"
 #include "hal/board.h"
 #include "core/media.h"
 #include "core/phone_messages.h"
@@ -364,18 +367,7 @@ class MediaCb : public NimBLECharacteristicCallbacks {
   }
 };
 
-// ---------------------------------------------------------------- the inbox
-
-static void removeNote(uint32_t uid) {
-  for (int i = 0; i < st.noteCount; i++) {
-    if (st.notes[i].uid != uid) continue;
-    for (int j = i; j < st.noteCount - 1; j++) st.notes[j] = st.notes[j + 1];
-    st.noteCount--;
-    if (st.unread > st.noteCount) st.unread = st.noteCount;
-    st.dirty = true;
-    return;
-  }
-}
+// ---------------------------------------------------------------- the apps that messages come from
 
 static uint32_t appColor(const String& id) {
   if (id.indexOf("teams") >= 0) return 0x7B6CFF;
@@ -407,29 +399,6 @@ static String appName(const String& id) {
   auto it = learned.find(id);
   if (it != learned.end()) return it->second;
   return id.substring(id.lastIndexOf('.') + 1);
-}
-
-void addMessage(uint32_t uid, const String& app, const String& title, const String& body,
-                uint32_t color, const String& at) {
-  removeNote(uid);
-  for (int i = min(st.noteCount, MAX_NOTES - 1); i > 0; i--) st.notes[i] = st.notes[i - 1];
-  Note& n = st.notes[0];
-  n.clearsOnPhone = false;  // the slot still holds the message that was here before
-  n.fromPhone = uid < LOCAL_IDS;
-  n.source = "";
-  n.uid = uid;
-  n.app = plain(app, 12);
-  n.title = plain(title, 40);
-  n.body = plain(body, 160);
-  n.color = color;
-  n.at = at.length() ? at : timeNow();
-  if (st.noteCount < MAX_NOTES) st.noteCount++;
-  st.dirty = true;
-}
-
-void addEvent(const String& who, const String& title, const String& body, uint32_t color) {
-  static uint32_t next = LOCAL_IDS;
-  addMessage(next++, who, title, body, color);
 }
 
 // ---------------------------------------------------------------- what is playing (AMS)
@@ -567,7 +536,7 @@ static void onSourceEvent(const uint8_t* p, size_t len) {
   if (!phoneEvent(p, len, event)) return;
   if (event.removed) {
     if (event.uid == st.call.uid) st.call = Call(), st.dirty = true;
-    removeNote(event.uid);
+    removeMessage(event.uid);
     return;
   }
   if (pendingCount == (int)(sizeof(pending) / sizeof(*pending))) {
@@ -630,7 +599,7 @@ void bleDismiss(uint32_t uid) {
                      1};  // negative action = clear
     queue(Do::Write, phoneConn, cmd, sizeof(cmd));
   }
-  removeNote(uid);
+  removeMessage(uid);
 }
 
 // ---------------------------------------------------------------- looking for the phone
@@ -920,7 +889,7 @@ void blePoll() {
           fetching = false;
           pendingCount = 0;
           for (int i = st.noteCount - 1; i >= 0; i--)  // its ids only last one connection
-            if (st.notes[i].uid < LOCAL_IDS) removeNote(st.notes[i].uid);
+            if (st.notes[i].uid < LOCAL_IDS) removeMessage(st.notes[i].uid);
           queue(Do::Drop);
         }
         if (l) *l = Link();

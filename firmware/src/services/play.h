@@ -14,7 +14,8 @@ bool playModeActive();
 void playModeBoot();           // call once, before any Bluetooth: tidies up after older versions
 void playModeSwitch(bool on);  // starts and stops playing
 
-void playPoll();  // motion and touch to Bluetooth, about 100 times a second
+// Motion and touch to Bluetooth, about 100 times a second. inView: its screen is lit with nothing over it.
+void playPoll(bool inView);
 bool playConnected();
 const PlayState& playState();
 

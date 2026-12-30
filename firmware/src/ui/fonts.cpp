@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/fonts.h"
+#include "ui/emoji.h"
 
 #include "core/lang.h"
 
@@ -66,3 +67,9 @@ void fontsChoose(int lang) {
 }
 
 void fontsAppend(const lv_font_t* last) { hebrewArabic.fallback = last; }
+
+bool fontsDraw(uint32_t cp) {
+  if (emojiKnown(cp)) return true;
+  lv_font_glyph_dsc_t glyph;
+  return cp >= 0xA0 && cp < 0x10000 && lv_font_get_glyph_dsc(&owlyFont14, &glyph, cp, 0) && !glyph.is_placeholder && glyph.box_w;
+}

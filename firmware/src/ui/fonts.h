@@ -12,3 +12,4 @@ extern lv_font_t owlyFont12, owlyFont14, owlyFont16, owlyFont20;
 void fontsBegin();  // before the first screen is built
 void fontsChoose(int lang);  // after a language is chosen: its letters first
 void fontsAppend(const lv_font_t* last);  // what to try when nothing has the letter: the emoji
+bool fontsDraw(uint32_t codepoint);  // whether there is a picture of this character, or an emoji

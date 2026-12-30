@@ -143,22 +143,10 @@ struct State {
   uint8_t mood = 0;    // the owl's, a Mood from core/owl_mind.h
   uint32_t shotAt = 0;  // when to take a screenshot (millis, never 0), 0 for none: the panel button and the web page ask
   bool dirty = true;   // redraw needed
+  bool listsSynced = false;  // a computer has changed the tasks or the notes
   bool rebuild = false;  // the page on screen has to be built again: files or a setting it shows have changed
 };
 
 extern State st;
 
 void toast(const String& head, const String& body, uint32_t color);  // banner on screen
-void addMessage(uint32_t uid, const String& app, const String& title, const String& body,
-                uint32_t color, const String& at = "");  // put one at the top of the inbox
-void addEvent(const String& who, const String& title, const String& body, uint32_t color);
-String timeNow();  // "14:05", or "" before the clock is set
-
-// Display text: the built-in fonts are ASCII only.
-String plain(const String& in, size_t maxLen);
-// A computer or phone as the screen calls it: "Sam's MacBook Pro" is "MacBook Pro".
-String deviceName(const String& in);
-
-// Local wall-clock time, from the iPhone or a computer.
-void setClock(int year, int month, int day, int hour, int minute, int second);
-void setClockEpoch(uint32_t localEpoch);

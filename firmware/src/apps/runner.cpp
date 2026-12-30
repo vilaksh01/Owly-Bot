@@ -7,6 +7,7 @@
 #include "apps/apps.h"
 #include "hal/panel.h"
 #include "script/script.h"
+#include "core/plain_text.h"
 #include "core/state.h"
 #include "ui/ui.h"
 #include "ui/ui_kit.h"

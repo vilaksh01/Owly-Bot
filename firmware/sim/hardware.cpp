@@ -12,6 +12,7 @@
 #include "core/state.h"
 #include "hal/beat.h"
 #include "hal/board.h"
+#include "hal/clock.h"
 #include "hal/ota.h"
 #include "hal/lamps.h"
 #include "hal/power.h"
@@ -37,20 +38,6 @@ void lampsBegin(LampDraw draw) { xTaskCreatePinnedToCore(showLamps, "lamps", 0, 
 void lampsWake() {}
 uint32_t lampsMicros() { return 0; }
 bool lampsDark() { return !lampsLit; }
-
-// ---- messages (the device keeps these beside its Bluetooth code)
-void addMessage(uint32_t uid, const String& app, const String& title, const String& body, uint32_t color, const String& at) {
-  for (int i = min(st.noteCount, MAX_NOTES - 1); i > 0; i--) st.notes[i] = st.notes[i - 1];
-  Note& n = st.notes[0];
-  n.clearsOnPhone = false, n.fromPhone = false, n.source = "";
-  n.uid = uid, n.app = app, n.title = title, n.body = body, n.color = color, n.at = at.length() ? at : String("now");
-  if (st.noteCount < MAX_NOTES) st.noteCount++;
-  st.dirty = true;
-}
-void addEvent(const String& who, const String& title, const String& body, uint32_t color) {
-  static uint32_t next = LOCAL_IDS;
-  addMessage(next++, who, title, body, color, "");
-}
 
 // ---- power and board
 void powerBegin() {}
@@ -245,7 +232,7 @@ static PlayObject object = PlayObject::Wheel;
 bool playModeActive() { return playing; }
 void playModeBoot() {}
 void playModeSwitch(bool on) { playing = on; }
-void playPoll() {}
+void playPoll(bool) {}
 void playNextDevice() {}
 bool playConnected() { return false; }
 const PlayState& playState() { return state; }

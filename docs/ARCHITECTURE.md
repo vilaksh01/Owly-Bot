@@ -8,7 +8,7 @@ start at `src`, for example `#include "core/state.h"`.
 | `core/` | State, settings, storage (`storeRead`, `storeWrite`), lists, notes, text rules, calculator, translations, the owl's mind, the weather and place, cards, tilt-to-pointer maths, beat detection, PNG writing: no screen, no radio. Whatever needs no hardware lives here so `firmware/test/run.sh` can test it on a computer | `core` |
 | `hal/` | The board: screen, touch, buttons, motion, clock chip, card, power, speaker, lights, vibration, microphone (and the beat listener), updates. Nothing else names a chip or the board's library, so **a port changes this folder** ([PORTING.md](PORTING.md)) | `core` |
 | `net/` | Bluetooth, Wi-Fi and the time | `core`, `hal` |
-| `services/` | Message handling, the web page, alarms and reminders, the owl's life, folder sync, apps sent from a computer, screenshots, Play mode: turns events into changes | `core`, `hal`, `net`, `ui`, `script` |
+| `services/` | Message handling, the web page, alarms and reminders, the owl's life, folder sync, apps sent from a computer, screenshots, Play mode: turns events into changes. It never uses the screen: `ui/` looks at what it says | `core`, `hal`, `net`, `script` |
 | `ui/` | The shell (`ui.cpp`: navigation, the circles, sleep) and a file for each thing that lies over a page; widgets, fonts, header, finger paging, screensaver, wallpaper | `core`, `hal`, `net`, `services` |
 | `apps/` | One file per app, named after it | everything above |
 | `script/` | Lua and what scripts may reach | `core`, `hal`, `net` |
@@ -34,7 +34,8 @@ start at `src`, for example `#include "core/state.h"`.
 Colours come from the theme (`pal`, `SIGNAL`): no literal colours in apps, so every theme works.
 Check a new screen with the `audit` serial command; it names text that is cut off or overlaps.
 
-`tools/check.py` enforces the table above, and that only `hal/` uses the board's library, with no exceptions.
+`tools/check.py` enforces the table above, and that only `hal/` uses the board's library, with no exceptions. It reads the
+`#include` lines and then the compiled files, because a low layer can declare a function that a high one supplies.
 
 ## How a lower layer reaches a higher one
 
@@ -47,6 +48,10 @@ It does not. `main.cpp` hands it what it needs when it starts:
 | `netBegin(WEB_PAGE)` | The web page, so that Wi-Fi knows nothing about it |
 | `storeBegin(CARD)` | The drive that files are kept on |
 | `scriptBegin(stayAwake)`, `fxBegin(uiWake)` | How to keep the screen on |
+| `plainBegin(fontsDraw)` | Which characters the screen has a picture of |
+| `screenshotsBegin(uiCapture)` | How to copy the screen |
+
+News goes the other way round: a service keeps it and the screen asks. `st.toast`, `ringing()` and `friendsNews()` work like this.
 
 ## The computer side
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "services/protocol.h"
+#include "core/inbox.h"
+#include "core/plain_text.h"
 #include "core/place.h"
 #include "core/settings.h"
 #include "services/sync.h"
@@ -11,14 +13,14 @@
 #include <Arduino.h>
 
 #include "net/ble.h"
+#include "hal/clock.h"
 #include "hal/fx.h"
 #include "services/pet_life.h"
 #include "services/owl.h"
 #include "core/state.h"
-#include "ui/ui_kit.h"
 #include "core/store.h"
 #include "hal/power.h"
-#include "ui/ui.h"
+#include "core/theme.h"
 #include "services/play.h"
 
 static const uint32_t SESSION_TTL_MS = 30UL * 60 * 1000;
@@ -197,7 +199,6 @@ static void agentNews(Session& s) {
   }
   if (wanted) {  // you asked to be told: wake up and be unmistakable
     s.watch = false;
-    uiWake();
     alert(Alert::Strong, SIGNAL);
   }
 }

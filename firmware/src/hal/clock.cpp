@@ -3,6 +3,9 @@
 #include "hal/clock.h"
 
 #include <M5Unified.h>
+#include <sys/time.h>
+
+#include "core/state.h"
 
 bool clockRead(struct tm& now) {
   auto d = M5.Rtc.getDateTime();
@@ -23,4 +26,31 @@ void clockWakeAt(const struct tm& at) {
 void clockWakeClear() {
   M5.Rtc.disableIRQ();
   M5.Rtc.clearIRQ();
+}
+
+void setClockEpoch(uint32_t localEpoch) {
+  struct timeval tv = {(time_t)localEpoch, 0};
+  settimeofday(&tv, nullptr);
+  st.clockSet = true;
+  struct tm t;
+  time_t s = localEpoch;
+  gmtime_r(&s, &t);
+  clockSet(t);  // survives a restart
+  st.dirty = true;
+}
+
+void setClock(int year, int month, int day, int hour, int minute, int second) {
+  struct tm t = {};
+  t.tm_year = year - 1900;
+  t.tm_mon = month - 1;
+  t.tm_mday = day;
+  t.tm_hour = hour;
+  t.tm_min = minute;
+  t.tm_sec = second;
+  setClockEpoch(mktime(&t));  // TZ is unset, so this treats the fields as they are
+}
+
+void clockStart() {
+  struct tm t;
+  if (clockRead(t)) setClock(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
 }

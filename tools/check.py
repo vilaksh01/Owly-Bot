@@ -35,7 +35,7 @@ MAY_USE = {
     "core": {"core"},
     "hal": {"core", "hal"},
     "net": {"core", "hal", "net"},
-    "services": {"core", "hal", "net", "services", "ui", "script"},
+    "services": {"core", "hal", "net", "services", "script"},
     "ui": {"core", "hal", "net", "services", "ui"},
     "apps": {"core", "hal", "net", "services", "ui", "apps", "script"},
     "script": {"core", "hal", "net", "script"},
@@ -273,11 +273,41 @@ def pio():
     return shutil.which("pio") or str(Path.home() / ".platformio" / "penv" / "bin" / "pio")
 
 
+def calls_upwards(built):
+    """What the compiled files of a layer use from one above it. An #include does not show a function that a low layer
+    declares and a high one supplies."""
+    tools = Path.home() / ".platformio/packages/toolchain-xtensa-esp32/bin"
+    nm = shutil.which("xtensa-esp32-elf-nm", path=str(tools))
+    if not nm:
+        return ["the compiler's nm is missing, so the calls between layers were not checked"]
+    names = [path.relative_to(SRC).as_posix() for path in sorted(SRC.rglob("*.cpp"))]
+    listed = subprocess.run([nm, "-A", "-C", *[f"{name}.o" for name in names]], cwd=built, capture_output=True)
+    made, used = {}, []
+    for line in listed.stdout.decode("utf-8", "replace").splitlines():
+        found = re.match(r"(.+?)\.o:\s*(?:[0-9a-f]+)?\s+([A-Za-z]) (.+)", line)
+        if found and found[2] == "U":
+            used.append((found[1], found[3]))
+        elif found and found[2] in "TDBR":
+            made[found[3]] = found[1]
+    if not made or listed.returncode:
+        return ["the compiled files could not be read", *listed.stderr.decode("utf-8", "replace").splitlines()[:5]]
+    return [
+        f"{name} may not use {symbol}, which is in {made[symbol]}"
+        for name, symbol in used
+        if symbol in made
+        and name.split("/")[0] in MAY_USE
+        and made[symbol].split("/")[0] not in MAY_USE[name.split("/")[0]]
+    ]
+
+
 def firmware():
-    """It builds without a warning, and leaves room in its slot."""
+    """It builds without a warning, calls nothing upwards, and leaves room in its slot."""
     wrong = run(
         pio(), "run", "-d", "firmware", "-e", "core2", env={**os.environ, "PLATFORMIO_BUILD_SRC_FLAGS": "-Werror"}
     )
+    if wrong:
+        return wrong
+    wrong = calls_upwards(ROOT / "firmware/.pio/build/core2/src")
     if wrong:
         return wrong
     used = (ROOT / "firmware/.pio/build/core2/firmware.bin").stat().st_size

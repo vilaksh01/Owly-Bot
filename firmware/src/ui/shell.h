@@ -53,6 +53,11 @@ bool updateOpen();
 void toastPoll();
 bool toastWaiting();  // one has come that has not been shown
 
+// ---- friends_view.cpp ----
+void friendsViewPoll();  // greets an owl that has come near
+bool friendsOpen();
+void friendsKey(int circle);  // left and middle close it, right waves
+
 // ---- power_view.cpp ----
 void powerViewPoll();
 void powerButtonPoll();

@@ -8,6 +8,7 @@
 #include <new>
 
 #include "hal/panel.h"
+#include "core/clock_text.h"
 #include "core/settings.h"
 #include "core/state.h"
 #include "ui/owl_face.h"

@@ -56,20 +56,6 @@ void applyTheme() {
 }
 
 // ---------------------------------------------------------------- widgets
-const char* amPm(int hour) { return !cfg.hour12 ? "" : hour < 12 ? "AM" : "PM"; }
-
-String timeDigits(int hour, int minute) {
-  char s[8];
-  if (cfg.hour12) snprintf(s, sizeof(s), "%d:%02d", hour % 12 ? hour % 12 : 12, minute);
-  else snprintf(s, sizeof(s), "%02d:%02d", hour, minute);
-  return s;
-}
-
-String timeOfDay(int hour, int minute) {
-  String s = timeDigits(hour, minute);
-  return cfg.hour12 ? s + " " + amPm(hour) : s;
-}
-
 String T(const char* english) { return tr(english, cfg.lang); }
 
 lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colour, int radius) {

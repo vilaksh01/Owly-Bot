@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
+#include "core/plain_text.h"
 #include "core/state.h"
 #include "hal/canvas.h"
 #include "ui/app_icons.h"

@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include <Preferences.h>
 
+#include <memory>
+
 #include "core/music_log.h"
 
 static MusicLog log_;
@@ -12,9 +14,9 @@ void musicLogLoad() {
   p.begin("owlymusic", true);
   size_t bytes = p.getBytesLength("top");
   if (bytes && bytes % sizeof(TrackStat) == 0 && bytes <= sizeof(TrackStat) * MUSIC_KEPT) {
-    static TrackStat in[MUSIC_KEPT];
-    p.getBytes("top", in, bytes);
-    log_.restore(in, (int)(bytes / sizeof(TrackStat)));
+    std::unique_ptr<TrackStat[]> in(new TrackStat[MUSIC_KEPT]);  // given back: it is needed once
+    p.getBytes("top", in.get(), bytes);
+    log_.restore(in.get(), (int)(bytes / sizeof(TrackStat)));
   }
   p.end();
 }

@@ -135,7 +135,7 @@ static void build(lv_obj_t* scr) {
     lv_event_cb_t tapped;
   };
   static const Key keys[] = {{"Dress", 6, 6, onDress},
-                             {"Find owls", 208, 6, [](lv_event_t*) { friendsScan(); }},
+                             {"Find owls", 208, 6, [](lv_event_t*) { showFriends(); }},
                              {"Snack", 208, 126, onSnack}};
   for (const Key& key : keys) {
     lv_obj_t* b = button(stage, key.text, key.x, key.y, 90, 36, pal->raised, pal->text);

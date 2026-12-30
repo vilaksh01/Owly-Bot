@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "net/net.h"
+#include "hal/clock.h"
 #include "hal/board.h"
 
 #include <ArduinoJson.h>

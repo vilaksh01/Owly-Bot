@@ -7,7 +7,6 @@
 #include "core/state.h"
 #include "hal/fx.h"
 #include "net/ble.h"
-#include "services/friends.h"
 #include "services/play.h"
 #include "services/screenshot.h"
 #include "ui/fonts.h"
@@ -97,7 +96,7 @@ void uiHush() {
 void toastPoll() {
   static bool leaving = false;
   // Nothing drops over a screen that wants an answer or your typing. The message is still in Inbox.
-  if (askOpen() || callOpen() || ringOpen() || passkeyOpen() || typingOpen() || shellApps().settingUp() || friendsShowing()) {
+  if (askOpen() || callOpen() || ringOpen() || passkeyOpen() || typingOpen() || shellApps().settingUp() || friendsOpen()) {
     toastSeen = st.toast.atMs;
     if (toastBox) {
       lv_obj_delete(toastBox);

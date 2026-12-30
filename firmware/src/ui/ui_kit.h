@@ -19,11 +19,6 @@
 lv_color_t hex(uint32_t c);
 void applyTheme();  // the chosen theme's colours, for our own drawing and the library's
 
-// ---- time of day, as chosen in Settings ----
-String timeOfDay(int hour, int minute);   // "9:41 PM" or "21:41"
-String timeDigits(int hour, int minute);  // "9:41" or "21:41"
-const char* amPm(int hour);               // "AM", "PM", or "" on the 24-hour clock
-
 // ---- the e-paper theme ----
 // Everything drawn is mapped to sixteen shades between ink and paper just before it reaches
 // the panel, so pictures, icons and card apps follow without knowing about it.

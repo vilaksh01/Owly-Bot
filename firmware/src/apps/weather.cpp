@@ -6,6 +6,7 @@
 #include <math.h>
 
 #include "apps/apps.h"
+#include "core/plain_text.h"
 #include "core/built_from.h"
 #include "core/settings.h"
 #include "net/ble.h"

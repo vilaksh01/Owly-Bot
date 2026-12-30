@@ -13,7 +13,6 @@
 #include "core/store.h"
 #include "hal/fx.h"
 #include "net/ble.h"
-#include "ui/ui.h"
 
 static bool active = false;
 bool playModeActive() { return active; }
@@ -365,14 +364,14 @@ static void follow() {
   }
 }
 
-void playPoll() {
+void playPoll(bool inView) {
   uint32_t now = millis();
   if (now - lastSample < 9) return;
   lastSample = now;
   follow();
   // Answering a call or a question is not playing. Nor is the finger that answered it, until it lifts.
   static bool paused = false;
-  bool away = !uiScreenOn() || uiCovered();
+  bool away = !inView;
   if (away || paused) {
     paused = away || input::fingers() || input::anyCircle(input::isDown);
     release();

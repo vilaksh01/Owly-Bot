@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "apps/apps.h"
+#include "core/clock_text.h"
 #include "core/lists.h"
 #include "core/note_text.h"
 #include "core/state.h"

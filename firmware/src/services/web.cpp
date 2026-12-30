@@ -7,7 +7,10 @@
 #include <WebServer.h>
 #include <esp_task_wdt.h>
 
+#include "hal/clock.h"
 #include "hal/panel.h"
+#include "core/inbox.h"
+#include "core/plain_text.h"
 #include "core/cards.h"
 #include "core/place.h"
 #include "core/settings.h"
@@ -24,7 +27,6 @@
 #include "script/script.h"
 #include "services/bridge_files.h"
 #include "services/web_page.h"
-#include "ui/ui_kit.h"
 
 static WebServer* server = nullptr;
 static int wrong = 0;
@@ -260,7 +262,7 @@ static void onSettings() {
       if (v >= 0 && v < n) *f.value = v;
     }
     settingsSave();
-    applyTheme();
+    themeChoose();
     panel::light(screenBrightness());
     st.rebuild = true;
     ok();

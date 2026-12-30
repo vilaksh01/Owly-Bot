@@ -8,6 +8,7 @@
 
 #include "apps/apps.h"
 #include "services/pet_life.h"
+#include "core/plain_text.h"
 #include "core/cards.h"
 #include "core/built_from.h"
 #include "core/music_log.h"

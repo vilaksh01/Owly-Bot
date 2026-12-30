@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
-// Meeting other Owlys: says who is nearby, finds them and passes waves between them. Off
-// unless the owner turns it on.
+// Meeting other Owlys: says who is nearby and passes waves between them. Off unless the owner turns it on. The screens are
+// in ui/friends_view.cpp.
 #pragma once
 #include "core/friend_card.h"
 
+struct Meeting {
+  OwlCard card;
+  int rssi;
+  bool waved;
+};
+
 void friendsPoll();                               // call from loop()
 void friendsHear(const OwlCard& card, int rssi);  // one was heard
-void friendsScan();                               // the finding screen
+bool friendsNews(Meeting& meeting);               // true, once, when an owl has come near or waved
+int friendsNear(Meeting* list, int most);         // who is about now
+void friendsLook(bool on);                        // listen harder, and tell only of waves
+void friendsWave();                               // they see the count change
 int friendsMet();                                 // different owls met so far
 void friendsForget();
-bool friendsShowing();                            // one of its screens is up
-void friendsKey(int circle);                      // left and middle close it, right waves

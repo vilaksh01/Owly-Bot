@@ -12,8 +12,7 @@
 #include "hal/volumes.h"
 #include "core/state.h"
 #include "core/store.h"
-#include "ui/ui.h"
-#include "ui/ui_kit.h"
+#include "core/theme.h"
 
 // The card is written from a copy in internal RAM, as the recorder does: a transfer straight from
 // external RAM can be refused when something else is using the flash.
@@ -35,6 +34,8 @@ static void write(const uint8_t* data, size_t n, void* user) {
     s->sent += part, at += part;
   }
 }
+
+static void (*capture)(uint16_t* rgb565) = nullptr;
 
 const char* const SCREENSHOTS = "/Pictures/Screenshots";
 
@@ -66,7 +67,7 @@ static String freeName() {
 }
 
 // Older builds kept them in owly/shots as owly-*.png.
-void screenshotsTidy() {
+static void tidy() {
   if (!storeReady() || !disk().exists("/owly/shots")) return;
   makeFolder();
   File dir = disk().open("/owly/shots");
@@ -82,6 +83,11 @@ void screenshotsTidy() {
     if (!disk().exists(to)) disk().rename("/owly/shots/" + name, to);
   }
   disk().rmdir("/owly/shots");  // only goes if nothing is left in it
+}
+
+void screenshotsBegin(void (*copyScreen)(uint16_t* rgb565)) {
+  capture = copyScreen;
+  tidy();
 }
 
 // What the card holds, read back and checked chunk by chunk: a picture is only "saved" when it is good.
@@ -106,8 +112,8 @@ String screenshotNow(String& problem) {
     free(bounce);
     return problem = "Out of memory", String();
   }
-  uiCapture(picture);
-  screenshotsTidy();
+  capture(picture);
+  tidy();
   makeFolder();
   String name = freeName(), path = String(SCREENSHOTS) + "/" + name;
   bool good = false;

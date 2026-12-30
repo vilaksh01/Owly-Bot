@@ -8,6 +8,7 @@
 
 extern const char* const SCREENSHOTS;  // the folder, "/Pictures/Screenshots"
 void screenshotPoll();  // call from loop()
-void screenshotsTidy(); // once the card is ready: moves what older builds saved in owly/shots
+// Once the card is ready. copyScreen: writes the 320 x 240 pixels on screen into a buffer.
+void screenshotsBegin(void (*copyScreen)(uint16_t* rgb565));
 // Takes one now. Returns the file name, or "" and says why in `problem`.
 String screenshotNow(String& problem);

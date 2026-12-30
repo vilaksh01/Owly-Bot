@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "core/place.h"
+#include "core/plain_text.h"
 
 #include <Preferences.h>
 #include <string.h>
