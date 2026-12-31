@@ -11,6 +11,8 @@ This is what Owly protects today, and where it falls short:
   you trust.
 - An Owly running an official release only takes updates signed with the project's key, over Wi-Fi or from the card, and
   still asks for the PIN and a tap. A signed older version is accepted too. If you built your own version, your Owly takes any Owly build.
+- The bridge on a computer replaces itself only with one that is signed with the same key and newer than itself. It asks GitHub once
+  a day, and sends nothing about you. `owly.py update --off` stops that.
 - Anyone who can plug a cable into Owly can put other firmware on it. Secure boot is not switched on, so the board stays yours.
 - A Lua script on the memory card can do anything Owly can do, so only run scripts you have read.
 - A paired computer running the bridge can send apps to Owly and run them, and so can any program on
@@ -28,7 +30,7 @@ This is what Owly protects today, and where it falls short:
    wrong, who is affected and what to do.
 5. You are credited in the advisory, unless you would rather not be. Please keep the details to yourself until then.
 
-Owly does not look for updates by itself. To hear about them, choose **Watch > Custom > Releases** and **Security alerts** on the
+Owly itself does not look for updates; only the bridge does. To hear about them, choose **Watch > Custom > Releases** and **Security alerts** on the
 project's GitHub page. What we do if the key that signs updates leaks is in [RELEASE.md](docs/RELEASE.md#signed-updates).
 
 A weakness in the list above is known, and an idea for closing one is welcome as a normal issue. A way around one of the protections

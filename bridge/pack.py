@@ -6,10 +6,11 @@
     python3 bridge/pack.py owly.py
 
 Python runs a zip archive as a program, and lets it begin with other lines (docs.python.org/3/library/zipapp.html).
-Nothing in it depends on the day or the computer, so packing the same source again gives the same file.
+Nothing in it depends on the day or the computer, so packing the same commit again gives the same file.
 """
 
 import io
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -24,13 +25,27 @@ HEAD = b"""#!/usr/bin/env python3
 START = "from owly_bridge.cli import main\n\nmain()\n"
 
 
-def packed():
+def built():
+    """The time of the commit it is made from, by which a bridge knows a newer one. 0 outside a git repository."""
+    try:
+        said = subprocess.run(
+            ["git", "log", "-1", "--format=%ct"], cwd=PACKAGE, capture_output=True, text=True, check=False
+        ).stdout.strip()
+    except OSError:
+        return 0
+    return int(said) if said.isdigit() else 0
+
+
+def packed(when=None):
     """The bytes of owly.py."""
+    when = built() if when is None else when
     archive = io.BytesIO()
     archive.write(HEAD)
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as files:
         for path in sorted(PACKAGE.rglob("*.py"), key=lambda path: path.relative_to(PACKAGE).as_posix()):
             text = path.read_text(encoding="utf-8")  # with \n on every system
+            if path == PACKAGE / "update.py":
+                text = text.replace("\nBUILT = 0 ", f"\nBUILT = {when} ", 1)
             files.writestr(entry("owly_bridge/" + path.relative_to(PACKAGE).as_posix()), text)
         files.writestr(entry("__main__.py"), START)
     return archive.getvalue()

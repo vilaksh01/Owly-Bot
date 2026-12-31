@@ -37,6 +37,11 @@ jobs:
           cp bridge/install-mac-linux.sh release-files/install-owly.sh
           cp bridge/install-windows.cmd release-files/install-owly.cmd
           (cd release-files && sha256sum owly.py > owly.py.sha256)
+      - name: Sign the bridge, so the ones in use can tell their update from a forged one
+        if: github.repository == 'vilaksh01/Owly-Bot'
+        run: python3 tools/sign_firmware.py --bridge release-files/owly.py
+        env:
+          OWLY_SIGNING_KEY: ${{ secrets.OWLY_SIGNING_KEY }}
       - name: Checksums of the images, so a copy can be told from the original
         run: (cd firmware/.pio/build/core2 && sha256sum owly-core2-full.bin firmware.bin > "$GITHUB_WORKSPACE/release-files/images.sha256")
       - uses: actions/attest-build-provenance@v2
@@ -57,6 +62,7 @@ jobs:
             release-files/install-owly.sh release-files/install-owly.cmd
             LICENSE NOTICE THIRD_PARTY_NOTICES.md
           )
+          [ ! -f release-files/owly.py.signed ] || files+=(release-files/owly.py.signed)
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
             gh release edit "$GITHUB_REF_NAME" --notes-file notes.md

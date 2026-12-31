@@ -51,7 +51,11 @@ over USB. If it leaks, publish a release with a new key in `core/update/release_
 
 `sealcheck` over USB asks a device to try a right, a forged and a changed signature.
 
-A fork that publishes its own releases makes its own key, puts the public half in `core/update/release_key.h`, and signs with the same tool:
+The bridge is signed with the same key: `owly.py.signed` has the time of its commit and its checksum, and a bridge installs only a
+later one. So a release has to be tagged on a commit that is newer than the last, or the bridges in use stay as they are. The key is
+also in `bridge/owly_bridge/update.py`, and a test compares the two.
+
+A fork that publishes its own releases makes its own key, puts the public half in `core/update/release_key.h` and `bridge/owly_bridge/update.py`, and signs with the same tool:
 
     openssl ecparam -name prime256v1 -genkey -noout -out key.pem
     OWLY_SIGNING_KEY=key.pem python3 tools/sign_firmware.py --public

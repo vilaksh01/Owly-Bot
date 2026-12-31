@@ -19,6 +19,7 @@ from owly_bridge.service.link import Link
 from owly_bridge.service.session import Session
 from owly_bridge.service.wire import APP_PART, MAX_LINE, fitted, wire_line
 from owly_bridge.system import HOST, OS_NAME, to_clipboard
+from owly_bridge.update import start_again, update
 
 # Said by the hooks for this computer only, and never sent to the device.
 PRIVATE = ("event", "key", "want", "folder", "cwd", "tp", "full", "made", "said")
@@ -43,8 +44,10 @@ class Daemon:
         self.started = set()  # tasks under way: Python drops one that nobody holds
         self.connected = []  # those that end with the connection
         self.game_watch = None  # names the game in front, while Owly is a controller
+        self.replaced = None  # set when there is a newer program in place of this one
 
     async def main(self, serial_port=None):
+        self.replaced = asyncio.Event()
         self.usage_due, self.nudge = asyncio.Event(), asyncio.Event()  # before Python 3.10 these belong to the loop
         server = await asyncio.start_server(self.on_local, "127.0.0.1", PORT, limit=1 << 20)  # a whole reply fits
         async with server:
@@ -54,13 +57,19 @@ class Daemon:
                 watch.claude_limits,
                 watch.presence,
                 watch.computer,
+                watch.newer,
                 watch.interrupts,
                 watch.weather,
             ):
                 self.start(look(self))
             if not keys_allowed():
                 print("Deck key shortcuts are off.", keys_help())
-            await (self.link.usb(serial_port) if serial_port else self.link.bluetooth())
+            link = self.start(self.link.usb(serial_port) if serial_port else self.link.bluetooth())
+            replaced = self.start(self.replaced.wait())
+            await asyncio.wait({link, replaced}, return_when=asyncio.FIRST_COMPLETED)
+            if link.done():
+                link.result()  # what ended it
+            return replaced.done()
 
     def start(self, work):
         """Do this meanwhile."""
@@ -127,6 +136,8 @@ class Daemon:
                 await self.on_agent(message, answer)
             elif what == "meta":
                 await self.on_meta(message)
+            elif what == "update":
+                await answer({"said": await self.update()})
             elif what == "usage":
                 await self.keep(("usage", message.get("acct")), message)
             else:
@@ -135,6 +146,16 @@ class Daemon:
             pass
         finally:
             writer.close()
+
+    async def update(self):
+        """Put the newest bridge in place of this one, and start it. Says in words how it went."""
+        try:
+            if not await asyncio.to_thread(update):
+                return "This is the newest bridge."
+        except (OSError, ValueError) as error:
+            return f"Not updated: {error}"
+        asyncio.get_running_loop().call_later(0.5, self.replaced.set)  # once whoever asked has been told
+        return "Updated. The new bridge is starting."
 
     async def on_agent(self, message, answer):
         """News from an agent's hook. It may be told to stop, or be handed a message, in return."""
@@ -366,6 +387,8 @@ def settle(awaited, what, message):
 
 def run_daemon(args):
     try:
-        asyncio.run(Daemon().main(args.serial))
+        replaced = asyncio.run(Daemon().main(args.serial))
     except KeyboardInterrupt:
-        pass
+        return
+    if replaced:
+        start_again()

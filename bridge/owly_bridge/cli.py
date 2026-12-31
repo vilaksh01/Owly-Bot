@@ -73,6 +73,10 @@ def parser():
     s.add_argument("--pair", action="store_true", help="pair again")
     command("doctor", "doctor:run_doctor", help="check the bridge, the device and the hooks, and say how to fix each")
 
+    s = command("update", "update:run_update", help="install the newest bridge now; it also looks once a day by itself")
+    s.add_argument("--off", action="store_true", help="do not look by itself")
+    s.add_argument("--on", action="store_true", help="look by itself again")
+
     s = command("install", "agents.install:run_install")
     s.add_argument("agent", choices=["claude", "codex"])
     s.add_argument("--account", help="fixed label; by default Claude's signed-in name is used")

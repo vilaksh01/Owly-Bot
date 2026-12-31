@@ -5,6 +5,7 @@
 
 python3 tools/sign_firmware.py firmware.bin            the key is the text in OWLY_SIGNING_KEY, or the file it names
 python3 tools/sign_firmware.py --check firmware.bin    is it sealed with the key in core/update/release_key.h?
+python3 tools/sign_firmware.py --bridge owly.py        writes owly.py.signed, by which a bridge knows its update
 python3 tools/sign_firmware.py --public                prints the public half of your key, for core/update/release_key.h
 """
 
@@ -14,6 +15,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge"))
+import pack
+from owly_bridge import update
 
 MARK = b"OWLYSIG1"  # firmware/src/core/update/update_seal.cpp
 SIZE = len(MARK) + 64
@@ -71,15 +76,26 @@ def program_of(image):
     return image, None
 
 
-def seal(image, key):
-    program, _ = program_of(image)
+def signature_of(data, key):
+    """The 64 bytes, r then s."""
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "program"
-        path.write_bytes(program)
+        path.write_bytes(data)
         der = openssl("dgst", "-sha256", "-sign", "/dev/stdin", str(path), data=key)
     r, after = number(der, 2)
     s, _ = number(der, after)
-    return program + MARK + r + s
+    return r + s
+
+
+def seal(image, key):
+    program, _ = program_of(image)
+    return program + MARK + signature_of(program, key)
+
+
+def bridge_note(file, built, key):
+    """The signed lines that go beside owly.py: what a bridge reads is in bridge/owly_bridge/update.py."""
+    note = update.note_of(built, file)
+    return note + signature_of(note.encode(), key).hex() + "\n"
 
 
 def sealed_by(image, public):
@@ -104,6 +120,12 @@ def main(args):
         if not sealed_by(Path(args[1]).read_bytes(), release_key()):
             sys.exit(f"{args[1]} is not sealed with the release key")
         print(f"{args[1]} is sealed with the release key")
+    elif len(args) == 2 and args[0] == "--bridge":
+        key, path = private_key(), Path(args[1])
+        note = bridge_note(path.read_bytes(), pack.built(), key)
+        update.read_note(note)  # raises if it would be turned down
+        path.with_name(path.name + ".signed").write_text(note, encoding="ascii")
+        print(note, end="")
     elif len(args) == 1 and not args[0].startswith("-"):
         key, path = private_key(), Path(args[0])
         if public_of(key) != release_key():
