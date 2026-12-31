@@ -522,6 +522,7 @@ static const Row ROWS[] = {
     {"Computer", {"Ordenador", "Ordinateur", "Computer", "Computador", "Computer", "Komputer", "电脑", "コンピュータ", "컴퓨터"}},
     {"Memory", {"Memoria", "Mémoire", "Speicher", "Memória", "Memory", "Memori", "内存", "メモリ", "메모리"}},
     {"No computer", {"Sin ordenador", "Aucun ordinateur", "Kein Computer", "Sem computador", "Walang computer", "Tidak ada komputer", "没有电脑", "コンピュータなし", "컴퓨터 없음"}},
+    {"Update the Owly bridge on it", {"Actualiza allí el puente de Owly", "Mets-y à jour le pont Owly", "Aktualisiere dort die Owly-Bridge", "Atualize a bridge do Owly nele", "I-update ang Owly bridge doon", "Perbarui bridge Owly di sana", "请更新它的 Owly 桥接程序", "Owlyブリッジを更新してください", "Owly 브리지를 업데이트하세요"}},
     {"No readings yet", {"Aún sin datos", "Pas encore de données", "Noch keine Daten", "Ainda sem dados", "Wala pang datos", "Belum ada data", "暂无数据", "データはまだありません", "아직 데이터 없음"}},
     {"Battery", {"Batería", "Batterie", "Akku", "Bateria", "Baterya", "Baterai", "电池", "バッテリー", "배터리"}},
     {"Storage", {"Almacenamiento", "Stockage", "Speicher", "Armazenamento", "Storage", "Penyimpanan", "储存空间", "ストレージ", "저장공간"}},

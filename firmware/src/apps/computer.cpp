@@ -17,43 +17,53 @@ const int NEARLY_FULL = 80, NEARLY_EMPTY = 20;
 
 uint16_t chosen = 0xFFFF;  // by touching; otherwise the one you are using
 
-const Device* deviceOf(const Computer& c) {
-  for (const Device& d : st.devices)
-    if (d.used && d.conn == c.conn) return &d;
-  return nullptr;
-}
+// One computer you can look at. A connected one that sends no readings counts too: its bridge is an old one.
+struct Seat {
+  uint16_t conn = 0xFFFF;
+  const Computer* now = nullptr;  // its readings, if there are any
+  String name;
+};
+const int MOST = MAX_DEVICES * 2;
 
-int known() {
+int seats(Seat* out) {  // the ones with readings first
   int n = 0;
-  for (const Computer& c : st.pcs) n += computerKnown(c, millis());
+  for (const Computer& c : st.pcs) {
+    if (!computerKnown(c, millis())) continue;
+    out[n].conn = c.conn, out[n].now = &c, out[n].name = c.host;
+    for (const Device& d : st.devices)
+      if (d.used && d.conn == c.conn) out[n].name = d.name;
+    n++;
+  }
+  for (const Device& d : st.devices) {
+    const Computer* c = st.pcOf(d.conn);
+    if (!d.used || !d.bridge || d.phone || (c && computerKnown(*c, millis()))) continue;
+    out[n].conn = d.conn, out[n].name = d.name;
+    n++;
+  }
   return n;
 }
 
-const Computer* shown() {
-  for (uint16_t conn : {chosen, st.target}) {
-    const Computer* c = st.pcOf(conn);
-    if (c && computerKnown(*c, millis())) return c;
-  }
-  for (const Computer& c : st.pcs)
-    if (computerKnown(c, millis())) return &c;
-  return nullptr;
+int shownOf(const Seat* all, int count) {  // -1: there is none
+  for (int i = 0; i < count; i++)
+    if (all[i].conn == chosen) return i;
+  for (int i = 0; i < count; i++)
+    if (all[i].conn == st.target && all[i].now) return i;
+  return count ? 0 : -1;
 }
 
-String nameOf(const Computer& c) {
-  const Device* d = deviceOf(c);
-  String name = d ? d->name : String(c.host);
-  int place = 1;
-  for (const Computer* other = st.pcs; other < &c; other++) place += computerKnown(*other, millis());
-  return known() > 1 ? name + "  " + place + "/" + known() : name;
+Seat shown() {  // with its place in the name, when there are several
+  Seat all[MOST];
+  const int count = seats(all), at = shownOf(all, count);
+  if (at < 0) return Seat();
+  if (count > 1) all[at].name += String("  ") + (at + 1) + "/" + count;
+  return all[at];
 }
 
 void onNext(lv_event_t*) {
-  const Computer* now = shown();
-  if (!now || known() < 2) return;
-  int at = now - st.pcs;
-  do at = (at + 1) % MAX_DEVICES;
-  while (!computerKnown(st.pcs[at], millis()));
-  chosen = st.pcs[at].conn;
+  Seat all[MOST];
+  const int count = seats(all);
+  if (count < 2) return;
+  chosen = all[(shownOf(all, count) + 1) % count].conn;
   rebuildPage();
 }
 void onLimits(lv_event_t*) { agentsOpenLimits(); }
@@ -135,12 +145,12 @@ Words nameWords;
 int graphRows = 0;
 Gauge memory, battery, limits[2];
 
-void figures(const Computer& c) {
+void figures(const Computer& c, const String& name) {
   uint8_t heights[LOAD_KEPT];
   for (int i = 0; i < LOAD_KEPT; i++) heights[i] = dotsLit(c.load[i], graphRows);
   dotFill(load, heights, c.hard ? pal->accent : pal->text, pal->raised);
   dotSet(percentage, String(c.now.cpu) + "%");
-  nameWords.say(nameOf(c));
+  nameWords.say(name);
   memory.show(c.now.memory, c.now.memory >= 90);
   battery.show(max(0, c.now.battery), c.now.battery <= NEARLY_EMPTY && !c.now.charging);
   Limit found[2];
@@ -150,13 +160,20 @@ void figures(const Computer& c) {
 
 // Everything that decides which objects there are. The figures are changed in place.
 BuiltFrom made;
+
+// It has sent nothing in the time that three readings take, so it will not: the bridge is older than this page.
+bool silent(const Seat& seat) {
+  static uint16_t conn = 0xFFFF;
+  static uint32_t since = 0;
+  if (seat.conn != conn) conn = seat.conn, since = millis();
+  return !seat.now && conn != 0xFFFF && millis() - since > 15000;
+}
+
 BuiltFrom keyOf() {
   BuiltFrom k;
-  const Computer* c = shown();
-  if (!c) {
-    for (const Device& d : st.devices) k.number(d.used && d.bridge);
-    return k;
-  }
+  const Seat seat = shown();
+  const Computer* c = seat.now;
+  if (!c) return k.number(seat.conn).text(seat.name.c_str()).number(silent(seat));
   k.number(c->conn).number(c->now.battery >= 0).number(c->now.charging).number(c->hard);
   Limit found[2];
   int n = closest(found);
@@ -166,25 +183,29 @@ BuiltFrom keyOf() {
 
 bool update() {
   if (!(keyOf() == made)) return false;
-  if (const Computer* c = shown()) figures(*c);
+  const Seat seat = shown();
+  if (seat.now) figures(*seat.now, seat.name);
   return true;
 }
 
-void nothing(lv_obj_t* scr) {
-  const Device* waiting = nullptr;
-  for (const Device& d : st.devices)
-    if (d.used && d.bridge && !d.phone) waiting = &d;
+void nothing(lv_obj_t* scr, const Seat& seat) {
+  const bool there = seat.conn != 0xFFFF;
+  lv_obj_t* all = box(scr, 0, TOP, 320, BOTTOM - TOP, pal->bg, 0);  // touch anywhere to see the next one
+  lv_obj_set_style_bg_opa(all, LV_OPA_TRANSP, 0);
+  if (there) pressable(all, onNext);
   iconTile(scr, 128, 52, 64, pal->raised, Icon::Computer);
-  lv_obj_align(label(scr, waiting ? waiting->name : String("No computer"), &owlyFont20, pal->text, 0, 0), LV_ALIGN_TOP_MID, 0, 128);
-  lv_obj_t* detail = label(scr, waiting ? "No readings yet" : "Run the Owly bridge on your computer", &owlyFont12, pal->dim, 0, 0);
+  lv_obj_align(label(scr, there ? seat.name : String("No computer"), &owlyFont20, pal->text, 0, 0), LV_ALIGN_TOP_MID, 0, 128);
+  const char* what = !there ? "Run the Owly bridge on your computer" : silent(seat) ? "Update the Owly bridge on it" : "No readings yet";
+  lv_obj_t* detail = label(scr, what, &owlyFont12, pal->dim, 0, 0);
   lv_obj_align(detail, LV_ALIGN_TOP_MID, 0, 158);
 }
 
 void build(lv_obj_t* scr) {
   made = keyOf();
   memory = battery = limits[0] = limits[1] = Gauge();
-  const Computer* c = shown();
-  if (!c) return nothing(scr);
+  const Seat seat = shown();
+  const Computer* c = seat.now;
+  if (!c) return nothing(scr, seat);
 
   Limit found[2];
   int n = closest(found);
@@ -205,7 +226,7 @@ void build(lv_obj_t* scr) {
   if (cell) battery.make(scr, LEFT + WIDE - HALF, upper, HALF, c->now.charging ? "Charging" : "Battery");
   for (int i = 0; i < n; i++)
     limits[i].make(scr, i ? LEFT + WIDE - HALF : LEFT, low, n == 1 ? WIDE : HALF, found[i].name, found[i].week ? "7d" : "5h");
-  figures(*c);
+  figures(*c, seat.name);
 }
 
 void tick(uint32_t now) {  // a reading redraws nothing by itself: this looks for one

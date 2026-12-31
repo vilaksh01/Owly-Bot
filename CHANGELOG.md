@@ -7,6 +7,8 @@ The first public version of Owly, a desk pet for the M5Stack Core2.
 ### Latest
 - **Computer**: the last three minutes of your computer's processor, its memory and battery, and the plan limits closest to running
   out. The owl works along while the computer works hard, and is glad when a long piece of work is done. New message: `pc`
+- Installing the bridge again puts the new one in place of the one that is running, on a Mac, Windows and Linux
+- Computer also shows a connected computer whose bridge is too old to send its figures, and says so
 - Switching off and restarting go straight to a dark screen, with no words after the slider
 - The list you choose a Home app from scrolls, so it has room for more apps
 - **Settings > Storage > Back up to the card**: your settings, lists, alarms, cards and your owl's life, to put back after a reset or on

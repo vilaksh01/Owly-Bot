@@ -69,6 +69,8 @@ WantedBy=default.target
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+    for command in off:  # one that is running already would go on with the old program
+        subprocess.run(command, capture_output=True, check=False)
     for command in on:
         subprocess.call(command)
     print("will start at login:", path)

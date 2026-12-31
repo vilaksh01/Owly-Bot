@@ -22,6 +22,7 @@ call :need_python || goto failed
 echo Installing...
 call :install_program || goto failed
 call :install_python_packages || goto failed
+call :stop_the_one_before
 call :choose_owly
 
 choice /m "Show Claude Code on Owly (adds hooks to your Claude settings, keeping a backup)"
@@ -117,6 +118,11 @@ exit /b 1
 "%PYTHON%" -m pip install --quiet bleak pyserial || exit /b 1
 rem Lets Owly show what is playing. The rest works without it, so never build it from source, which takes many minutes.
 "%PYTHON%" -m pip install --quiet --only-binary=:all: winrt-Windows.Media winrt-Windows.Media.Control >nul 2>&1
+exit /b 0
+
+:stop_the_one_before
+rem It would keep the link to Owly, and go on running the old program. PowerShell reads its path from PROGRAM.
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -match ('^.*' + [regex]::Escape($env:PROGRAM) + '\W+run\s*$') } | ForEach-Object { Stop-Process -Force -Id $_.ProcessId }" >nul 2>&1
 exit /b 0
 
 :choose_owly

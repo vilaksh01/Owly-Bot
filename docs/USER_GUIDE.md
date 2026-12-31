@@ -276,6 +276,7 @@ are the plan limits closest to running out: `5h` is the five-hour limit and `7d`
 processor has been busy for a while, the battery or the memory is nearly used up, or a limit is at 80% or more.
 
 - Touch the top to see your next computer, if more than one is connected.
+- **Update the Owly bridge on it** means that computer has an older bridge: install it [again](#the-bridge-mac-windows-linux).
 - Touch a limit to see all of them, and when they reset.
 
 It needs the [bridge](#the-bridge-mac-windows-linux) running. The figures go to your Owly and nowhere else.

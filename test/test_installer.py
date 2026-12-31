@@ -12,9 +12,12 @@ import sys
 import threading
 import time
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 from support import BRIDGE, FolderCase
 import pack
+from owly_bridge import autostart
 
 STAND_IN = """#!/bin/sh
 # In place of python3: makes a virtual environment whose python only prints what it was asked to do.
@@ -132,7 +135,8 @@ class MacAndLinux(ReleaseCase):
 class Windows(ReleaseCase):
     LIMIT = 150  # seconds, most of them for pip
 
-    def test_installs_from_the_release(self):
+    def install(self):
+        """Run it to its end. Returns what it said."""
         script = self.folder / "install-owly.cmd"
         shutil.copy(BRIDGE / "install-windows.cmd", script)
         env = {
@@ -152,10 +156,24 @@ class Windows(ReleaseCase):
             try:
                 running.wait(self.LIMIT)
             except subprocess.TimeoutExpired:
+                subprocess.run(["taskkill", "/f", "/t", "/pid", str(running.pid)], capture_output=True, check=False)
                 self.fail(f"it did not end by itself, after:\n{log.read_text(errors='replace')}")
-            finally:
-                self.stop_what_it_started(running)
-        said = log.read_text(errors="replace")
+        return log.read_text(errors="replace")
+
+    def bridges(self):
+        """The process ids of the bridges it has started."""
+        ask = (
+            f"Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -like '*{self.folder.name}*owly.py*run*' "
+        )
+        ask += "-and $_.Name -like 'python*' } | ForEach-Object { $_.ProcessId }"
+        done = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ask], capture_output=True, text=True, check=False
+        )
+        return set(done.stdout.split())
+
+    def test_installs_from_the_release(self):
+        self.addCleanup(self.stop_what_it_started)
+        said = self.install()
         self.assertIn("Done.", said)
         self.assertEqual((self.folder / "local/Owly/owly.py").read_bytes(), self.program, said)
         # What Windows says is playing, which needs the packages it installed. Nothing is, here.
@@ -165,6 +183,14 @@ class Windows(ReleaseCase):
         asked = [str(python), "-c", ask, str(self.folder / "local/Owly/owly.py")]
         done = subprocess.run(asked, capture_output=True, text=True, timeout=30, check=False)
         self.assertEqual(done.stdout.strip(), "None", done.stderr)
+        # Again, as someone does who updates: the new bridge takes the place of the one that runs.
+        before = self.bridges()
+        self.assertTrue(before, said)
+        said = self.install()
+        self.assertIn("Done.", said)
+        after = self.bridges()
+        self.assertTrue(after, said)
+        self.assertFalse(before & after, said)
 
     def test_looking_for_owlys_ends_without_bluetooth(self):
         look = "import faulthandler, sys; faulthandler.dump_traceback_later(50, exit=True); sys.argv[1:] = ['device']; "
@@ -175,14 +201,31 @@ class Windows(ReleaseCase):
         )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
-    def stop_what_it_started(self, running):
-        subprocess.run(["taskkill", "/f", "/t", "/pid", str(running.pid)], capture_output=True, check=False)
+    def stop_what_it_started(self):
         # The bridge has a window of its own, and runs as the computer's Python: only its command line has our folder.
         ours = f"$_.CommandLine -like '*{self.folder.name}*' -and $_.ProcessId -ne $PID"
         ours = f"Get-CimInstance Win32_Process | Where-Object {{ {ours} }} | "
         ours += "ForEach-Object { Stop-Process -Force -Id $_.ProcessId }"
         subprocess.run(["powershell", "-NoProfile", "-Command", ours], capture_output=True, check=False)
         time.sleep(2)  # Windows lets go of the files a moment later
+
+
+class Autostart(FolderCase):
+    def test_the_one_that_runs_is_stopped_first(self):
+        for system, stop, start in (("mac", "unload", "load"), ("linux", "disable", "enable")):
+            asked = []
+            with (
+                mock.patch.object(autostart, "OS_NAME", system),
+                mock.patch.object(autostart.Path, "home", return_value=self.folder),
+                mock.patch.multiple(
+                    autostart.subprocess,
+                    run=lambda command, asked=asked, **_: asked.append(command),
+                    call=lambda command, asked=asked: asked.append(command),
+                ),
+            ):
+                autostart.run_autostart(SimpleNamespace(remove=False))
+            words = [word for command in asked for word in command if word in (stop, start)]
+            self.assertEqual(words, [stop, start])
 
 
 class Packed(FolderCase):
