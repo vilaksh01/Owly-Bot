@@ -52,10 +52,10 @@ Alarms and timers, a to-do list with reminders, notes in Markdown (kept in step 
 Obsidian), voice notes, expenses (also a CSV for your spreadsheet), a calculator, a focus timer, a
 clock, **Weather** and a map (set your place once), **Cards** (below), Files for the card and the
 inside, screenshots, Storage like a phone's. All **Works**; the weather needs a place and the
-internet through the bridge or the web page. Backing up your settings to the card: **Try it**.
+internet through the bridge or the web page. Backing up your settings to the card: **Works**.
 
 **Computer**: how busy your computer is, its memory and battery, and the plan limits closest to running out, on one page. It
-needs the bridge, on a Mac, Windows or Linux: **Try it**.
+needs the bridge. On a Mac: **Works**. On Windows and Linux: **Try it**.
 
 ## Cards
 
