@@ -166,7 +166,9 @@ class AgentCase(unittest.TestCase):
     def open_session(self):
         self.owly.page(0, 0.8)
         self.owly.page(AGENTS)
-        self.assertTrue(self.owly.wait_for("demo-app"))
+        if not self.owly.wait_for("demo-app"):
+            said = (self.project.folder / "bridge.log").read_text()[-600:]
+            self.fail(f"no session on {self.owly.words()}\nlinks: {self.owly.say('who', 1)}\nthe bridge: {said}")
         self.owly.tap("demo-app", exact=False, wait=3)
 
     def act(self, key):
