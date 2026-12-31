@@ -9,23 +9,44 @@
 #include "ui/emoji.h"
 #include "ui/fonts.h"
 
+static lv_theme_t *librarys, *ours;  // ours adds nothing to the library's, but can be told to leave it out: see bare()
+
 void applyTheme() {
   themeChoose();
   lv_display_t* d = lv_display_get_default();
-  lv_display_set_theme(d, lv_theme_default_init(d, hex(pal->accent), hex(pal->accent), darkTheme(), &owlyFont14));
+  librarys = lv_theme_default_init(d, hex(pal->accent), hex(pal->accent), darkTheme(), &owlyFont14);
+  if (!ours) ours = lv_theme_create();
+  lv_theme_copy(ours, librarys);
+  lv_theme_set_apply_cb(ours, nullptr);
+  lv_theme_set_parent(ours, librarys);
+  lv_display_set_theme(d, ours);
 }
 
 // ---------------------------------------------------------------- widgets
 String T(const char* english) { return tr(english, cfg.lang); }
 
+// A piece with no look yet: the library's would only be replaced.
+static lv_obj_t* bare(lv_obj_t* (*create)(lv_obj_t*), lv_obj_t* parent) {
+  lv_theme_set_parent(ours, nullptr);
+  lv_obj_t* o = create(parent);
+  lv_theme_set_parent(ours, librarys);
+  lv_obj_enable_style_refresh(false);  // until styled(): the library works each property out as it is set
+  return o;
+}
+
+static void styled(lv_obj_t* o) {
+  lv_obj_enable_style_refresh(true);
+  lv_obj_refresh_style(o, LV_PART_MAIN, LV_STYLE_PROP_ANY);
+}
+
 lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colour, int radius) {
-  lv_obj_t* o = lv_obj_create(parent);
-  lv_obj_remove_style_all(o);
+  lv_obj_t* o = bare(lv_obj_create, parent);
   lv_obj_set_pos(o, x, y);
   lv_obj_set_size(o, w, h);
   lv_obj_set_style_bg_color(o, hex(colour), 0);
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(o, radius, 0);
+  styled(o);
   lv_obj_set_scrollable(o, false);
   lv_obj_set_clickable(o, false);
   return o;
@@ -33,7 +54,7 @@ lv_obj_t* box(lv_obj_t* parent, int x, int y, int w, int h, uint32_t colour, int
 
 lv_obj_t* label(lv_obj_t* parent, const String& s, const lv_font_t* font, uint32_t colour, int x, int y,
                 int width) {
-  lv_obj_t* l = lv_label_create(parent);
+  lv_obj_t* l = bare(lv_label_create, parent);
   const char* shown = tr(s.c_str(), cfg.lang);  // in the chosen language, when there are words for it
   lv_obj_set_style_text_font(l, hasEmoji(shown) ? withEmoji(font) : font, 0);
   lv_obj_set_style_text_color(l, hex(colour), 0);
@@ -42,6 +63,7 @@ lv_obj_t* label(lv_obj_t* parent, const String& s, const lv_font_t* font, uint32
     lv_obj_set_size(l, width, lv_font_get_line_height(font));
     lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
   }
+  styled(l);
   lv_label_set_text(l, shown);
   return l;
 }

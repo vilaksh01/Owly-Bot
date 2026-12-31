@@ -53,7 +53,7 @@ minute, more than 4 KB of internal memory gone after four hours, or a task that 
 ## What has not been proven
 
 - There is no worst-case execution time analysis. Timing is measured, not proven: a full screen
-  takes 51 to 60 ms and a page opens in 60 to 165 ms (`bench`).
+  takes 41 to 80 ms and a page opens in 49 to 150 ms (`bench`).
 - The two library stacks with the least room are `nimble_host` (1.4 KB) and `loopTask` (2.5 KB).
   Both have held under every flow tried, but the margin is a measured one.
 - Serving a large file over the web page blocks the loop for as long as it takes, with the loop
@@ -73,13 +73,25 @@ of a flat screen is a few KB, a busy one up to about 50 KB.
 
 ## Page build times
 
-Most pages are built in under 80 ms (measured on a Core2). Settings takes about 110 ms, and Agents about 120 ms with two
-sessions open, so both are over the budget and are the next to speed up. A page that takes more than 80 ms prints
+Pages are built in under 80 ms (measured on a Core2), except Apps, which can take about 87. A page that takes more than 80 ms prints
 `ui: page N took M ms to build` over USB, so a regression shows up the day it is made. The first version of Settings, Storage
 and Files each took about a second, and the side lights stopped while they did: Arduino's `getSketchSize()` reads the
 whole program back from flash to check it. The size is now read once for each build, kept in the device's settings,
 and asked for at start-up. The SD card's folders are counted a few entries at a time from the main loop, and a screen
 only ever reads the last complete count.
+
+Most of that time goes on words. A label of 13 letters took 960 µs to make, and now takes 290: LVGL looked for every letter in a table
+of Arabic ones, and kept a list on the display that every other label had to search. `firmware/tools/fast_labels.py` changes both in
+the copy that is downloaded, and `box()` and `label()` no longer put on the library's look only to take it off again. Opening a page,
+before and after, on the same device:
+
+| Page | Before | After |
+|---|---|---|
+| Settings | 219 ms | 150 ms |
+| Calculator | 189 ms | 149 ms |
+| Files | 144 ms | 116 ms |
+| Computer | 136 ms | 118 ms |
+| Inbox | 56 ms | 49 ms |
 
 ## What reaches the screen
 
@@ -94,7 +106,7 @@ used to send all 240 rows; on most pages it now sends only the ones that changed
 | Playing | 64 ms | 46 ms |
 | To-do | 64 ms | 45 ms |
 | Weather | 64 ms | 46 ms |
-| Settings | 215 ms | 210 ms |
+| Settings | 155 ms | 149 ms |
 
 Settings hardly gains, because its time goes on building the page. The small pieces a page is made of come from a pool
 (`core/small_blocks.cpp`) and not the system's allocator, which takes 6% off opening a page, measured with the pool on and

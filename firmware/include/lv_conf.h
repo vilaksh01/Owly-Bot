@@ -12,6 +12,7 @@
 #define LV_DRAW_SW_SUPPORT_RGB565_SWAPPED 1 /* render in the panel's byte order */
 #define LV_DRAW_SW_CIRCLE_CACHE_SIZE 12     /* dot-matrix text is all circles */
 #define LV_USE_LOG 0
+#define LV_WIDGETS_HAS_DEFAULT_VALUE 0 /* else each new label starts as "Text", which is measured for nothing */
 
 #define LV_FONT_MONTSERRAT_12 1
 #define LV_FONT_MONTSERRAT_14 1
