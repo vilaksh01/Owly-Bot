@@ -64,7 +64,12 @@ jobs:
           )
           [ ! -f release-files/owly.py.signed ] || files+=(release-files/owly.py.signed)
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            # Each file is deleted and then sent, so one failed request leaves the release without files. Try it again.
+            for wait in 10 30 60 0; do
+              if gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber; then break; fi
+              [ "$wait" != 0 ] || exit 1
+              sleep "$wait"
+            done
             gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
           else
             gh release create "$GITHUB_REF_NAME" --notes-file notes.md "${files[@]}"
