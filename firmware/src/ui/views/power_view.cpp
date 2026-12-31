@@ -95,10 +95,9 @@ void powerMenuClose() {
 
 static void startPowerOff(bool restart) {
   powerRestart = restart;
-  powerDue = millis() + 900;  // long enough to see it happen
+  powerDue = millis() + 250;  // the screen goes dark first, and the tone is heard
   lv_obj_clean(powerLayer);
   lv_obj_set_style_bg_opa(powerLayer, LV_OPA_COVER, 0);
-  lv_obj_center(label(powerLayer, restart ? "Restarting" : "Shutting down", &owlyFont20, PAPER, 0, 0));
   fxTone(restart ? 880 : 520, 140);
 }
 

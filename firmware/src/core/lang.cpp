@@ -303,8 +303,6 @@ static const Row ROWS[] = {
     {"One more minute", {"Un minuto más", "Encore une minute", "Noch eine Minute", "Mais um minuto", "Isa pang minuto", "Satu menit lagi", "再等一分钟", "あと1分", "1분만 더"}},
     {"Agent", {"Agente", "Agent", "Agent", "Agente", "Agent", "Agen", "智能体", "エージェント", "에이전트"}},
     {"Connect to power", {"Conecta a la corriente", "Branche à une prise", "An Strom anschließen", "Conecte à energia", "Ikonekta sa kuryente", "Sambungkan ke daya", "请连接电源", "電源に接続", "전원에 연결"}},
-    {"Restarting", {"Reiniciando", "Redémarrage", "Neustart", "Reiniciando", "Nagre-restart", "Memulai ulang", "正在重启", "再起動中", "다시 시작하는 중"}},
-    {"Shutting down", {"Apagando", "Arrêt", "Wird ausgeschaltet", "Desligando", "Nagsasara", "Mematikan", "正在关机", "シャットダウン中", "종료하는 중"}},
     {"Do Not Disturb on", {"No molestar activado", "Ne pas déranger activé", "Nicht stören an", "Não perturbe ativado", "Naka-on ang Huwag Istorbohin", "Jangan Ganggu aktif", "勿扰模式已开启", "おやすみモード オン", "방해 금지 켜짐"}},
     {"Do Not Disturb off", {"No molestar desactivado", "Ne pas déranger désactivé", "Nicht stören aus", "Não perturbe desativado", "Naka-off ang Huwag Istorbohin", "Jangan Ganggu nonaktif", "勿扰模式已关闭", "おやすみモード オフ", "방해 금지 꺼짐"}},
     {"Urgent alerts only", {"Solo alertas urgentes", "Alertes urgentes seulement", "Nur dringende Meldungen", "Só alertas urgentes", "Mga urgent na alerto lang", "Hanya peringatan mendesak", "仅紧急提醒", "緊急の通知のみ", "긴급 알림만"}},
