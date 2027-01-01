@@ -9,6 +9,7 @@ pull request and we will add you when it is merged). Small things count.
 | Who | What |
 |---|---|
 | [Sumit (vilaksh01)](https://github.com/vilaksh01) · [LinkedIn](https://www.linkedin.com/in/sumit-kumar-343284199/) · [Hackster](https://www.hackster.io/vilaksh01) · [Devpost](https://devpost.com/vilaksh01) · [X](https://x.com/vilaksh01) | Started Owly: firmware, bridge, design, documentation |
+| [felderbauerfrieder-del](https://github.com/felderbauerfrieder-del) | Read the German on Owly's screens and corrected it |
 
 Your line looks like this: `| [Name](link) | what you did |`
 
