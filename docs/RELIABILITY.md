@@ -53,7 +53,7 @@ minute, more than 4 KB of internal memory gone after four hours, or a task that 
 ## What has not been proven
 
 - There is no worst-case execution time analysis. Timing is measured, not proven: a full screen
-  takes 41 to 80 ms and a page opens in 49 to 150 ms (`bench`).
+  takes 40 to 78 ms and a page opens in 50 to 158 ms (`bench`).
 - The two library stacks with the least room are `nimble_host` (1.4 KB) and `loopTask` (2.5 KB).
   Both have held under every flow tried, but the margin is a measured one.
 - Serving a large file over the web page blocks the loop for as long as it takes, with the loop
@@ -92,6 +92,28 @@ before and after, on the same device:
 | Files | 144 ms | 116 ms |
 | Computer | 136 ms | 118 ms |
 | Inbox | 56 ms | 49 ms |
+
+A few milliseconds come and go with any change to the program, also one that does not touch the page: Settings opened in 151 ms before
+the owl was made quicker to draw and in 158 after. We think it is where the code lands in the chip's cache, and have not proven it.
+
+## Drawing the owl
+
+The owl on Home moves up to 30 times a second, so its frame is what the processor draws most. Three things were done for nothing:
+
+- The dots of its right half were drawn one by one. They are now stamped into one mask, as the headline's are (`ui/kit/dots.h`).
+- The screen is drawn in strips of 24 rows, and LVGL prepared every shape for each strip, also where it does not reach. `shape()`,
+  `stroke()` and `triangle()` leave those out.
+- What lies under the side lights is kept with every strip, pixel by pixel. It is now copied a run at a time: 1.0 ms for a screen
+  and not 4.3.
+
+| | Before | After |
+|---|---|---|
+| A frame of the owl on Home | 12 ms | 8 ms |
+| Home, all of it | 78 ms | 71 ms |
+| The Owly page, all of it | 64 ms | 53 ms |
+
+What is left of Home is spread thin. The largest parts are filling shapes (9 ms) and reading the wallpaper from the slow memory
+(7 ms, as fast as that memory goes).
 
 ## What reaches the screen
 

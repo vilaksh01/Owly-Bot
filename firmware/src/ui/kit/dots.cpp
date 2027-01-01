@@ -34,8 +34,10 @@ uint8_t dotColumn(char c, int column) { return column >= 0 && column < 5 ? glyph
 
 float dotWidth(const String& text, float pitch) { return text.length() ? (text.length() * 6 - 1) * pitch : 0; }
 
+static float dotSize(float pitch) { return max(2.0f, pitch * 0.82f); }
+
 void dotText(lv_layer_t* layer, const String& text, float x, float y, float pitch, uint32_t colour, bool solid) {
-  float dot = solid ? pitch + 1 : max(2.0f, pitch * 0.82f);
+  float dot = solid ? pitch + 1 : dotSize(pitch);
   for (size_t i = 0; i < text.length(); i++) {
     const uint8_t* g = glyph(text[i]);
     for (int cx = 0; cx < 5; cx++)
@@ -45,21 +47,6 @@ void dotText(lv_layer_t* layer, const String& text, float x, float y, float pitc
                 solid ? 0 : LV_RADIUS_CIRCLE);
   }
 }
-
-// A headline is a hundred round dots, and each one drawn alone is a job for the renderer. So the
-// words are stamped into one mask when they change, and that is drawn in a single pass.
-struct DotLabel {
-  String text;
-  float pitch;
-  uint32_t colour;
-  lv_image_dsc_t mask = {};
-  uint8_t* pixels = nullptr;
-  size_t room = 0;
-  ~DotLabel() {
-    lv_image_cache_drop(&mask);
-    free(pixels);
-  }
-};
 
 // One dot, smoothed at its edge, into a mask of w x h.
 static void stampDot(uint8_t* mask, int w, int h, float x, float y, float radius) {
@@ -72,7 +59,6 @@ static void stampDot(uint8_t* mask, int w, int h, float x, float y, float radius
 }
 
 static void describe(lv_image_dsc_t& mask, const uint8_t* pixels, int w, int h) {
-  lv_image_cache_drop(&mask);
   mask.header.magic = LV_IMAGE_HEADER_MAGIC;
   mask.header.cf = LV_COLOR_FORMAT_A8;
   mask.header.w = w;
@@ -82,35 +68,49 @@ static void describe(lv_image_dsc_t& mask, const uint8_t* pixels, int w, int h) 
   mask.data = pixels;
 }
 
-static void drawMask(lv_layer_t* layer, const lv_image_dsc_t& mask, const lv_area_t& a, uint32_t colour) {
+DotMask::~DotMask() { drop(); }
+
+void DotMask::drop() {
+  lv_image_cache_drop(&image);
+  free(pixels);
+  pixels = nullptr;
+}
+
+bool DotMask::clear(int w, int h) {
+  drop();
+  pixels = (uint8_t*)ps_calloc(w, h);
+  if (pixels) describe(image, pixels, w, h);
+  return pixels;
+}
+
+void DotMask::dot(float x, float y, float size) { stampDot(pixels, image.header.w, image.header.h, x, y, size / 2); }
+
+void DotMask::draw(lv_layer_t* layer, int x, int y, uint32_t colour) const {
+  if (!pixels) return;
   lv_draw_image_dsc_t picture;
   lv_draw_image_dsc_init(&picture);
-  picture.src = &mask;
+  picture.src = &image;
   picture.recolor = hex(colour);
   picture.recolor_opa = LV_OPA_COVER;
-  lv_area_t at = {a.x1, a.y1, a.x1 + (int32_t)mask.header.w - 1, a.y1 + (int32_t)mask.header.h - 1};
+  lv_area_t at = {x, y, x + (int32_t)image.header.w - 1, y + (int32_t)image.header.h - 1};
   lv_draw_image(layer, &picture, &at);
 }
 
-static bool stampDots(DotLabel* d) {
+struct DotLabel {
+  String text;
+  float pitch;
+  uint32_t colour;
+  DotMask mask;
+};
+
+static void stampDots(DotLabel* d) {
   int w = ceilf(dotWidth(d->text, d->pitch)) + 2, h = ceilf(7 * d->pitch) + 2;
-  if (w <= 2) return false;
-  if ((size_t)(w * h) > d->room) {
-    free(d->pixels);
-    d->pixels = (uint8_t*)ps_malloc(w * h);
-    d->room = d->pixels ? w * h : 0;
-  }
-  if (!d->pixels) return false;
-  memset(d->pixels, 0, w * h);
-  float radius = max(2.0f, d->pitch * 0.82f) / 2;
+  if (w <= 2 || !d->mask.clear(w, h)) return;
   for (size_t i = 0; i < d->text.length(); i++)
     for (int cx = 0; cx < 5; cx++)
-      for (int cy = 0; cy < 7; cy++) {
-        if (!(dotColumn(d->text[i], cx) >> cy & 1)) continue;
-        stampDot(d->pixels, w, h, (i * 6 + cx + 0.5f) * d->pitch, (cy + 0.5f) * d->pitch, radius);
-      }
-  describe(d->mask, d->pixels, w, h);
-  return true;
+      for (int cy = 0; cy < 7; cy++)
+        if (dotColumn(d->text[i], cx) >> cy & 1)
+          d->mask.dot((i * 6 + cx + 0.5f) * d->pitch, (cy + 0.5f) * d->pitch, dotSize(d->pitch));
 }
 
 static void onDotEvent(lv_event_t* e) {
@@ -121,8 +121,8 @@ static void onDotEvent(lv_event_t* e) {
   }
   lv_area_t a;
   lv_obj_get_coords(lv_event_get_target_obj(e), &a);
-  if (!d->pixels && !stampDots(d)) return;
-  drawMask(lv_event_get_layer(e), d->mask, a, d->colour);
+  if (!d->mask.pixels) stampDots(d);
+  d->mask.draw(lv_event_get_layer(e), a.x1, a.y1, d->colour);
 }
 
 lv_obj_t* dotLabel(lv_obj_t* parent, const String& text, int x, int y, float pitch, uint32_t colour) {
@@ -142,9 +142,7 @@ void dotSet(lv_obj_t* o, const String& text) {
   DotLabel* d = (DotLabel*)lv_obj_get_user_data(o);
   if (d->text == text) return;
   d->text = text;
-  free(d->pixels);  // stamped again when it is next drawn
-  d->pixels = nullptr;
-  d->room = 0;
+  d->mask.drop();  // stamped again when it is next drawn
   lv_obj_invalidate(o);
 }
 
@@ -153,13 +151,9 @@ struct DotField {
   int columns, rows, w, h;
   float pitch;
   uint32_t lit = 0, unlit = 0;
-  uint8_t* pixels = nullptr;  // both, one after the other
+  DotMask on, off;
   uint8_t* heights = nullptr;
-  lv_image_dsc_t on = {}, off = {};
-  ~DotField() {
-    lv_image_cache_drop(&on), lv_image_cache_drop(&off);
-    free(pixels), free(heights);
-  }
+  ~DotField() { free(heights); }
 };
 
 static void onFieldEvent(lv_event_t* e) {
@@ -168,18 +162,16 @@ static void onFieldEvent(lv_event_t* e) {
     delete f;
     return;
   }
-  if (!f->on.data) return;
   lv_area_t a;
   lv_obj_get_coords(lv_event_get_target_obj(e), &a);
-  drawMask(lv_event_get_layer(e), f->off, a, f->unlit);
-  drawMask(lv_event_get_layer(e), f->on, a, f->lit);
+  f->off.draw(lv_event_get_layer(e), a.x1, a.y1, f->unlit);
+  f->on.draw(lv_event_get_layer(e), a.x1, a.y1, f->lit);
 }
 
 lv_obj_t* dotField(lv_obj_t* parent, int x, int y, int columns, int rows, float pitch) {
   DotField* f = new DotField;
   f->columns = columns, f->rows = rows, f->pitch = pitch;
   f->w = ceilf(columns * pitch), f->h = ceilf(rows * pitch);
-  f->pixels = (uint8_t*)ps_malloc(f->w * f->h * 2);
   f->heights = (uint8_t*)malloc(columns);
   lv_obj_t* o = box(parent, x, y, f->w, f->h, 0, 0);
   lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
@@ -191,18 +183,14 @@ lv_obj_t* dotField(lv_obj_t* parent, int x, int y, int columns, int rows, float 
 
 void dotFill(lv_obj_t* o, const uint8_t* heights, uint32_t lit, uint32_t unlit) {
   DotField* f = (DotField*)lv_obj_get_user_data(o);
-  if (!f->pixels || !f->heights) return;
-  bool same = f->on.data && f->lit == lit && f->unlit == unlit && !memcmp(f->heights, heights, f->columns);
+  if (!f->heights) return;
+  bool same = f->on.pixels && f->lit == lit && f->unlit == unlit && !memcmp(f->heights, heights, f->columns);
   if (same) return;
   memcpy(f->heights, heights, f->columns);
   f->lit = lit, f->unlit = unlit;
-  memset(f->pixels, 0, f->w * f->h * 2);
-  uint8_t *on = f->pixels, *off = f->pixels + f->w * f->h;
-  float radius = max(2.0f, f->pitch * 0.82f) / 2;
+  if (!f->on.clear(f->w, f->h) || !f->off.clear(f->w, f->h)) return;
   for (int x = 0; x < f->columns; x++)
     for (int y = 0; y < f->rows; y++)
-      stampDot(f->rows - y <= heights[x] ? on : off, f->w, f->h, (x + 0.5f) * f->pitch, (y + 0.5f) * f->pitch, radius);
-  describe(f->on, on, f->w, f->h);
-  describe(f->off, off, f->w, f->h);
+      (f->rows - y <= heights[x] ? f->on : f->off).dot((x + 0.5f) * f->pitch, (y + 0.5f) * f->pitch, dotSize(f->pitch));
   lv_obj_invalidate(o);
 }

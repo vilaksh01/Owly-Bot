@@ -2,12 +2,22 @@
 // SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 #include "ui/kit/draw.h"
 
+#include <algorithm>
+
 #include "core/look/theme.h"
 #include "hal/saving.h"
 
 lv_color_t hex(uint32_t c) { return lv_color_hex(c); }
 
+// The screen is drawn in strips, and a drawing is asked for again for each strip it touches. The library prepares every
+// piece each time, also those that are nowhere near the strip, so they are left out here.
+static bool elsewhere(const lv_layer_t* layer, float left, float top, float right, float bottom) {
+  const lv_area_t& strip = layer->_clip_area;
+  return right < strip.x1 || left > strip.x2 || bottom < strip.y1 || top > strip.y2;
+}
+
 void shape(lv_layer_t* layer, float x, float y, float w, float h, uint32_t colour, int radius) {
+  if (elsewhere(layer, x - w / 2 - 2, y - h / 2 - 2, x + w / 2 + 2, y + h / 2 + 2)) return;
   lv_draw_rect_dsc_t d;
   lv_draw_rect_dsc_init(&d);
   d.bg_color = hex(colour);
@@ -21,6 +31,8 @@ void shape(lv_layer_t* layer, float x, float y, float w, float h, uint32_t colou
 }
 
 void stroke(lv_layer_t* layer, float x1, float y1, float x2, float y2, int width, uint32_t colour) {
+  int room = width + 2;
+  if (elsewhere(layer, min(x1, x2) - room, min(y1, y2) - room, max(x1, x2) + room, max(y1, y2) + room)) return;
   lv_draw_line_dsc_t d;
   lv_draw_line_dsc_init(&d);
   d.color = hex(colour);
@@ -34,6 +46,7 @@ void stroke(lv_layer_t* layer, float x1, float y1, float x2, float y2, int width
 }
 
 void triangle(lv_layer_t* layer, float x1, float y1, float x2, float y2, float x3, float y3, uint32_t colour) {
+  if (elsewhere(layer, min({x1, x2, x3}) - 2, min({y1, y2, y3}) - 2, max({x1, x2, x3}) + 2, max({y1, y2, y3}) + 2)) return;
   lv_draw_triangle_dsc_t d;
   lv_draw_triangle_dsc_init(&d);
   d.color = hex(colour);

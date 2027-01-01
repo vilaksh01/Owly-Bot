@@ -5,6 +5,18 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
+// Each dot drawn alone is a job for the renderer, and a headline has a hundred. So they are stamped into one mask when
+// they change, and that is drawn in a single pass.
+struct DotMask {
+  lv_image_dsc_t image = {};
+  uint8_t* pixels = nullptr;
+  ~DotMask();
+  bool clear(int w, int h);  // false if there is no memory for it
+  void drop();
+  void dot(float x, float y, float size);
+  void draw(lv_layer_t* layer, int x, int y, uint32_t colour) const;
+};
+
 void dotText(lv_layer_t* layer, const String& text, float x, float y, float pitch, uint32_t colour,
              bool solid = false);
 float dotWidth(const String& text, float pitch);

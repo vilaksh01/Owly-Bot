@@ -23,7 +23,7 @@ from owly_bridge.update import allowed
 from owly_bridge.where import where_am_i
 
 WEATHER_EVERY = 1800
-UPDATE_FIRST, UPDATE_EVERY = 120, 24 * 3600
+UPDATE_FIRST, UPDATE_EVERY, UPDATE_RETRY = 120, 24 * 3600, 3600
 COMPUTER_EVERY = 5  # the graph on the device counts on it
 
 
@@ -200,15 +200,19 @@ async def computer(daemon):
 
 
 async def newer(daemon):
-    """A newer bridge: soon after the start, then once a day. Not while an agent waits for your answer."""
+    """A newer bridge: soon after the start, then once a day, or in an hour if that failed.
+
+    Not while an agent waits for your answer."""
     await asyncio.sleep(UPDATE_FIRST)
     while True:
         if daemon.pending:
             await asyncio.sleep(60)
             continue
+        looked = True
         if allowed():
-            print("update:", await daemon.update())
-        await asyncio.sleep(UPDATE_EVERY)
+            looked, said = await daemon.update()
+            print("update:", said)
+        await asyncio.sleep(UPDATE_EVERY if looked else UPDATE_RETRY)
 
 
 async def interrupts(daemon):

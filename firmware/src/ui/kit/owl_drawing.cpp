@@ -7,6 +7,7 @@
 #include "core/owl/pet_rules.h"
 #include "core/settings.h"
 #include "core/look/theme.h"
+#include "ui/kit/dots.h"
 #include "ui/kit/draw.h"
 
 OwlPose idlePose() {
@@ -25,22 +26,41 @@ static bool inTriangle(float px, float py, float ax, float ay, float bx, float b
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 }
 
+// Whether the bird is there, seen from its middle, and not an eye.
+static bool dotted(float u, float v, float flap) {
+  float qx = max(fabsf(u) - 2.0f, 0.0f), qy = max(fabsf(v - 1) - 4.0f, 0.0f);
+  float wx = (u - 24) / 6.5f, wy = (v - (9 - flap)) / 13.5f;
+  bool body = qx * qx + qy * qy <= 23 * 23, wing = wx * wx + wy * wy <= 1, ear = inTriangle(u, v, 24, -12, 22, -32, 6, -22);
+  float ex = u - 11.5f, ey = v + 7;
+  return (body || wing || ear) && ex * ex + ey * ey > 13.5f * 13.5f;
+}
+
+// Those dots as one mask: drawn one by one they were half the work of a frame. Kept for two owls, as friends meet.
+static const DotMask& halfMask(float k, float flap) {
+  static struct {
+    DotMask mask;
+    float k = 0;
+    int beat = 0;
+  } kept[2];
+  static int next = 0;
+  const int beat = lroundf(flap * 2);  // the wing moves in steps of half a pixel
+  for (auto& one : kept)
+    if (one.k == k && one.beat == beat) return one.mask;
+  auto& one = kept[next ^= 1];
+  one.k = k, one.beat = beat;
+  if (!one.mask.clear(ceilf(34 * k), ceilf(66 * k))) return one.mask;
+  const float step = max(4.0f, 4.7f * k);
+  for (float dx = step * 0.45f; dx < 32 * k; dx += step)
+    for (float dy = -32 * k; dy < 29 * k; dy += step)
+      if (dotted(dx / k, dy / k, beat / 2.0f)) one.mask.dot(dx, dy + 34 * k, step * 0.76f);
+  return one.mask;
+}
+
 // Replace the right half of the bird with round dots in the accent colour, the same
 // texture as the dot-matrix headline.
 static void dotHalf(lv_layer_t* layer, float x, float y, float k, uint32_t behind, float flap) {
   shape(layer, x + 17 * k, y - 2.5f * k, 34 * k, 62 * k, behind, 0);
-  float step = max(4.0f, 4.7f * k), dot = step * 0.76f;
-  for (float dx = step * 0.45f; dx < 32 * k; dx += step)
-    for (float dy = -32 * k; dy < 29 * k; dy += step) {
-      float u = dx / k, v = dy / k;
-      float qx = max(fabsf(u) - 2.0f, 0.0f), qy = max(fabsf(v - 1) - 4.0f, 0.0f);
-      float wx = (u - 24) / 6.5f, wy = (v - (9 - flap)) / 13.5f;
-      bool body = qx * qx + qy * qy <= 23 * 23, wing = wx * wx + wy * wy <= 1,
-           ear = inTriangle(u, v, 24, -12, 22, -32, 6, -22);
-      float ex = u - 11.5f, ey = v + 7;
-      if ((body || wing || ear) && ex * ex + ey * ey > 13.5f * 13.5f)
-        shape(layer, x + dx, y + dy, dot, dot, SIGNAL);
-    }
+  halfMask(k, flap).draw(layer, lroundf(x), lroundf(y - 34 * k), SIGNAL);
 }
 
 // What it has on, drawn around the head (ears reach 32 above the middle, the neck is at 16).

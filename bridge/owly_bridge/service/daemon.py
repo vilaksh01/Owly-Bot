@@ -137,7 +137,7 @@ class Daemon:
             elif what == "meta":
                 await self.on_meta(message)
             elif what == "update":
-                await answer({"said": await self.update()})
+                await answer({"said": (await self.update())[1]})
             elif what == "usage":
                 await self.keep(("usage", message.get("acct")), message)
             else:
@@ -148,14 +148,14 @@ class Daemon:
             writer.close()
 
     async def update(self):
-        """Put the newest bridge in place of this one, and start it. Says in words how it went."""
+        """Put the newest bridge in place of this one, and start it. Whether that went well, and how in words."""
         try:
             if not await asyncio.to_thread(update):
-                return "This is the newest bridge."
+                return True, "This is the newest bridge."
         except (OSError, ValueError) as error:
-            return f"Not updated: {error}"
+            return False, f"Not updated: {error}"
         asyncio.get_running_loop().call_later(0.5, self.replaced.set)  # once whoever asked has been told
-        return "Updated. The new bridge is starting."
+        return True, "Updated. The new bridge is starting."
 
     async def on_agent(self, message, answer):
         """News from an agent's hook. It may be told to stop, or be handed a message, in return."""

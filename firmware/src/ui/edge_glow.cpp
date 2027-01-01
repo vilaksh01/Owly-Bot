@@ -27,20 +27,16 @@ static int place(int x, int y) {
   return row + (y - BAND) * BAND + (x < BAND ? x : x - (W - BAND));
 }
 
-// Calls `each(place, pixel)` for every pixel of a block that is part of the ring.
+// Calls `each(place, pixels, count)` for every run of a block's pixels that is part of the ring.
 template <class Pixel, class Each>
 static void walk(Pixel* pixels, int x, int y, int w, int h, Each each) {
-  for (int row = 0; row < h; row++) {
-    int at = y + row;
-    bool whole = at < BAND || at >= H - BAND;
-    for (int column = 0; column < w; column++) {
-      int px = x + column;
-      if (!whole && px >= BAND && px < W - BAND) {
-        column = W - BAND - x - 1;  // across the middle, to the other side
-        continue;
-      }
-      each(place(px, at), pixels[row * w + column]);
-    }
+  for (int at = y; at < y + h; at++, pixels += w) {
+    auto run = [&](int from, int to) {  // columns of the panel
+      from = max(from, x), to = min(to, x + w);
+      if (from < to) each(place(from, at), pixels + from - x, to - from);
+    };
+    if (at < BAND || at >= H - BAND) run(0, W);
+    else run(0, BAND), run(W - BAND, W);
   }
 }
 
@@ -62,11 +58,14 @@ void edgeGlowBegin() {
 }
 
 void edgeGlowUnder(const uint16_t* pixels, int x, int y, int w, int h) {
-  if (spots) walk(pixels, x, y, w, h, [](int at, uint16_t pixel) { under[at] = pixel; });
+  if (spots) walk(pixels, x, y, w, h, [](int at, const uint16_t* run, int n) { memcpy(under + at, run, n * 2); });
 }
 
 void edgeGlowOver(uint16_t* pixels, int x, int y, int w, int h) {
-  if (lit) walk(pixels, x, y, w, h, [](int at, uint16_t& pixel) { pixel = lightOn(at, pixel); });
+  if (!lit) return;
+  walk(pixels, x, y, w, h, [](int at, uint16_t* run, int n) {
+    for (int i = 0; i < n; i++) run[i] = lightOn(at + i, run[i]);
+  });
 }
 
 static void send(const uint16_t* ring) {

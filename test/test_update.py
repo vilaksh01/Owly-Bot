@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Sumit (vilaksh01)
 """The bridge replacing itself: with keys made here, never the real one."""
 
+import asyncio
 import functools
 import hashlib
 import http.server
@@ -23,6 +24,7 @@ from unittest import mock
 from support import ROOT, DaemonCase, FolderCase
 import pack
 from owly_bridge import update
+from owly_bridge.service import watch
 from tools import sign_firmware
 
 
@@ -239,7 +241,26 @@ class Choosing(FolderCase):
 class Telling(DaemonCase):
     async def test_a_failure_is_said_and_nothing_stops(self):
         with mock.patch("owly_bridge.service.daemon.update", side_effect=OSError("no network")):
-            self.assertEqual(await self.daemon.update(), "Not updated: no network")
+            self.assertEqual(await self.daemon.update(), (False, "Not updated: no network"))
+
+    async def test_a_failure_is_tried_again_sooner(self):
+        waits = []
+
+        async def sleep(seconds):
+            waits.append(seconds)
+            if len(waits) == 4:
+                raise asyncio.CancelledError
+
+        outcomes = [OSError("no network"), ValueError("half published"), False]
+        with (
+            mock.patch("owly_bridge.service.daemon.update", side_effect=outcomes),
+            mock.patch.multiple(
+                watch, allowed=lambda: True, asyncio=SimpleNamespace(sleep=sleep), print=mock.Mock(), create=True
+            ),
+            self.assertRaises(asyncio.CancelledError),
+        ):
+            await watch.newer(self.daemon)
+        self.assertEqual(waits, [watch.UPDATE_FIRST, watch.UPDATE_RETRY, watch.UPDATE_RETRY, watch.UPDATE_EVERY])
 
 
 if __name__ == "__main__":

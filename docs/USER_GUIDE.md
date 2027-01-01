@@ -550,7 +550,7 @@ An official release only takes official updates over Wi-Fi or from the card. To 
 USB once; after that it takes your builds either way.
 
 **The bridge** on your computer looks for a newer one on GitHub once a day, takes only one that is signed by the project, and starts
-again by itself. `owly.py update` looks at once, `owly.py update --off` stops it looking, and `--on` lets it again. A bridge from
+again by itself. If it could not look, it tries again in an hour. `owly.py update` looks at once, `owly.py update --off` stops it looking, and `--on` lets it again. A bridge from
 before this was added has to be [installed](#the-bridge-mac-windows-linux) once more.
 
 An update replaces only the program. Your settings, pairings, networks, card and apps stay. If a new version fails within
